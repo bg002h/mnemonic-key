@@ -19,7 +19,7 @@ MK is the third format in a triad of codex32-derived bitcoin backup formats:
 | Mnemonic Descriptor | `md1` | Wallet-policy template | [`bg002h/descriptor-mnemonic`](https://github.com/bg002h/descriptor-mnemonic) |
 | Mnemonic Key | `mk1` | Extended public keys | this repo |
 
-All three use BIP 93's BCH plumbing (same generator polynomials, same alphabet). md1 and mk1 each carry a forked copy with HRP-mixing and a per-format target residue for domain separation; ms1 uses BIP 93 codex32 directly (the `codex32` crate), with no per-format residue.
+All three use BIP 93's BCH plumbing (same generator polynomials, same alphabet). md1 and mk1 each carry a forked copy with HRP-mixing and a per-format target residue for domain separation; ms1 uses BIP 93 codex32 directly (Andrew Poelstra's `rust-codex32`, vendored into ms-codec), with no per-format residue.
 
 ## Why MK?
 
