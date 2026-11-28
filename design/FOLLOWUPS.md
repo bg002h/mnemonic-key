@@ -451,6 +451,15 @@ This repo commits a `vendor/` tree consumed by the `--offline --locked` reproduc
 
 - **Status:** ✓ **RESOLVED (2026-06-28)** — ported `ci/repro/vendor-freshness.sh` + `.github/workflows/vendor-freshness.yml` (TWO-block fork-free form; defensive git-source tripwire added so a future git dep fails closed rather than silently mis-resolving). Empirically verified FRESH→exit 0, STALE→exit 1 (vendor restored byte-clean); workflow runs on PR + push to the default branch, path-filtered. **Tier:** `ci`. **Companion:** `mnemonic-toolkit` `design/FOLLOWUPS.md::vendor-freshness-pr-gate` (RESOLVED there 2026-06-26) + `docs/verify-reproducibility.md`.
 
+### `md-mk-k-of-n-shares-plan` — plan K-of-N share encoding for md1 and mk1 (kept, not retired)
+
+- **Surfaced:** 2026-11-28 incomplete-CLI survey (`/mnt/project-files/incomplete-cli-2026-11-28/md-mk-ms.md` finding 9): the CLAUDE.md files promise "K-of-N share encoding is planned across the family in v0.2+, ms1 first", but no spec, plan, FOLLOWUP or BIP text tracked it. ms1 ships K-of-N (`ms split`/`combine`, `mnemonic ms-shares`); md1 and mk1 do not.
+- **What:** write the design for splitting an md1 policy card and an mk1 key card into K-of-N shares (threshold, share index and set id in the header; BCH stays the per-format fork), then the codec and CLI verbs (`split`/`combine`, matching `ms`).
+- **Ruling:** Brian, 2026-11-28: "I don't want to retire either. If they don't work right, warn and don't exit 0." So the feature stays planned; until it ships, any path that meets something it cannot handle correctly warns and exits nonzero, never 0.
+- **Status:** OPEN (planning; no design yet).
+- **Tier:** `feature` / cross-repo.
+- **Companion:** `descriptor-mnemonic/design/FOLLOWUPS.md` → `md-mk-k-of-n-shares-plan` (md1 leg, primary).
+
 ### `impl-bch-erasure-decoding-md-mk` — port erasure-aware BCH decoding to mk1 (+ md1 companion), then re-upgrade the BIP MUST
 
 - **Surfaced:** 2026-07-10, cross-repo BIP-alignment cycle. Consolidated bug list `mnemonic-toolkit/design/BUGLIST_bip_alignment_cycle_2026-07-10.md` (downgrade-ledger DG-1); mk1 SPEC `design/SPEC_mk1_bip_alignment.md` §Part-2 C-I3. The mk1 BIP specified erasure-aware BCH decoding as MUST/REQUIRED (lines 145-146). Ground-truth check (this cycle): mk-codec does NOT implement it — `mk repair` (`bch.rs`) performs BCH **substitution**-error correction only (t=4, regular and long code). Erasure decoding exists ONLY in the separate `wc-codec` word-card RS layer, a different codec entirely. This cycle downgraded the BIP MUST → SHOULD/informative rather than ship a normative claim the reference decoder doesn't meet.
