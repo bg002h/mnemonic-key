@@ -70,8 +70,10 @@ fn build_schema(cmd: &Command) -> serde_json::Value {
     let mut subs: Vec<Subcommand> = Vec::new();
     for sub in cmd.get_subcommands() {
         let name = sub.get_name().to_string();
-        // Skip auto-generated `help` and the `gui-schema` subcommand itself.
-        if name == "help" || name == "gui-schema" {
+        // Skip auto-generated `help`, the `gui-schema` subcommand itself, and
+        // every hidden verb (`repair`, deprecated in favour of `mnemonic
+        // repair`: SPEC_repair_move §6.1).
+        if name == "help" || name == "gui-schema" || sub.is_hide_set() {
             continue;
         }
         let mut flags: Vec<Flag> = Vec::new();

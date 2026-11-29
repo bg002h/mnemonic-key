@@ -13,6 +13,18 @@ Next release: 0.18.0
 
 ### Changed
 
+- **`mk repair` is hidden and deprecated** in favour of `mnemonic repair`
+  (mnemonic-toolkit `design/SPEC_repair_move.md` §6.1). It still runs with
+  the same flags, stdout and exit status. It no longer appears in `mk --help`,
+  `gen-man` or `gui-schema` (which now skips every hidden verb);
+  `mk repair --help` leads with `Deprecated: use \`mnemonic repair\` (it takes
+  the same mk1 strings).`; every run that parses prints one line, last on
+  stderr: `note: \`mk repair\` is deprecated and will be removed in a later
+  release; use \`mnemonic repair\`, which takes the same mk1 strings and exits
+  the same way.` This holds under `--json` too: the report stays on stdout
+  and stderr carries only the note. A usage error prints clap's error alone.
+  Do not merge before a toolkit release carries T1 (§6.2).
+
 - **BREAKING: exit codes follow the constellation exit-code spec**
   (mnemonic-engrave `design/SPEC_constellation_exit_codes.md`, revision 5, all
   eleven decisions as recommended). 0 is success; 64 a bad command line (nothing
