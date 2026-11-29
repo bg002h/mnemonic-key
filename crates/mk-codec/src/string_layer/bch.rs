@@ -522,7 +522,7 @@ pub fn bch_correct_long(
 /// long) is auto-selected from the resulting data-part length per BIP 93:
 /// regular for ≤93-symbol data parts, long for 96–108-symbol data parts.
 /// Lengths in the reserved-invalid 94–95 gap or outside the BIP 93 valid
-/// range return [`Error::InvalidStringLength`].
+/// range return [`Error::InvalidStringLength`](crate::Error::InvalidStringLength).
 ///
 /// Per the v0.1 emit policy described in `design/IMPLEMENTATION_PLAN_mk_v0_1.md`
 /// §5.4, callers control fragment sizing so that each chunked fragment lands
@@ -626,8 +626,8 @@ impl DecodedString {
     /// inside the BCH checksum (13 chars for [`BchCode::Regular`], 15 for
     /// [`BchCode::Long`]). All positions return the post-correction
     /// character — i.e., what the symbol *should* be after BCH repair, which
-    /// is exactly what [`Correction.corrected`][crate::Correction::corrected]
-    /// is documented to report.
+    /// is exactly what a repair report's corrected character is documented
+    /// to be.
     ///
     /// # Panics
     ///

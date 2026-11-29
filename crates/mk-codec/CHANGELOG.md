@@ -6,11 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 (pre-1.0: a minor bump may break).
 
-**This file starts at 0.5.0.** Earlier releases (0.1.0 … 0.4.2) were tagged
-`mk-codec-v*` without a changelog; `git log --oneline mk-codec-v0.4.2` and the
-tag list are the record for those.
+**This file starts at 0.5.0.** The notes for 0.1.0 … 0.4.2 are in the
+repository's root [`CHANGELOG.md`](../../CHANGELOG.md), which is no longer
+updated.
 
 ## [Unreleased]
+
+`Cargo.toml` already says 0.6.0 for these changes; no `mk-codec-v0.6.0` tag
+exists yet (the newest is `mk-codec-v0.5.1`).
 
 **SemVer-minor: `encode` refuses cards it used to mint (BIP 32 invalid depth-0 keys, a depth-1 origin fingerprint that is not the parent fingerprint, out-of-range path indices). Wire layout unchanged; decoding unchanged.**
 
