@@ -12,6 +12,9 @@
 //! the miscorrection rejection — the funds fix — and it is pinned by four tests
 //! in `cli_mk1_repair_reverify.rs` plus the table test in `src/error.rs`.
 
+#[path = "common/repair_note.rs"]
+mod repair_note;
+
 use std::str::FromStr;
 
 use assert_cmd::cargo::CommandCargoExt;
@@ -210,9 +213,11 @@ fn repair_json_error_envelope_survives_the_bypass() {
         v["error"]["exit_code"], 2,
         "the envelope must report the code the process exits with"
     );
-    assert!(
-        out.stderr.is_empty(),
-        "--json keeps the report on ONE stream; got {:?}",
-        String::from_utf8_lossy(&out.stderr)
+    // The report stays on ONE stream (stdout). `mk repair` is deprecated
+    // (SPEC_repair_move §6.1), so stderr holds its one note and nothing else.
+    assert_eq!(
+        repair_note::strip(&String::from_utf8_lossy(&out.stderr)),
+        "",
+        "--json keeps the report on ONE stream"
     );
 }
