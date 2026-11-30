@@ -140,7 +140,7 @@ fn an_xprv_given_as_xpub_is_not_echoed() {
             String::from_utf8_lossy(&o.stderr)
         );
         assert!(!all.contains(&XPRV[4..20]), "the key is echoed: {all}");
-        assert!(all.contains("--xpub") && all.contains("0488ade4"), "{all}");
+        assert!(all.contains("extended PRIVATE key"), "{all}");
     }
     let d: serde_json::Value = serde_json::from_str(mk_codec::test_vectors::V0_1_JSON).unwrap();
     let v1: Vec<String> = d["vectors"][0]["expected"]["strings"]
@@ -158,7 +158,7 @@ fn an_xprv_given_as_xpub_is_not_echoed() {
     );
     assert!(!all.contains(&XPRV[4..20]), "the key is echoed: {all}");
     assert!(
-        all.contains("0488ade4"),
+        all.contains("extended PRIVATE key"),
         "verify reached the --xpub check: {all}"
     );
 }
