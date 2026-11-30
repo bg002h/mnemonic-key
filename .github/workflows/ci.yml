@@ -34,7 +34,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
     tags:
       - 'mk-cli-v*'
       - 'mk-codec-v*'
