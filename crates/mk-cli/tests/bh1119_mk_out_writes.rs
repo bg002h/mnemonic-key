@@ -164,6 +164,8 @@ fn out_s(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).to_string()
 }
 
+// Used only by the linux-gated FSIZE8 rows; gated so macOS does not see it as dead code.
+#[cfg(target_os = "linux")]
 fn efbig(file: &str) -> String {
     format!("mk: cannot write the output: {file}: File too large (os error 27)")
 }
