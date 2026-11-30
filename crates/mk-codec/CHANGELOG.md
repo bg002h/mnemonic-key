@@ -12,6 +12,8 @@ updated.
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-11-30
+
 `Cargo.toml` already says 0.6.0 for these changes; no `mk-codec-v0.6.0` tag
 exists yet (the newest is `mk-codec-v0.5.1`).
 
