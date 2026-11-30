@@ -6,9 +6,9 @@
 //! verified OK against the full keyed policy, while `mk encode` refuses the
 //! same pair. Now, against a `--from-md1` policy:
 //!
-//! - a COMPLETE key list that does not hold the card's key -> exit 4;
+//! - a COMPLETE key list that does not hold the card's key -> exit 1;
 //! - a slot holding the card's key whose origin path or master fingerprint
-//!   contradicts the card -> exit 4;
+//!   contradicts the card -> exit 1;
 //! - a keyless template, or a partial key list that does not hold the key:
 //!   membership cannot be decided, so only the stub is compared, as before,
 //!   and a stderr note says so (a partial list is never proof either way).
@@ -106,14 +106,14 @@ fn non_cosigner_against_complete_keyed_policy_fails() {
     let d = tempfile::tempdir().unwrap();
     let card = stub_card(&d, X2, "m/48'/0'/2'/2'", Some("73c5da0a"), "38bd7cec");
     let o = verify(&card, &A, false);
-    assert_eq!(o.status.code(), Some(4), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     assert!(o.stdout.is_empty(), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("not a cosigner"), "{}", desc(&o));
     assert!(err.contains("38bd7cec"), "{}", desc(&o));
 
     let o = verify(&card, &A, true);
-    assert_eq!(o.status.code(), Some(4), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(!out.contains("\"ok\":true"), "{}", desc(&o));
     assert!(out.contains("ContentMismatch"), "{}", desc(&o));
@@ -136,7 +136,7 @@ fn cosigner_with_contradicting_path_fails() {
     let d = tempfile::tempdir().unwrap();
     let card = stub_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "38bd7cec");
     let o = verify(&card, &A, false);
-    assert_eq!(o.status.code(), Some(4), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("origin_path"), "{}", desc(&o));
     assert!(err.contains("@0"), "{}", desc(&o));
@@ -147,7 +147,7 @@ fn cosigner_with_contradicting_fingerprint_fails() {
     let d = tempfile::tempdir().unwrap();
     let card = stub_card(&d, X0, "m/48'/0'/0'/2'", Some("deadbeef"), "38bd7cec");
     let o = verify(&card, &A, false);
-    assert_eq!(o.status.code(), Some(4), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("origin_fingerprint"), "{}", desc(&o));
     assert!(err.contains("73c5da0a"), "{}", desc(&o));
@@ -201,7 +201,7 @@ fn stub_mismatch_unchanged() {
     let d = tempfile::tempdir().unwrap();
     let card = stub_card(&d, X0, "m/48'/0'/0'/2'", Some("73c5da0a"), "deadbeef");
     let o = verify(&card, &A, false);
-    assert_eq!(o.status.code(), Some(4), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     assert!(
         String::from_utf8_lossy(&o.stderr).contains("policy_id_stubs"),
         "{}",

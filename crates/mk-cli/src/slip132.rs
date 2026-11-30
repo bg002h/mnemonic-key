@@ -154,7 +154,7 @@ pub(crate) fn contains_private_key_text(s: &str) -> bool {
 /// on argv, so the error would be the first place it reached a terminal or a
 /// captured log.
 pub(crate) fn private_key_refusal() -> CliError {
-    CliError::UsageError(
+    CliError::Invalid(
         "this is an extended PRIVATE key (xprv/tprv or a SLIP-0132 private form), not an \
          xpub; an mk1 card holds a public key only. Export the matching xpub from the \
          wallet instead. The key is not shown here; if you typed it on a command line, \
@@ -167,7 +167,7 @@ pub(crate) fn private_key_refusal() -> CliError {
 /// never quoted in full (mk#4: whatever was pasted may be secret).
 fn invalid_xpub(s: &str, e: impl std::fmt::Display) -> CliError {
     let head: String = s.chars().take(4).collect();
-    CliError::UsageError(format!(
+    CliError::Invalid(format!(
         "invalid xpub (begins {head:?}, {} characters): {e}",
         s.chars().count()
     ))
@@ -177,6 +177,10 @@ fn invalid_xpub(s: &str, e: impl std::fmt::Display) -> CliError {
 /// Returns `(canonical Xpub, Some(variant))` for SLIP-0132 input,
 /// `(Xpub, None)` for canonical xpub/tpub. Unrecognized versions fall through
 /// to `Xpub::from_str`'s existing error.
+///
+/// The value itself is never echoed: a private key pasted in the wrong place
+/// must not reach stderr or a JSON envelope on stdout (see `invalid_xpub` and
+/// `private_key_refusal`).
 pub fn detect_and_normalize(s: &str) -> Result<(Xpub, Option<Slip132Variant>)> {
     use Slip132Variant::*;
     if contains_private_key_text(s) {

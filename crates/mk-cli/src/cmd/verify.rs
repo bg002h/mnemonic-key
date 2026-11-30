@@ -72,8 +72,9 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
     // independently deletable (mutation gate: delete this one line).
-    warn_corrections_applied(&correction_counts(&strings));
-    // An invalid card exits 1 here, ahead of any expected-* comparison.
+    let corrections = correction_counts(&strings);
+    warn_corrections_applied(&corrections);
+    // An invalid card exits 2 here, ahead of any expected-* comparison.
     card.validate()?;
 
     // Parse origin_path once; both the xpub normalization check and the
@@ -157,7 +158,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
         // the question `verify` answers is "is this card bound to these
         // policies", and that does not depend on the order they were typed.
         // The ordered comparison meant the SAME card checked against the SAME
-        // policies in a different `--from-md1` order returned exit 4: a
+        // policies in a different `--from-md1` order returned a mismatch: a
         // CORRECT card reported as failing (R1, 2026-08-21). A false negative
         // here is expensive in a way a false positive is not -- it invites
         // re-engraving a good plate, or distrusting a sound backup.
@@ -202,7 +203,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
 
     check_card_against_policies(&card, &policies)?;
 
-    emit_ok(&card, &strings, args.json, csid)?;
+    emit_ok(&card, &strings, args.json, csid, !corrections.is_empty())?;
     Ok(0)
 }
 
@@ -211,13 +212,13 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
 ///
 /// - The card's key in exactly one keyed slot: that slot's origin path and
 ///   master fingerprint must be the card's (a missing fingerprint on either
-///   side is not compared), else exit 4.
-/// - The key in no slot of a COMPLETE key list: not a cosigner, exit 4.
+///   side is not compared), else exit 1.
+/// - The key in no slot of a COMPLETE key list: not a cosigner, exit 1.
 /// - The key in no slot and the list is NOT complete (a keyless template, or
 ///   keys for only some slots): membership cannot be decided -- a partial list
 ///   is never proof either way -- so only the stub was compared, and a stderr
 ///   note says so rather than letting the OK line imply more.
-/// - The key in two slots: BIP 388 keys are pairwise distinct, exit 4.
+/// - The key in two slots: BIP 388 keys are pairwise distinct, exit 1.
 fn check_card_against_policies(card: &KeyCard, policies: &[crate::cmd::Md1Card]) -> Result<()> {
     let ident = crate::cmd::xpub_identity_65(&card.xpub);
     let card_path: Vec<(bool, u32)> = card
@@ -316,11 +317,15 @@ fn emit_ok(
     strings: &[String],
     json_mode: bool,
     csid: Option<(u32, u32)>,
+    corrected: bool,
 ) -> Result<()> {
     if json_mode {
         let mut envelope = json!({
             "schema_version": 1,
             "ok": true,
+            // Additive (R5 for JSON readers): the card was read after a BCH
+            // correction, so the exit status has 16 set.
+            "corrected": corrected,
             "chunks": strings.len(),
             "policy_id_stubs": card.policy_id_stubs.iter().map(fmt_stub).collect::<Vec<_>>(),
         });
@@ -338,11 +343,18 @@ fn emit_ok(
             });
         }
         let s = serde_json::to_string(&envelope)
-            .map_err(|e| CliError::UsageError(format!("json serialization: {e}")))?;
+            .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;
         println!("{s}");
     } else {
+        // Exit-code spec R5: the verdict agrees with the code, which has 16
+        // set when a correction was used.
         println!(
-            "OK: mk1 string(s) decode cleanly{}",
+            "OK: mk1 string(s) decode {}{}",
+            if corrected {
+                "after BCH correction"
+            } else {
+                "cleanly"
+            },
             expected_match_suffix(card)
         );
         // Contract 4: text mode's OK verdict must carry the mismatch on

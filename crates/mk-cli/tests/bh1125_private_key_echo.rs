@@ -72,7 +72,7 @@ fn encode_xpub(key: &str, json: bool) -> Output {
 fn encode_xpub_with_xprv_is_refused_without_echo() {
     for json in [false, true] {
         let o = encode_xpub(XPRV, json);
-        assert_eq!(o.status.code(), Some(64), "{}", desc(&o));
+        assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
         assert_not_echoed(&o, XPRV);
         let all = format!(
             "{}{}",
@@ -98,7 +98,7 @@ fn every_private_version_is_refused_without_echo() {
     ] {
         let key = reversion(XPRV, ver);
         let o = encode_xpub(&key, false);
-        assert_eq!(o.status.code(), Some(64), "{key}: {}", desc(&o));
+        assert_eq!(o.status.code(), Some(2), "{key}: {}", desc(&o));
         assert_not_echoed(&o, &key);
         assert!(
             String::from_utf8_lossy(&o.stderr).contains("extended PRIVATE key"),
@@ -115,7 +115,7 @@ fn mistyped_xprv_is_refused_without_echo() {
     c[40] = if c[40] == 'a' { 'b' } else { 'a' };
     let key: String = c.into_iter().collect();
     let o = encode_xpub(&key, false);
-    assert_eq!(o.status.code(), Some(64), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert_not_echoed(&o, &key);
     assert!(String::from_utf8_lossy(&o.stderr).contains("extended PRIVATE key"));
 }
@@ -144,7 +144,7 @@ fn key_file_with_xprv_is_refused_without_echo() {
                 args.push("--json");
             }
             let o = mk().args(args).output().unwrap();
-            assert_eq!(o.status.code(), Some(64), "{name}: {}", desc(&o));
+            assert_eq!(o.status.code(), Some(2), "{name}: {}", desc(&o));
             assert_not_echoed(&o, XPRV);
         }
     }
@@ -176,19 +176,19 @@ fn verify_xpub_with_xprv_is_refused_without_echo() {
             args.push("--json");
         }
         let o = mk().args(args).output().unwrap();
-        assert_eq!(o.status.code(), Some(64), "{}", desc(&o));
+        assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
         assert_not_echoed(&o, XPRV);
     }
 }
 
-/// Other unparsable key text: still refused (exit 64, "invalid xpub"), and
+/// Other unparsable key text: still refused (exit 2, "invalid xpub"), and
 /// not quoted in full.
 #[test]
 fn other_invalid_key_text_is_not_quoted_in_full() {
     // A WIF private key (BIP-32 TV1-unrelated, well-known test WIF).
     let wif = "5HueCGU8rMjxEXxiPuD5BDku4MkFqeZyd4dZ1jvhTVqvbTLvyTJ";
     let o = encode_xpub(wif, false);
-    assert_eq!(o.status.code(), Some(64), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert!(String::from_utf8_lossy(&o.stderr).contains("invalid xpub"));
     assert_not_echoed(&o, wif);
 }
@@ -243,7 +243,7 @@ fn key_file_record_is_never_quoted() {
                 args.push("--json");
             }
             let o = mk().args(args).output().unwrap();
-            assert_eq!(o.status.code(), Some(64), "{name}: {}", desc(&o));
+            assert_eq!(o.status.code(), Some(2), "{name}: {}", desc(&o));
             let all = format!(
                 "{}{}",
                 String::from_utf8_lossy(&o.stdout),

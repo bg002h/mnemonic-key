@@ -4,7 +4,7 @@
 //! mk#3: that md-codec truncates a non-ASCII character to a byte, so `ű`
 //! (U+0171) read as `q` and an md1 the sibling `md` refuses was accepted on
 //! `--from-md1`, `--from-md1-set` and `mk verify --from-md1`. mk-cli now
-//! refuses a non-ASCII character in an md1 string itself (exit 1, the error
+//! refuses a non-ASCII character in an md1 string itself (exit 2, the error
 //! md-codec 0.48.5 gives), until the pin can move.
 //!
 //! mk#1: that md-codec reads md1 wire version 4 only. A wire-version-8 card
@@ -63,7 +63,7 @@ fn ascii_template_still_binds() {
 fn non_ascii_md1_is_refused_on_from_md1() {
     for md1 in [TPL_U0171, TPL_U0238] {
         let o = encode_from_md1(md1);
-        assert_eq!(o.status.code(), Some(1), "{md1}: {}", desc(&o));
+        assert_eq!(o.status.code(), Some(2), "{md1}: {}", desc(&o));
         assert!(o.stdout.is_empty(), "{}", desc(&o));
         assert!(
             String::from_utf8_lossy(&o.stderr).contains("not in codex32 alphabet"),
@@ -92,7 +92,7 @@ fn non_ascii_md1_is_refused_on_from_md1_set() {
         ])
         .output()
         .unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert!(o.stdout.is_empty(), "{}", desc(&o));
 }
 
@@ -118,14 +118,14 @@ fn non_ascii_md1_is_refused_on_verify() {
         ])
         .output()
         .unwrap();
-    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert!(o.stdout.is_empty(), "{}", desc(&o));
 }
 
 #[test]
 fn wire_version_8_names_the_limit() {
     let o = encode_from_md1(LIANA_V8);
-    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(
         err.contains("md1 input rejected: wire-format version mismatch: got 8, expected 4"),
