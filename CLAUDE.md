@@ -15,40 +15,35 @@ This file is auto-loaded by Claude Code when starting a session in this reposito
 
 ## Project at a glance
 
-`mk1` is a Bitcoin BIP-style codex32-derived backup format for individual extended public keys (xpubs). HRP `mk`, designed to engrave alongside `md1` (sibling repo `bg002h/descriptor-mnemonic` at `/scratch/code/shibboleth/descriptor-mnemonic`) for foreign-xpub multisig recovery. As of 2026-05-03 a third sibling format `ms1` (HRP `ms`, repo `bg002h/mnemonic-secret`) is in design — secret material (BIP-39 entropy / BIP-32 master seed / xpriv) using BIP-93 codex32 directly via `rust-codex32`. The three formats engrave together as a coherent backup bundle (md1 = template, mk1 = xpubs, ms1 = secret).
+`mk1` is a Bitcoin BIP-style codex32-derived backup format for individual extended public keys (xpubs). HRP `mk`, designed to engrave alongside `md1` (sibling repo `bg002h/descriptor-mnemonic` at `/scratch/code/shibboleth/descriptor-mnemonic`) for foreign-xpub multisig recovery. The sibling format `ms1` (HRP `ms`, repo `bg002h/mnemonic-secret`) carries secret material using BIP-93 codex32 directly. The three formats engrave together as a coherent backup bundle (md1 = template, mk1 = xpubs, ms1 = secret).
 
-**Wire format is locked at v0.1.** Q-1..Q-10 closures landed 2026-04-29 in `docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md` (an opus-reviewed closure-design pass). Implementation work tracked in `design/IMPLEMENTATION_PLAN_mk_v0_1.md` on branch `feature/v0.1.0-implementation`.
+The repo is a Cargo workspace: `crates/mk-codec` (the library) and `crates/mk-cli` (the `mk` binary). The wire format has been locked since v0.1 (closure design: `docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`). Read the crate versions from `crates/*/Cargo.toml`; release history is in git tags, `crates/mk-codec/CHANGELOG.md` (from 0.5.0) and `crates/mk-cli/CHANGELOG.md`. The root `CHANGELOG.md` is frozen and holds only mk-codec 0.1.0 to 0.4.2. The original v0.1 implementation plan and its phase reviews are history: see git and `design/agent-reports/`.
 
-## Active work
+## Where things live
 
-- **Branch:** `feature/v0.1.0-implementation`
-- **Plan:** [`design/IMPLEMENTATION_PLAN_mk_v0_1.md`](design/IMPLEMENTATION_PLAN_mk_v0_1.md) (8 phases)
-- **Closure design (locks):** [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md)
-- **SPEC:** [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) — wire-format spec, post-closure
-- **DECISIONS:** [`design/DECISIONS.md`](design/DECISIONS.md) — D-1..D-15, Q-1..Q-10 closed
-- **BIP draft:** [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki) — content-complete, pre-submission
-- **FOLLOWUPS:** [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) — pre-bip-submission audit gates + cross-repo items
-
-Phases 1–4 shipped (commits `e9e9afc..32f273e` on the feature branch). Phases 5–8 remaining: string layer (BCH fork from md-codec), vector corpus, release plumbing, reconciliation. See the plan for per-phase task breakdown.
+- **SPEC:** [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) (wire-format spec, post-closure)
+- **DECISIONS:** [`design/DECISIONS.md`](design/DECISIONS.md) (D-1..D-15, Q-1..Q-10 closed)
+- **BIP draft:** [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki)
+- **FOLLOWUPS:** [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) (open items and cross-repo items)
+- **Agent reports:** `design/agent-reports/` (naming: `design/agent-reports/README.md`)
 
 ## Workflow conventions
 
 - **Default to ultracode (multi-agent orchestration) — refined policy** (2026-06-17, after an architect panel; verdict: keep default-ON, refine per-phase). Standing user directive, project-wide across the m-format constellation + seedhammer fork; does NOT require the per-turn `ultracode` keyword. **Default ON for every *substantial* task; token cost is not a constraint.** Trivial one-line/mechanical edits, version bumps, and plain Q&A run solo. **Per-phase pattern:** (1) **research/recon** — fan out parallel subagents; any agent handling **external protocol facts** (BIP-39, BCH/codec semantics, NDEF, RP2350 OTP, SDK behavior) MUST verify them against **authoritative source text**, not just the draft doc (guards against false-consensus on plausible-but-wrong facts — the "1 valid last word" class). (2) **design/spec/plan** — single author + the mandatory R0 loop. (3) **implementation** — a *single* subagent executes the GREEN plan in a worktree (NOT parallel re-implementations); TDD. (4) **post-implementation** — a **mandatory, non-deferrable** independent adversarial execution review over the whole diff (R0 = plan correctness; this catches implementation-introduced regressions TDD misses). (5) if Agent-API dispatch fails mid-session, **flag it explicitly** and defer the formal review to API recovery — never silently substitute inline self-review. Composes with — does not replace — the R0 gate; verbatim agent reports persist to `design/agent-reports/`.
 
-The user established this workflow on md1 v0.6 / v0.7 and explicitly asked mk1 to follow it:
+The user established this workflow on md1 v0.6 / v0.7 and asked mk1 to follow it:
 
-1. **Per-phase opus review.** After each phase commit, dispatch a `superpowers:code-reviewer` subagent with `model: opus` to verify the work. Brief the agent like a colleague who didn't see the design conversation; cite the specific files + spec sections to cross-check.
-2. **Save reports to disk.** Every reviewer subagent MUST save its full report to `design/agent-reports/v0-1-phase-<P>-review-<commit>.md` (the user has explicitly required this; if a subagent skips the disk-save step, save it manually). File-naming convention: `design/agent-reports/README.md`.
-3. **Apply critical / important findings inline.** Should-address items get fixed before moving to the next phase, in a follow-up commit titled e.g. `style/fix(mk-codec phase N): apply Phase N review fixes (commit <SHA> review)`.
+1. **Independent review.** After each substantial change, dispatch a `superpowers:code-reviewer` subagent with `model: opus` to verify the work. Brief the agent like a colleague who didn't see the design conversation; cite the specific files + spec sections to cross-check.
+2. **Save reports to disk.** Every reviewer subagent MUST save its full report under `design/agent-reports/` (naming convention: `design/agent-reports/README.md`); if a subagent skips the disk-save step, save it manually.
+3. **Apply critical / important findings inline.** Should-address items get fixed before moving on, in a follow-up commit.
 4. **Collect deferred items in `design/FOLLOWUPS.md`.** Anything not fixed inline goes in FOLLOWUPS at the appropriate tier.
-5. **Stop only on real design questions.** Otherwise work independently — the user prefers per-phase autonomous progress with status updates at natural break points, not turn-by-turn confirmation.
-6. **Test discipline (Phases 3–6).** Tests land before impl within each task; `#[ignore]`-marked scaffolds in earlier phases get un-ignored in the phase that lands the corresponding code path.
+5. **Stop only on real design questions.** Otherwise work independently, with status updates at natural break points rather than turn-by-turn confirmation.
+6. **Test discipline.** Tests land before the implementation they cover.
 7. **Parallel tool calls.** When making multiple non-conflicting operations (file edits to different sections, independent reads, independent writes), batch them in a single response — don't sequence them. (Captured in auto-memory `feedback_parallel_tool_calls.md`.)
-8. **Per-phase commit cadence.** Each phase produces a feature commit + a fixup commit (after review). Phase 4 was the exception with a third nit-cleanup commit; that's fine when nits are genuinely deferred from the main fixup pass.
 
 ## Cross-repo coordination with md1 (`descriptor-mnemonic`)
 
-`md1` is the sibling format. mk1 references md1 at the BIP level (path-dictionary mirror, chunked-header structure, Wallet Instance ID construction) but does NOT depend on md-codec as a Rust crate (D-13 fork-now-refactor-later). The previously-planned `mc-codex32` shared-crate extraction (closure Q-9: "both formats v1.0 with cross-validated conformance vectors") is **RETIRED as of 2026-05-03**: ms1 adopts BIP-93 codex32 directly via `rust-codex32` and md1↔mk1's HRP-mixed BCH with per-format target residues isn't upstreamable to that crate, so there is no shared code worth extracting. The cross-repo *pattern* (HRP-mixed BCH + per-format target residue) will be documented in a future cross-repo `PATTERNS.md`; the BCH primitives stay forked between md1 and mk1 indefinitely. See `design/FOLLOWUPS.md` entry `mc-codex32-extraction-retired-2026-05-03` for the full record.
+`md1` is the sibling format. mk1 references md1 at the BIP level (chunked-header structure, Wallet Instance ID construction; the indicator-byte path dictionary is mk1-internal and no longer mirrors md1's) but does NOT depend on md-codec as a Rust crate (D-13 fork-now-refactor-later). The previously-planned `mc-codex32` shared-crate extraction (closure Q-9: "both formats v1.0 with cross-validated conformance vectors") is **RETIRED as of 2026-05-03**: ms1 adopts BIP-93 codex32 directly via `rust-codex32` and md1↔mk1's HRP-mixed BCH with per-format target residues isn't upstreamable to that crate, so there is no shared code worth extracting. The cross-repo *pattern* (HRP-mixed BCH + per-format target residue) will be documented in a future cross-repo `PATTERNS.md`; the BCH primitives stay forked between md1 and mk1 indefinitely. See `design/FOLLOWUPS.md` entry `mc-codex32-extraction-retired-2026-05-03` for the full record.
 
 When mk1 work surfaces an action item that affects md1, follow the established mirror pattern:
 
