@@ -27,17 +27,6 @@ pub enum CliError {
     Codec(mk_codec::Error),
     /// md-codec rejected an `--from-md1` input.
     MdCodec(md_codec::Error),
-    /// mk1 string is well-formed but its declared version is newer
-    /// than this build understands. Exit 2 (INVALID).
-    ///
-    /// Currently unconstructed in v0.2: mk-codec surfaces unknown versions
-    /// as `Codec(Error::UnsupportedVersion(_))` which already exits 2 via
-    /// the `exit_code()` mapping. This variant is reserved for cases where
-    /// mk-cli detects a future-format condition the codec didn't surface
-    /// (e.g., a v0.3 wire-format-version detection that pre-empts the
-    /// codec's bytecode-layer call).
-    #[allow(dead_code)]
-    FutureFormat(String),
     /// `verify` mode with `--xpub` / `--origin-*` / `--policy-id-stub` /
     /// `--from-md1` flags found a mismatch between the decoded card and
     /// the user-supplied expected value. Exit 1 (NO).
@@ -97,7 +86,6 @@ impl CliError {
         match self {
             CliError::Codec(e) => mk_codec_error_kind(e),
             CliError::MdCodec(_) => "MdCodec",
-            CliError::FutureFormat(_) => "FutureFormat",
             CliError::ContentMismatch { .. } => "ContentMismatch",
             CliError::UsageError(_) => "UsageError",
             CliError::Invalid(_) => "InvalidInput",
@@ -126,7 +114,6 @@ impl CliError {
                 )
             }
             CliError::MdCodec(e) => format!("md1 input rejected: {e}"),
-            CliError::FutureFormat(m) => m.clone(),
             CliError::ContentMismatch {
                 field,
                 expected,
@@ -159,7 +146,6 @@ impl CliError {
         match self {
             CliError::Codec(e) => mk_codec_class(e),
             CliError::MdCodec(e) => md_codec_class(e),
-            CliError::FutureFormat(_) => INVALID,
             CliError::ContentMismatch { .. } | CliError::Mismatch(_) => NO,
             CliError::UsageError(_) => USAGE,
             CliError::Invalid(_) => INVALID,
@@ -226,7 +212,6 @@ impl CliError {
                 "expected": expected,
                 "actual": actual,
             })),
-            CliError::FutureFormat(m) => Some(json!({ "message": m })),
             CliError::SetReassemblyMismatch { group, detail } => Some(json!({
                 "group": group,
                 "detail": detail,
@@ -462,11 +447,6 @@ mod exit_code_table {
                 "an md1 set that does not hang together is an invalid input",
             ),
             (
-                CliError::FutureFormat("v9".into()),
-                INVALID,
-                "future format",
-            ),
-            (
                 CliError::ContentMismatch {
                     field: "xpub".into(),
                     expected: "a".into(),
@@ -520,7 +500,6 @@ mod exit_code_table {
                 md_codec::Error::ChunkSetEmpty | md_codec::Error::Codex32EncodeError(_),
             ) => ("MdCodec", INTERNAL),
             CliError::MdCodec(_) => ("MdCodec", INVALID),
-            CliError::FutureFormat(_) => ("FutureFormat", INVALID),
             CliError::ContentMismatch { .. } => ("ContentMismatch", NO),
             CliError::UsageError(_) => ("UsageError", USAGE),
             CliError::Invalid(_) => ("Invalid", INVALID),
