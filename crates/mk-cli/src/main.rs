@@ -70,8 +70,11 @@ enum Command {
         after_help = "Exit status: 0 = printed. 32 = the output could not be written. 64 = bad command line."
     )]
     GuiSchema(cmd::gui_schema::GuiSchemaArgs),
+    /// Deprecated: use `mnemonic repair` (it takes the same mk1 strings).
+    ///
     /// Repair mk1 strings via BCH error correction (exit 16 = a correction was applied).
     #[command(
+        hide = true,
         after_help = "Exit status: 0 = nothing to correct. 16 = a correction was applied (verified by reassembly, or verifiable once the rest of a short chunk set is given). 22 = a corrected string that is not a card (16 + 4 verify before trusting + 2 invalid; it is still printed). 2 = an input is invalid: uncorrectable, not one card's chunk set (chunks under different chunk-set ids that together cover every index of one set are refused as a suspected miscorrection or two cards mixed), or a card that does not decode (nothing printed); a printed card that fails the key-origin checks is 2, or 18 after a correction. 32 is added when an input file or stdout failed. 64 = bad command line."
     )]
     Repair(cmd::repair::RepairArgs),
@@ -124,6 +127,10 @@ fn main() -> ExitCode {
     };
 
     let json_mode = is_json_mode(&cli.command);
+    // SPEC_repair_move §6.1 (mnemonic-toolkit): `mk repair` is hidden and
+    // deprecated; its note is printed once the verb has parsed, on success
+    // and refusal alike, and last (mk has no last-line contract).
+    let deprecated_repair = matches!(cli.command, Command::Repair(_));
 
     let result: Result<u8> = match cli.command {
         Command::Encode(a) => cmd::encode::run(a),
@@ -153,8 +160,17 @@ fn main() -> ExitCode {
             code
         }
     };
+    if deprecated_repair {
+        // A failed write of the note adds nothing to the exit status.
+        let _ = writeln!(std::io::stderr(), "{REPAIR_DEPRECATION_NOTE}");
+    }
     ExitCode::from(out::exit_code(code))
 }
+
+/// The one stderr line `mk repair` prints (SPEC_repair_move §6.1).
+const REPAIR_DEPRECATION_NOTE: &str = "note: `mk repair` is deprecated and will be removed in \
+    a later release; use `mnemonic repair`, which takes the same mk1 strings and exits the same \
+    way.";
 
 fn is_json_mode(cmd: &Command) -> bool {
     match cmd {

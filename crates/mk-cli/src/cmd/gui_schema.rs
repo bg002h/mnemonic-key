@@ -70,13 +70,20 @@ fn build_schema(cmd: &Command) -> serde_json::Value {
     let mut subs: Vec<Subcommand> = Vec::new();
     for sub in cmd.get_subcommands() {
         let name = sub.get_name().to_string();
-        // Skip auto-generated `help` and the `gui-schema` subcommand itself.
-        if name == "help" || name == "gui-schema" {
+        // Skip auto-generated `help`, the `gui-schema` subcommand itself, and
+        // every hidden verb (`repair`, deprecated in favour of `mnemonic
+        // repair`: SPEC_repair_move §6.1).
+        if name == "help" || name == "gui-schema" || sub.is_hide_set() {
             continue;
         }
         let mut flags: Vec<Flag> = Vec::new();
         let mut positionals: Vec<Positional> = Vec::new();
         for arg in sub.get_arguments() {
+            // A hidden arg is not part of the CLI's surface, and the schema is
+            // the GUI's mirror of that surface (same rule as ms-cli's).
+            if arg.is_hide_set() {
+                continue;
+            }
             if arg.is_positional() {
                 positionals.push(positional_from_arg(arg));
             } else {
@@ -186,4 +193,33 @@ fn classify(arg: &Arg) -> (&'static str, Option<Vec<String>>) {
         return ("path", None);
     }
     ("text", None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gui_schema_skips_hidden_args_and_subcommands() {
+        let root = Command::new("mk")
+            .subcommand(
+                Command::new("shown")
+                    .arg(Arg::new("vis").long("vis"))
+                    .arg(Arg::new("secret").long("secret").hide(true))
+                    .arg(Arg::new("hidden-pos").hide(true)),
+            )
+            .subcommand(Command::new("gone").hide(true));
+        let v = build_schema(&root);
+        let subs = v["subcommands"].as_array().unwrap();
+        assert_eq!(subs.len(), 1, "{v}");
+        assert_eq!(subs[0]["name"], json!("shown"));
+        let flags: Vec<&str> = subs[0]["flags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(flags, ["--vis"]);
+        assert!(subs[0]["positionals"].as_array().unwrap().is_empty(), "{v}");
+    }
 }
