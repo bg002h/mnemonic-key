@@ -9,9 +9,7 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
-## [0.18.0] — 2026-11-30
-
-Next release: 0.18.0
+Next release: 0.19.0
 
 ### Changed
 
@@ -26,6 +24,20 @@ Next release: 0.18.0
   the same way.` This holds under `--json` too: the report stays on stdout
   and stderr carries only the note. A usage error prints clap's error alone.
   Do not merge before a toolkit release carries T1 (§6.2).
+
+- **BREAKING: `mk encode --force-chunked` and `--force-long-code` are refused**
+  (exit 64) instead of silently doing nothing, and are hidden from
+  `mk encode --help`, `gen-man` and `gui-schema`. mk-codec has always chosen
+  single-string or chunked output, and the regular or long BCH code, from the
+  card's size; the flags never changed a card. The error names the flag:
+  `error: --force-chunked has no effect: mk encode picks single-string or chunked output from the card's size; drop the flag`
+  (and the `--force-long-code` equivalent). Dead-code sweep row mk-1.
+
+## [0.18.0] — 2026-11-30
+
+Next release: 0.18.0
+
+### Changed
 
 - **BREAKING: exit codes follow the constellation exit-code spec**
   (mnemonic-engrave `design/SPEC_constellation_exit_codes.md`, revision 5, all

@@ -88,13 +88,16 @@ pub struct EncodeArgs {
     #[arg(long)]
     pub privacy_preserving: bool,
 
-    /// Force chunked output even when single-string would fit. (Reserved for v0.2;
-    /// mk-codec auto-dispatches today.)
-    #[arg(long)]
+    /// Hidden and refused (exit 64): mk-codec picks single-string or chunked
+    /// output from the card's size and cannot be forced. Kept in the parser
+    /// only so the refusal can name the flag (dead-code sweep mk-1).
+    #[arg(long, hide = true)]
     pub force_chunked: bool,
 
-    /// Force long-code BCH variant. (Reserved for v0.2; mk-codec auto-dispatches today.)
-    #[arg(long)]
+    /// Hidden and refused (exit 64): mk-codec picks the regular or long BCH
+    /// code from the card's size and cannot be forced. Kept in the parser
+    /// only so the refusal can name the flag (dead-code sweep mk-1).
+    #[arg(long, hide = true)]
     pub force_long_code: bool,
 
     /// Pin the 20-bit `chunk_set_id` (hex, `0x` prefix optional) instead of
@@ -123,6 +126,20 @@ pub struct EncodeArgs {
 
 /// Run `mk encode`.
 pub fn run(args: EncodeArgs) -> Result<u8> {
+    if args.force_chunked {
+        return Err(CliError::UsageError(
+            "--force-chunked has no effect: mk encode picks single-string or chunked output \
+             from the card's size; drop the flag"
+                .into(),
+        ));
+    }
+    if args.force_long_code {
+        return Err(CliError::UsageError(
+            "--force-long-code has no effect: mk encode picks the regular or long BCH code \
+             from the card's size; drop the flag"
+                .into(),
+        ));
+    }
     if args.privacy_preserving && args.origin_fingerprint.is_some() {
         return Err(CliError::UsageError(
             "--privacy-preserving and --origin-fingerprint are mutually exclusive".into(),
