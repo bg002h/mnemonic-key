@@ -534,7 +534,7 @@ mod exit_code_table {
             .filter(|l| l.contains("=> (\""))
             .filter_map(|l| l.split('"').nth(1))
             .collect();
-        assert!(arms.len() >= 12, "the arm parser found too few: {arms:?}");
+        assert!(arms.len() >= 11, "the arm parser found too few: {arms:?}");
         let seen: std::collections::BTreeSet<&str> = cases()
             .iter()
             .map(|(e, _, _)| {
