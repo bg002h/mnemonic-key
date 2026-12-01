@@ -7,19 +7,19 @@ A specification for backing up bitcoin extended public keys (xpubs) on durable m
 > [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md);
 > [`crates/mk-codec`](crates/mk-codec/) provides a working
 > `KeyCard` ↔ `Vec<String>` round-trip with BCH error correction and
-> a canonical 39-vector conformance corpus (17 clean + 22 negative,
-> one negative per `Error` variant). Pre-BIP-submission audit
+> a canonical 41-vector conformance corpus (19 clean + 22 negative), and
+> [`crates/mk-cli`](crates/mk-cli/) builds the `mk` CLI. Pre-BIP-submission audit
 > items remain — see [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md).
 
 MK is the third format in a triad of codex32-derived bitcoin backup formats:
 
 | Format | HRP | Purpose | Spec |
 |---|---|---|---|
-| Mnemonic Seed share | `ms1` | Seed shares | [BIP 93](https://github.com/bitcoin/bips/blob/master/bip-0093.mediawiki) (Andrew Poelstra) |
+| Mnemonic Secret | `ms1` | BIP-39 entropy and other secret material (single string or K-of-N shares) | [`bg002h/mnemonic-secret`](https://github.com/bg002h/mnemonic-secret), on [BIP 93](https://github.com/bitcoin/bips/blob/master/bip-0093.mediawiki) codex32 |
 | Mnemonic Descriptor | `md1` | Wallet-policy template | [`bg002h/descriptor-mnemonic`](https://github.com/bg002h/descriptor-mnemonic) |
 | Mnemonic Key | `mk1` | Extended public keys | this repo |
 
-All three reuse BIP 93's BCH plumbing (same generator polynomials, same alphabet) with HRP-mixing and per-format target residues providing domain separation.
+All three use BIP 93's BCH plumbing (same generator polynomials, same alphabet). md1 and mk1 each carry a forked copy with HRP-mixing and a per-format target residue for domain separation; ms1 uses BIP 93 codex32 directly (Andrew Poelstra's `rust-codex32`, vendored into ms-codec), with no per-format residue.
 
 ## Why MK?
 
@@ -34,12 +34,15 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 ├── bip/
 │   └── bip-mnemonic-key.mediawiki     ← BIP draft (content-complete; pre-submission audit)
 ├── crates/
-│   └── mk-codec/                       ← Rust reference implementation (v0.1)
+│   ├── mk-codec/                       ← Rust reference implementation (library)
+│   └── mk-cli/                         ← the `mk` CLI binary
+├── docs/
+│   └── MK_CODEC_RUST_API.md            ← mk-codec Rust API guide
 ├── design/
 │   ├── DECISIONS.md                    ← rolling design-decisions log (D-1..D-15, Q-1..Q-10 closed)
 │   ├── FOLLOWUPS.md                    ← deferred items + pre-bip-submission audit gates
 │   └── SPEC_mk_v0_1.md                 ← wire-format spec (post-closure)
-├── CHANGELOG.md
+├── CHANGELOG.md                        ← pointer to the per-crate changelogs
 ├── LICENSE
 └── README.md
 ```
@@ -47,7 +50,8 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 ## Where to start reading
 
 - **For format users / implementers**: [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki) is the canonical (draft) spec.
-- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate, v0.1.1 working encode/decode round-trip + 39-vector conformance corpus (17 clean + 22 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json).
+- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate (0.6.0 in this tree): encode/decode round-trip + 41-vector conformance corpus (19 clean + 22 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
+- **For the `mk` CLI**: [`crates/mk-cli/`](crates/mk-cli/) — install with `cargo install --path crates/mk-cli`; the user reference is the toolkit manual chapter linked from [`crates/mk-cli/README.md`](crates/mk-cli/README.md).
 - **For why the design is the way it is**: [`design/DECISIONS.md`](design/DECISIONS.md) walks through D-1..D-15 (the 2026-04-29 design discussion plus closures of Q-1..Q-10). [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) is the post-closure wire-format spec.
 - **For deferred work**: [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) — pre-BIP-submission audit gates and cross-repo coordination items.
 

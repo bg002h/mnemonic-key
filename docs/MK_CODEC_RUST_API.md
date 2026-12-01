@@ -61,9 +61,10 @@ for s in strings {
 ```
 
 The function takes `&KeyCard` (borrows, doesn't consume) and returns
-one or more BCH-checksummed strings, depending on whether the card
-fits in the regular code or needs the long code (`MK_LONG_CONST` vs
-`MK_REGULAR_CONST`).
+the card's BCH-checksummed strings. Every v0.1 card is larger than one
+string holds, so it is always chunked into at least two strings, usually
+a long-code chunk followed by a regular-code one (`MK_LONG_CONST` /
+`MK_REGULAR_CONST`); see the BIP draft's chunking section.
 
 ## Decoding an mk1 card
 
@@ -133,6 +134,13 @@ implementation is `mk-cli`'s `decode_md1_card`.
 - **`string_layer`** — the alphabet / chunking / checksum machinery.
 - **`key_card`** — the high-level `KeyCard` struct, `encode`, `decode`.
 - **`error`** — the `Error` and `Result` types.
+- **`test_vectors`** — the v0.1 conformance corpus as JSON text
+  (`V0_1_JSON`) and the `chunk_set_id` extension corpus (`csid_ext`).
+
+`KeyCard` also exposes its canonical pre-chunking bytecode:
+`KeyCard::canonical_payload_bytes()` returns it (without the depth-0 key
+rules of `validate()`, so a decoded legacy card still has an identity), and
+`KeyCard::from_canonical_payload_bytes(&[u8])` is its inverse.
 The crate ships a `gen_mk_vectors` binary target (`src/bin/`) for
 fixture regeneration; it is a maintainer tool, not a library module
 (no `mk_codec::bin` import path).
