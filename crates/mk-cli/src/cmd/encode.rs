@@ -70,7 +70,7 @@ pub struct EncodeArgs {
     pub from_md1: Vec<String>,
 
     /// Repeatable. Read md1 strings from FILE -- what `md encode --out` writes
-    /// -- and bind their stubs exactly as repeated `--from-md1` does. SPEC §10.
+    /// -- and bind their stubs exactly as repeated `--from-md1` does. `-` reads stdin; a file named `-` is `./-`. SPEC §10.
     ///
     /// Every line that is not an md1 string is SKIPPED, so a file carrying
     /// `md encode`'s `chunk-set-id:` header, blank lines or `#` comments works,
@@ -247,7 +247,12 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
     // the wire, so this is pinned by a test rather than left to clap.
     let n_sets = args.from_md1_set.len();
     for (k, path) in args.from_md1_set.iter().enumerate() {
-        from_md1.extend(read_md1_set(path, &md1_set_name(k, n_sets))?);
+        let name = if path == "-" {
+            "stdin".to_string()
+        } else {
+            md1_set_name(k, n_sets)
+        };
+        from_md1.extend(read_md1_set(path, &name)?);
     }
 
     let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
@@ -635,8 +640,13 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
     }
     let n_sets = args.from_md1_set.len();
     for (k, p) in args.from_md1_set.iter().enumerate() {
-        inputs.push(Endpoint::Path(Path::new(p)));
-        names.push(format!("the --from-md1-set {}", md1_set_name(k, n_sets)));
+        if p == "-" {
+            inputs.push(Endpoint::Stdin);
+            names.push("standard input (--from-md1-set -)".to_string());
+        } else {
+            inputs.push(Endpoint::Path(Path::new(p)));
+            names.push(format!("the --from-md1-set {}", md1_set_name(k, n_sets)));
+        }
     }
 
     // R4: stdout is an output when --out is absent, or with --json.
@@ -783,8 +793,15 @@ fn check_card_against_slots(
 /// line is skipped. `name` is [`md1_set_name`]: a path is argument text, so a
 /// message never prints it (MKE-W2).
 fn read_md1_set(path: &str, name: &str) -> Result<Vec<String>> {
-    let buf = std::fs::read_to_string(path)
-        .map_err(|e| CliError::reading(&format!("the --from-md1-set {name}"), &e))?;
+    let buf = if path == "-" {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+            .map_err(|e| CliError::reading("the --from-md1-set stdin", &e))?;
+        s
+    } else {
+        std::fs::read_to_string(path)
+            .map_err(|e| CliError::reading(&format!("the --from-md1-set {name}"), &e))?
+    };
     let buf = buf.strip_prefix('\u{feff}').unwrap_or(&buf);
     crate::keyfile::refuse_line_encoding(buf, |line, o| match o {
         crate::keyfile::LineOffence::BareCr => format!(

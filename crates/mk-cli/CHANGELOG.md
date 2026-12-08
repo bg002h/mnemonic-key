@@ -15,6 +15,10 @@ Next release: 0.20.0
 
 - **Usage and file errors no longer print argument text** (MKE-W1..W4). A usage error names the argument's position, not its text; a file error names the file by its flag. Exit codes are unchanged.
 
+### Fixed
+
+- **`--in -` and `--from-md1-set -` read stdin** (§6j J1, bh-mk-I7). `--in -` on decode, inspect, verify, address, derive and repair, and `mk encode --from-md1-set -`, used to open a file named `-` and exit 32. A file named `-` is `./-`.
+
 ## [0.19.0] — 2026-12-01
 
 Next release: 0.19.0
