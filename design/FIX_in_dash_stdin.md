@@ -45,8 +45,9 @@ D3. `--from-md1-set -` (any one of the repeats) reads stdin with the same line r
     the set is named `stdin` where a file is named `file` / `file <k>` (`md1_set_name`): e.g. `error:
     --from-md1-set stdin: no md1 strings found (every line that does not start with `md1` is skipped, so check
     the path and that the file holds `md encode` output)`, exit 2 (R11). A second stdin reader in the same
-    `mk encode` (`--keys -`, `--in -`, another `--from-md1-set -`) gets an empty stream and is refused by that same
-    exit-2 text (the md1 sets are read first, `encode.rs:250`, before the key records, `encode.rs:295`; an empty
+    `mk encode` (`--keys -`, `--in -`, another `--from-md1-set -`) gets an empty stream and is refused with exit 2 by its own
+    empty-input text (`--from-md1-set stdin: no md1 strings found …` or `<flag> <stdin>: no key records found …`)
+    (the md1 sets are read first, `encode.rs:250`, before the key records, `encode.rs:295`; an empty
     set is refused, never bound as nothing). J2 replaces this with the exit-64 refusal.
 D4. `refuse_output_that_is_an_input` (`encode.rs:618`): a `--from-md1-set -` is `Endpoint::Stdin`, named
     `standard input (--from-md1-set -)`, as `--in -`/`--keys -` are (`encode.rs:628-631`).
@@ -57,13 +58,15 @@ D5. Help: one sentence added to seven doc comments (§3.2).
 ### 3.1 Code
 
 - `crates/mk-cli/src/cmd/mod.rs` `read_mk1_strings`: `in_file == Some("-")` reads stdin (the positional branch's
-  read and `push_stripped_lines`) and sets `consumed_stdin`; any other value is read as today. The doc comment's
+  read and `push_stripped_lines`) and sets `consumed_stdin` (its declaration, now at mod.rs:492 after the `--in` block, moves above line 487);
+  any other value is read as today. The doc comment's
   second paragraph, old (matches once) "`\"-\"` may appear as any positional value but is processed once across the
   list. `--in` is read FIRST so a mixed invocation has one obvious order," -> new "`\"-\"` may appear as any
   positional value, or as `--in -`, but stdin is read once across them (§6j J1). `--in` is read FIRST so a mixed
   invocation has one obvious order,".
 - `crates/mk-cli/src/cmd/encode.rs` `read_md1_set`: `path == "-"` reads stdin; the caller passes `"stdin"` as the
-  name for a `-` entry, else `md1_set_name(k, n_sets)` as today.
+  name for a `-` entry, else `md1_set_name(k, n_sets)` as today. A stdin read error maps with
+  `CliError::reading("the --from-md1-set stdin", &e)` (error.rs:180), giving `the --from-md1-set stdin: …`.
 - `crates/mk-cli/src/cmd/encode.rs:637-640` (the `--from-md1-set` loop of `refuse_output_that_is_an_input`): `-`
   pushes `Endpoint::Stdin` and `standard input (--from-md1-set -)`.
 
@@ -84,7 +87,7 @@ mk's own specs define no `--in`/`--from-md1-set` stdin rule (`grep -n -- '--in' 
 sentence; `SPEC_mk_derive_address.md` names `--in` only as an input). The rule is the constellation spec's §6b and
 §6j J1. No mk spec text changes.
 
-### 3.4 CHANGELOG (`crates/mk-cli/CHANGELOG.md`, under `## [Unreleased]`, `### Fixed`)
+### 3.4 CHANGELOG (`crates/mk-cli/CHANGELOG.md`, under `## [Unreleased]`; add a `### Fixed` heading after the `### Changed` block)
 
 "- **`--in -` and `--from-md1-set -` read stdin** (§6j J1, bh-mk-I7). `--in -` on decode, inspect, verify,
 address, derive and repair, and `mk encode --from-md1-set -`, used to open a file named `-` and exit 32. A file
@@ -121,8 +124,10 @@ row. An `O` row is today's positional form; its R row equals it after the fix (s
 | R9 | `cp card.txt ./-; mk decode --in ./- …` | exit 0 (pin) | unchanged |
 | R10 | `printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh \| mk encode --xpub <x> … --from-md1-set -` | exit 32 | = O10 (`--from-md1-set m.txt`; exit 0, two mk1 lines) |
 | R11 | `mk encode … --from-md1-set - < /dev/null` | exit 32 | exit 2, `error: --from-md1-set stdin: no md1 strings found (every line that does not start with `md1` is skipped, so check the path and that the file holds `md encode` output)` (O11 with `file` -> `stdin`) |
+| R12 | `printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh > m.txt; mk encode --xpub <x> --origin-fingerprint 3442193e --origin-path m --from-md1-set - < m.txt >> m.txt; echo "exit=$?"; wc -l < m.txt` | exit=32, `error: io error: the --from-md1-set file: No such file or directory (os error 2)`, 1 | exit=8, stderr `error: standard output is the same file as standard input (--from-md1-set -), so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.`, 1 (D4) |
+| R13 | `for v in decode inspect verify address derive repair encode; do mk "$v" --help 2>/dev/null; done \| grep -c 'a file named `-` is `./-`'` | prints 0 (exit 1) | prints 7 (D5) |
 
-RED rows run: 11 R rows plus 9 O rows (20), as printed, on 2180902. Output in the appendix.
+RED rows run: 13 R rows plus 9 O rows (22), as printed, on 2180902. Output in the appendix.
 
 ## 6. Tests
 
@@ -130,8 +135,10 @@ New file `crates/mk-cli/tests/in_dash_stdin.rs`, one test per row, named exactly
 `in_dash_r2_inspect_reads_stdin`, `in_dash_r3_verify_reads_stdin`, `in_dash_r4_address_reads_stdin`,
 `in_dash_r5_derive_reads_stdin`, `in_dash_r6_repair_reads_stdin`, `in_dash_r7_in_dash_and_dash_read_once`,
 `in_dash_r8_empty_stdin_text`, `in_dash_r9_dot_slash_dash_is_a_file`, `in_dash_r10_from_md1_set_reads_stdin`,
-`in_dash_r11_from_md1_set_empty_stdin_names_stdin`. Plus `in_dash_d4_md1_set_dash_is_stdin_endpoint` (a unit
-test beside `refuse_output_that_is_an_input`: with `--from-md1-set -` the inputs list holds `Endpoint::Stdin`).
+`in_dash_r11_from_md1_set_empty_stdin_names_stdin`, `in_dash_r13_help_names_dash`. Plus
+`in_dash_r12_md1_set_dash_is_stdin_endpoint` (an integration test in the same file: R12 as printed, with stdin and
+stdout both opened on one regular file m.txt; asserts exit 8, the stderr line above exactly, and m.txt unchanged).
+No unit test is added and `refuse_output_that_is_an_input` keeps its signature.
 Tests that change: none. `tests/bh1119_mk_out_writes.rs:413` and `tests/bh1119_keyed_policy.rs:390` use
 `encode --in -`, which already reads stdin; unchanged.
 
@@ -152,7 +159,7 @@ SECRET none (mk1 and md1 are public; `--in -` failed closed).
 
 ## 9. Gate
 
-The repo's full CI on the GREEN head (fmt, clippy, nextest `--locked`, docs and mutation jobs), plus the 11 rows
+The repo's full CI on the GREEN head (fmt, clippy, nextest `--locked`, docs and mutation jobs), plus the 13 rows
 re-run on the GREEN binary.
 
 ## Appendix: RED run at 2180902 (verbatim runner output; each stream capped at 12 lines)
@@ -306,4 +313,18 @@ exit=2
 --- stdout
 --- stderr
 error: --from-md1-set file: no md1 strings found (every line that does not start with `md1` is skipped, so check the path and that the file holds `md encode` output)
+### R12
+$ printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh > m.txt; mk encode --xpub xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8 --origin-fingerprint 3442193e --origin-path m --from-md1-set - < m.txt >> m.txt; echo "exit=$?"; wc -l < m.txt
+exit=0
+--- stdout
+exit=32
+1
+--- stderr
+error: io error: the --from-md1-set file: No such file or directory (os error 2)
+### R13
+$ for v in decode inspect verify address derive repair encode; do mk "$v" --help 2>/dev/null; done | grep -c 'a file named `-` is `./-`'
+exit=1
+--- stdout
+0
+--- stderr
 ```

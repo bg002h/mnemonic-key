@@ -18,3 +18,5 @@ R10	printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh | mk encode --xpub xpub661MyMwAqRbcFt
 O10	printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh > m.txt; mk encode --xpub xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8 --origin-fingerprint 3442193e --origin-path m --from-md1-set m.txt
 R11	mk encode --xpub xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8 --origin-fingerprint 3442193e --origin-path m --from-md1-set - < /dev/null
 O11	mk encode --xpub xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8 --origin-fingerprint 3442193e --origin-path m --from-md1-set /dev/null
+R12	printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh > m.txt; mk encode --xpub xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8 --origin-fingerprint 3442193e --origin-path m --from-md1-set - < m.txt >> m.txt; echo "exit=$?"; wc -l < m.txt
+R13	for v in decode inspect verify address derive repair encode; do mk "$v" --help 2>/dev/null; done | grep -c 'a file named `-` is `./-`'
