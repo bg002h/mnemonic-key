@@ -263,6 +263,37 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
             format!("error: unexpected argument at position 10 (not echoed)\n\nUsage: mk encode [OPTIONS]\n{FOOTER}"),
         ),
         (
+            args(&["address", K1, "--range", "0,zqhunter2"]),
+            64,
+            "error: --range end (not echoed): invalid digit found in string\n".to_string(),
+        ),
+        (
+            args(&[
+                "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
+                "m/48'/0'/0'/2'", "--policy-id-stub", "aabbccddeeff",
+            ]),
+            2,
+            "error: --policy-id-stub: expected 4 bytes (8 hex chars), got 6 bytes\n".to_string(),
+        ),
+        (
+            args(&[
+                "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
+                "m/48'/0'/0'/2'", "--policy-id-stub", "11223344", "--chunk-set-id", "fffffff",
+            ]),
+            2,
+            "error: --chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0xfffff)\n".to_string(),
+        ),
+        (
+            args(&["encode", "--keys", "zqhunter2.txt", "--policy-id-stub", "11223344"]),
+            32,
+            "error: io error: the --keys file: No such file or directory (os error 2)\n".to_string(),
+        ),
+        (
+            args(&["encode", "--in", "zqhunter2.txt", "--policy-id-stub", "11223344"]),
+            32,
+            "error: io error: the --in file: No such file or directory (os error 2)\n".to_string(),
+        ),
+        (
             args(&["derive"]),
             64,
             format!("error: the following required arguments were not provided:\n  <--path <PATH>|--index <INDEX>>\n\nUsage: mk derive <--path <PATH>|--index <INDEX>> [MK1_STRINGS]...\n{FOOTER}"),

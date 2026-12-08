@@ -249,3 +249,39 @@ pub(crate) fn clap_error_text(cmd: &clap::Command, e: &clap::Error, argv: &[Stri
     out.push_str("\nFor more information, try '--help'.\n");
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::CommandFactory;
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+
+    /// A kind clap keeps byte for byte (`clap_safe`) still prints only names
+    /// the grammar declares: an undeclared string in its context sends it down
+    /// the built path.
+    #[test]
+    fn an_undeclared_context_string_is_never_printed() {
+        let cmd = crate::Cli::command();
+        let argv: Vec<String> = vec!["mk".into(), "zqhunter2".into()];
+        let mut e = clap::Error::new(ErrorKind::NoEquals);
+        e.insert(
+            ContextKind::InvalidArg,
+            ContextValue::String("zqhunter2".into()),
+        );
+        let t = clap_error_text(&cmd, &e, &argv);
+        assert!(
+            !t.contains("zqhunter2"),
+            "printed an undeclared string: {t}"
+        );
+        let mut e = clap::Error::new(ErrorKind::NoEquals);
+        e.insert(
+            ContextKind::InvalidArg,
+            ContextValue::String("--separator <SEPARATOR>".into()),
+        );
+        let t = clap_error_text(&cmd, &e, &argv);
+        assert!(
+            t.contains("--separator <SEPARATOR>"),
+            "a declared name is kept: {t}"
+        );
+    }
+}
