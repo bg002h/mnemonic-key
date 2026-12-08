@@ -76,6 +76,8 @@ success line naming a file the tool wrote; it is the 75 help-derived and 17 stru
 **DECIDED (architect), positions:** counted on argv as typed, `mk` is 0. mk has no argv guard, so a position is always
 given (Q1 "Argv guard").
 
+**Position of a repeated token (FIX review I1):** when the rejected text also appears earlier as an accepted argument (`mk vectors --out dd dd`, an xpub pasted twice), `argv_position` takes, of the matching tokens, the first one at which the argv cut just after it fails to parse with the error's own kind, falling back to the first match; so the token clap rejected is named, not the earlier copy. Code and rows: `design/FIX_mk_argv_echo_class.I1.patch`, applied after the architect patch.
+
 ## 4. WORDING_REVIEW rows (proposed; appended to mnemonic-refugium `design/WORDING_REVIEW.md` by direct push after this PR lands)
 
 Verbatim from `L/wording-rows.md:11-15`:
@@ -138,10 +140,13 @@ no_argv_echo`. Exact-row base outputs below were run by the author on the archit
 | E7 | `decode --in zqhunter2.txt` | 32 `error: io error: --in zqhunter2.txt: No such file or directory (os error 2)` | 32 `error: io error: the --in file: No such file or directory (os error 2)` |
 | E8 | `encode --xpub <X> … --out nodir/zqhunter2` | 32 `mk: cannot write the output: nodir/zqhunter2: No such … (os error 2). Nothing was written.` | 32 `mk: cannot write the output: the --out file: No such … (os error 2). Nothing was written.` |
 | E9 | `derive` | 64 clap's missing-group text (same on base and fix) | 64 unchanged (control row) |
+| E10 (I1) | `vectors --out dd dd` | (new text) | 64 `error: unexpected argument at position 4 (not echoed)` + `Usage: mk vectors [OPTIONS]` + footer; the architect patch alone says position 3 |
+| E11 (I1) | `help decode decode` | (new text) | 64 `error: unrecognized subcommand at position 3 (not echoed)` + `Usage: mk decode [OPTIONS] [MK1_STRINGS]...` + footer; the patch alone says 2 |
+| E12 (I1) | `encode --xpub <X> --origin-fingerprint aabbccdd --origin-path "m/48'/0'/0'/2'" --policy-id-stub 11223344 <X>` | (new text) | 64 `error: unexpected argument at position 10 (not echoed)` + `Usage: mk encode [OPTIONS]` + footer; the patch alone says 3 |
 | P1 | `phrase_shaped_arguments_are_never_printed_back_in_any_slot`: 6 phrase forms x 28 slots | 125 of 168 rows echo | 0 rows (each fails closed: rc != 0, no file) |
 | P2 | `no_argument_mk_rejects_is_printed_back`: 24 xorshift tokens (seed `0x1208c1a9ec42`) x 28 slots | 479 of 672 rows echo | 0 rows |
 
-E1-E9 are the one test `an_error_names_the_position_or_the_flag_and_never_the_text` (exact stderr, whole text).
+E1-E9 are the one test `an_error_names_the_position_or_the_flag_and_never_the_text` (exact stderr, whole text). E10-E12 are rows of the same test, placed before the E9 row by `FIX_mk_argv_echo_class.I1.patch` (reviewer RED on the architect patch: positions 3, 2, 3; GREEN with I1: workspace 636/636, clippy and fmt rc 0).
 Note for the builder: `L/mk-red-noecho.log` panics at `no_argv_echo.rs:250`, the patch's assert is at `:256`; the RED
 run predates the E9 row (6 lines). E9 passes on base (author ran both binaries: identical text, rc 64), so the test
 still fails on base at E1. The builder runs RED with the final file and pastes it.
@@ -167,9 +172,8 @@ still fails on base at E1. The builder runs RED with the final file and pastes i
 
 ## 9. Build order
 
-1. Branch is this one (`fix/mk-clapecho-1208`, worktree `/scratch/cache/fix-mk-clapecho-1208/wt`). Add
-   `tests/no_argv_echo.rs` alone from the patch; run RED (section 7), paste.
-2. Apply the rest of `L/mk-clapecho.patch` (sha256 above); `cargo +1.95.0 fmt --all`; GREEN.
+1. Branch is this one (`fix/mk-clapecho-1208`, worktree `/scratch/cache/fix-mk-clapecho-1208/wt`). Add the test file alone: `git -C <wt> apply --include='crates/mk-cli/tests/no_argv_echo.rs' /scratch/cache/arch-tools-clapecho/logs/mk-clapecho.patch`, then apply the I1 patch's test hunk: `git -C <wt> apply --include='crates/mk-cli/tests/no_argv_echo.rs' design/FIX_mk_argv_echo_class.I1.patch`; run RED (section 7), paste.
+2. Apply the rest: `git -C <wt> apply --exclude='crates/mk-cli/tests/no_argv_echo.rs' /scratch/cache/arch-tools-clapecho/logs/mk-clapecho.patch`, then `git -C <wt> apply --exclude='crates/mk-cli/tests/no_argv_echo.rs' design/FIX_mk_argv_echo_class.I1.patch` (FIX review M3: a plain `git apply` after step 1 fails); `cargo +1.95.0 fmt --all`; GREEN.
 3. Gate (section 10), then PR. The tk manual PR (section 6) opens with it; neither merges without the other.
 4. Order across repos (architect): ms, then mk, then md; ms and mk are independent and may run in parallel. No file is
    shared with ms or md.
@@ -212,9 +216,7 @@ this PR merges with P1 and P2 at 0 rows. Out of class by ruling and not closed h
 
 ## 14. Open (STOP, for the coordinator)
 
-- **CHANGELOG.** The patch adds no `crates/mk-cli/CHANGELOG.md` `## [Unreleased]` bullet, and the ruling does not say
-  whether this change gets one or its wording. Prior mk FIX docs proposed one (`FIX_bh1119_mk_out_writes.md:148`), and
-  the 0.19.0 bullet at `CHANGELOG.md:166` quotes the old `FILE: <error>` text. Undecided here; not chosen.
+- **CHANGELOG (decided by the coordinator 2026-12-08, Q1).** Under `crates/mk-cli/CHANGELOG.md` `## [Unreleased]` add a `### Changed` heading and the bullet `- **Usage and file errors no longer print argument text** (MKE-W1..W4). A usage error names the argument's position, not its text; a file error names the file by its flag. Exit codes are unchanged.` The 0.19.0 bullet (`:166`) is history and stays.
 
 ## 15. Coverage map (ruling -> rows)
 
