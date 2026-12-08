@@ -126,13 +126,15 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
 /// Parse a relative derivation path and reject any hardened component (an xpub
 /// cannot derive hardened children — it has no private key).
 fn parse_relative_unhardened(s: &str) -> Result<DerivationPath> {
-    let path = DerivationPath::from_str(s)
-        .map_err(|e| CliError::UsageError(format!("--path invalid derivation path {s:?}: {e}")))?;
+    let path = DerivationPath::from_str(s).map_err(|e| {
+        CliError::UsageError(format!("--path invalid derivation path (not echoed): {e}"))
+    })?;
     if path.as_ref().is_empty() {
-        return Err(CliError::UsageError(format!(
-            "--path {s:?} has no steps: derive needs at least one step (e.g. m/0/5); \
+        return Err(CliError::UsageError(
+            "--path has no steps: derive needs at least one step (e.g. m/0/5); \
              the card's own key is shown by `mk decode`"
-        )));
+                .to_string(),
+        ));
     }
     if path.as_ref().iter().any(ChildNumber::is_hardened) {
         return Err(CliError::UsageError(format!(

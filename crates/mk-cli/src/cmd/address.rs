@@ -244,17 +244,17 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>> 
             Ok((0..c).collect())
         }
         (None, Some(r)) => {
-            let (a, b) = r
-                .split_once(',')
-                .ok_or_else(|| CliError::UsageError(format!("--range expects `A,B`, got {r:?}")))?;
+            let (a, b) = r.split_once(',').ok_or_else(|| {
+                CliError::UsageError("--range value (not echoed); want `A,B`".to_string())
+            })?;
             let a: u32 = a
                 .trim()
                 .parse()
-                .map_err(|e| CliError::UsageError(format!("--range start {a:?}: {e}")))?;
+                .map_err(|e| CliError::UsageError(format!("--range start (not echoed): {e}")))?;
             let b: u32 = b
                 .trim()
                 .parse()
-                .map_err(|e| CliError::UsageError(format!("--range end {b:?}: {e}")))?;
+                .map_err(|e| CliError::UsageError(format!("--range end (not echoed): {e}")))?;
             if a > b {
                 return Err(CliError::UsageError(format!(
                     "--range start {a} must be <= end {b}"

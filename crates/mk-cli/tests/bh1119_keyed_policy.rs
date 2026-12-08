@@ -202,17 +202,20 @@ fn t_repkey(stub: &str, x: &str, slots: &str) -> String {
 }
 fn t_rec(src: &str, j: u32, i: u32) -> String {
     format!(
-        "{src}:{j}: this record repeats line {i}; a key is carded once, so a repeated record is refused and no card was minted."
+        "--keys {}:{j}: this record repeats line {i}; a key is carded once, so a repeated record is refused and no card was minted.",
+        if src == "<stdin>" { src } else { "file" }
     )
 }
 fn t_key2(src: &str, j: u32, i: u32, origin: &str) -> String {
     format!(
-        "{src}:{j}: this record's key is also on line {i}, with origin {origin}; one key has one origin, so the two records contradict each other and no card was minted."
+        "--keys {}:{j}: this record's key is also on line {i}, with origin {origin}; one key has one origin, so the two records contradict each other and no card was minted.",
+        if src == "<stdin>" { src } else { "file" }
     )
 }
 fn t_origin2(src: &str, j: u32, origin: &str, i: u32) -> String {
     format!(
-        "{src}:{j}: this record's origin {origin} is also on line {i}, with a different key; one origin derives one key (BIP 32), so the two records contradict each other and no card was minted."
+        "--keys {}:{j}: this record's origin {origin} is also on line {i}, with a different key; one origin derives one key (BIP 32), so the two records contradict each other and no card was minted.",
+        if src == "<stdin>" { src } else { "file" }
     )
 }
 fn t_stub(stub: &str) -> String {
@@ -387,7 +390,8 @@ fn fe_keys_in_flag_and_stdin_same_checks() {
         &["encode", "--in", "-", "--policy-id-stub", "deadbeef"],
         Some(&body),
     );
-    refused(&o, &t_rec("<stdin>", 2, 1));
+    // The record checks name the flag that read standard input (MKE-W2).
+    refused(&o, &t_rec("<stdin>", 2, 1).replacen("--keys", "--in", 1));
 }
 
 #[test]

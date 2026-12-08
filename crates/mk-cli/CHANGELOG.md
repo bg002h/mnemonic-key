@@ -9,6 +9,12 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+Next release: 0.20.0
+
+### Changed
+
+- **Usage and file errors no longer print argument text** (MKE-W1..W4). A usage error names the argument's position, not its text; a file error names the file by its flag. Exit codes are unchanged.
+
 ## [0.19.0] — 2026-12-01
 
 Next release: 0.19.0

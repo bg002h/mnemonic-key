@@ -100,6 +100,11 @@ impl CliError {
     /// User-readable single-line message.
     pub fn message(&self) -> String {
         match self {
+            // MKE-W4: the codec's HRP error carries the text before the
+            // last `1` (a whole phrase, when it has none); it is not echoed.
+            CliError::Codec(mk_codec::Error::InvalidHrp(_)) => {
+                "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
+            }
             CliError::Codec(e) => format!("{e}"),
             // Bug hunt 2026-11-25 mk#1: the md-codec this crate resolves from
             // crates.io reads md1 wire version 4 only; a newer `md` mints wire

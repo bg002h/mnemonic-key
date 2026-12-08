@@ -151,8 +151,7 @@ macro_rules! println {
     () => { $crate::out::stdout_write(format_args!("\n")) };
     ($($a:tt)*) => { $crate::out::stdout_write(format_args!("{}\n", format_args!($($a)*))) };
 }
-// Unused today; defined so a future `eprint!` cannot reach std's.
-#[allow(unused_macros)]
+// Defined so `eprint!` (main's clap error path) cannot reach std's.
 macro_rules! eprint {
     ($($a:tt)*) => { $crate::out::stderr_write(format_args!($($a)*)) };
 }

@@ -269,9 +269,10 @@ fn from_md1_set_with_no_md1_lines_is_refused_naming_the_file() {
         "a file with no md1 strings is an invalid input (2)"
     );
     let stderr = String::from_utf8_lossy(&out.stderr);
+    // MKE-W2: the file is named by its flag, never by its path.
     assert!(
-        stderr.contains("readme.txt"),
-        "the refusal must name the FILE, not just the flag; got {stderr:?}"
+        stderr.contains("--from-md1-set file: no md1 strings found") && !stderr.contains("readme"),
+        "the refusal must name the --from-md1-set file, not its path; got {stderr:?}"
     );
     assert!(
         stderr.contains("--from-md1-set"),

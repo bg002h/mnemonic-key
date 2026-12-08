@@ -53,22 +53,26 @@ pub fn strip_display_separators(s: &str) -> String {
 ///
 /// clap value-parser; rejection is an exit-64 parse error (mk-cli maps all clap
 /// errors to 64, `main.rs`).
-pub fn parse_separator(s: &str) -> Result<char, String> {
+///
+/// The reason quotes only a retired keyword, never the value typed, so it
+/// travels as a [`crate::clap_text::Reason`] and clap's error keeps it (MKE-W3).
+pub fn parse_separator(s: &str) -> Result<char, crate::clap_text::Reason> {
     match s {
         "space" | " " => Ok(' '),
         // Named separately from the catch-all so the refusal can say what
         // replaced them. A message that only said "invalid" would leave an
         // operator with a working command line and no next step (SPEC §6h:
         // remedy text must be executable).
-        "hyphen" | "-" | "comma" | "," => Err(format!(
+        "hyphen" | "-" | "comma" | "," => Err(crate::clap_text::Reason(format!(
             "separator {s:?} was removed: display grouping is whitespace-only across the \
              constellation, because a hyphen- or comma-grouped card is refused by tools that \
              strip whitespace and nothing else. Use `--separator space` (the default), or drop \
              the flag."
-        )),
-        other => Err(format!(
-            "invalid separator {other:?}; expected `space` (or the literal \" \") -- display \
+        ))),
+        _ => Err(crate::clap_text::Reason(
+            "invalid separator; expected `space` (or the literal \" \") -- display \
              grouping is whitespace-only"
+                .to_string(),
         )),
     }
 }
@@ -111,7 +115,7 @@ mod tests {
         for retired in ["hyphen", "-", "comma", ","] {
             let e = parse_separator(retired).expect_err("must be refused");
             assert!(
-                e.contains("space"),
+                e.0.contains("space"),
                 "refusal for {retired:?} must name `space`; got {e:?}"
             );
         }

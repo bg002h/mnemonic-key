@@ -169,7 +169,7 @@ fn fd_i18_derive_refuses_empty_path() {
     assert_eq!(s(&o.stdout), "");
     assert_eq!(
         s(&o.stderr),
-        "error: --path \"\" has no steps: derive needs at least one step (e.g. m/0/5); the card's own key is shown by `mk decode`\n"
+        "error: --path has no steps: derive needs at least one step (e.g. m/0/5); the card's own key is shown by `mk decode`\n"
     );
 }
 
