@@ -10,6 +10,7 @@
 #[macro_use]
 mod out;
 
+mod clap_text;
 mod cmd;
 mod error;
 mod exit;
@@ -22,7 +23,7 @@ mod slip132;
 use std::io::Write;
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand};
 
 use error::{CliError, Result};
 
@@ -98,6 +99,9 @@ enum Command {
 fn main() -> ExitCode {
     // argv-hardening: deny other-UID /proc/$PID/cmdline reads + core dumps.
     process_hardening::set_non_dumpable();
+    let argv: Vec<String> = std::env::args_os()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) => {
@@ -109,12 +113,15 @@ fn main() -> ExitCode {
             // fingerprint and path arrives as a string and is judged by the
             // verb), so no clap error here is an input error (spec decision 2).
             // --help and --version go to stdout under the same write-error
-            // rule as the verbs (`out`); a parse error goes to stderr.
-            if e.use_stderr() || !out::read_only() {
+            // rule as the verbs (`out`); a parse error goes to stderr, in
+            // `clap_text`'s words, which never print an argument's text
+            // (MKE-W1): a phrase or a card typed in the wrong slot is named
+            // by its position, never printed back.
+            if e.use_stderr() {
+                eprint!("{}", clap_text::clap_error_text(&Cli::command(), &e, &argv));
+            } else if !out::read_only() {
                 if let Err(w) = e.print() {
-                    if !e.use_stderr() {
-                        out::failed(&w);
-                    }
+                    out::failed(&w);
                 }
             }
             return match e.kind() {

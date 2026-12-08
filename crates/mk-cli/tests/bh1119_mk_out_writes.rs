@@ -25,7 +25,7 @@ const NOTE: &str = "note: stdout is watch-only — public keys only, cannot spen
 const R: &str = "so writing the card would replace the input mk is reading. Write to a new name.";
 /// `S` of the FIX document: the X2 tail.
 const S: &str = "so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
-const X3: &str = "--out F and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
+const X3: &str = "the --out file and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
 
 /// Where mk's standard output goes.
 enum Out {
@@ -166,8 +166,9 @@ fn out_s(o: &Output) -> String {
 
 // Used only by the linux-gated FSIZE8 rows; gated so macOS does not see it as dead code.
 #[cfg(target_os = "linux")]
-fn efbig(file: &str) -> String {
-    format!("mk: cannot write the output: {file}: File too large (os error 27)")
+fn efbig(_file: &str) -> String {
+    // MKE-W2: the file is named by its flag, never by its path.
+    "mk: cannot write the output: the --out file: File too large (os error 27)".to_string()
 }
 
 // --- I1: a failed --out write (R1, R3)
@@ -178,7 +179,7 @@ fn bh_mk_i1_failed_replacement_preserves_old_card() {
     let e = Env::fresh();
     let o = e.enc(&["--out", "F"], Out::Pipe, true);
     assert_eq!(code(&o), Some(32), "{}", err(&o));
-    assert_eq!(err(&o), format!("{}. F is unchanged.", efbig("F")));
+    assert_eq!(err(&o), format!("{}. It is unchanged.", efbig("F")));
     assert_eq!(e.text("F"), "PRIOR-CARD\n");
     assert!(e.no_tmp());
 }
@@ -202,7 +203,7 @@ fn i1_missing_directory_prints_the_t6_line() {
     assert_eq!(code(&o), Some(32), "{}", err(&o));
     assert_eq!(
         err(&o),
-        "mk: cannot write the output: nodir/F: No such file or directory (os error 2). Nothing was written."
+        "mk: cannot write the output: the --out file: No such file or directory (os error 2). Nothing was written."
     );
     assert!(o.stdout.is_empty());
 }
@@ -213,7 +214,7 @@ fn i1_json_failed_write_keeps_stdout_empty() {
     let e = Env::fresh();
     let o = e.enc(&["--json", "--out", "F"], Out::Pipe, true);
     assert_eq!(code(&o), Some(32), "{}", err(&o));
-    assert_eq!(err(&o), format!("{}. F is unchanged.", efbig("F")));
+    assert_eq!(err(&o), format!("{}. It is unchanged.", efbig("F")));
     assert!(o.stdout.is_empty(), "stdout: {}", out_s(&o));
     assert_eq!(e.text("F"), "PRIOR-CARD\n");
 }
@@ -234,7 +235,7 @@ fn i1_read_only_directory_refused_file_unchanged() {
     assert_eq!(code(&o), Some(32), "{}", err(&o));
     assert_eq!(
         err(&o),
-        "mk: cannot write the output: ro/F: Permission denied (os error 13). ro/F is unchanged."
+        "mk: cannot write the output: the --out file: Permission denied (os error 13). It is unchanged."
     );
     assert_eq!(e.text("ro/F"), "PRIOR\n");
 }
@@ -252,7 +253,7 @@ fn i1_stdio_alias_onto_a_file_names_no_state() {
     if got == line {
         // io-lib truncates behind a stdio alias: no state sentence may follow.
         assert_ne!(s, "OLD BACKUP\n", "s.txt unchanged but no sentence says so");
-    } else if got == format!("{line}. /dev/stdout is unchanged.") {
+    } else if got == format!("{line}. It is unchanged.") {
         // An io-lib that appends leaves s.txt intact.
         assert_eq!(s, "OLD BACKUP\n", "the sentence is false of s.txt");
     } else {
@@ -262,8 +263,8 @@ fn i1_stdio_alias_onto_a_file_names_no_state() {
 
 // --- I6: --out names an input (R2)
 
-fn x1(out: &str, input: &str) -> String {
-    format!("error: --out {out} is the same file as {input}, {R}")
+fn x1(_out: &str, input: &str) -> String {
+    format!("error: the --out file is the same file as {input}, {R}")
 }
 
 #[test]
@@ -271,7 +272,7 @@ fn i6_out_same_path_as_in_refuses() {
     let e = Env::fresh();
     let o = e.enc(&["--out", "keys"], Out::Pipe, false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("keys", "--in keys"));
+    assert_eq!(err(&o), x1("keys", "the --in file"));
     assert_eq!(e.text("keys"), KEYS);
     assert!(o.stdout.is_empty());
 }
@@ -282,7 +283,7 @@ fn i6_out_aliasing_source_refuses() {
     std::fs::hard_link(e.p("keys"), e.p("hl")).unwrap();
     let o = e.enc(&["--out", "hl"], Out::Pipe, false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("hl", "--in keys"));
+    assert_eq!(err(&o), x1("hl", "the --in file"));
     assert_eq!(e.text("keys"), KEYS);
 }
 
@@ -292,7 +293,7 @@ fn i6_out_symlink_to_in_refuses() {
     symlink("keys", e.p("sl")).unwrap();
     let o = e.enc(&["--out", "sl"], Out::Pipe, false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("sl", "--in keys"));
+    assert_eq!(err(&o), x1("sl", "the --in file"));
     assert_eq!(e.text("keys"), KEYS);
 }
 
@@ -314,7 +315,7 @@ fn i6_out_same_file_as_keys_refuses() {
         false,
     );
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("./keys", "--keys keys"));
+    assert_eq!(err(&o), x1("./keys", "the --keys file"));
     assert_eq!(e.text("keys"), KEYS);
 }
 
@@ -336,7 +337,7 @@ fn i6_out_same_file_as_md1_set_refuses() {
         false,
     );
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("set.md1", "--from-md1-set set.md1"));
+    assert_eq!(err(&o), x1("set.md1", "the --from-md1-set file"));
     assert_eq!(e.text("set.md1"), MD1);
 }
 
@@ -368,7 +369,7 @@ fn i6_json_out_refusal_is_an_envelope() {
     let o = e.enc(&["--json", "--out", "keys"], Out::Pipe, false);
     assert_eq!(code(&o), Some(8));
     assert!(o.stderr.is_empty(), "stderr: {}", err(&o));
-    let want = format!("\"message\":\"--out keys is the same file as --in keys, {R}\"");
+    let want = format!("\"message\":\"the --out file is the same file as the --in file, {R}\"");
     assert!(out_s(&o).contains(&want), "stdout: {}", out_s(&o));
     assert_eq!(e.text("keys"), KEYS);
 }
@@ -384,7 +385,7 @@ fn i6_stdout_appended_to_in_refuses() {
     let e = Env::fresh();
     let o = e.enc(&[], Out::Append("keys"), false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
     assert_eq!(e.text("keys"), KEYS);
 }
 
@@ -393,7 +394,7 @@ fn i6_json_stdout_refusal_goes_to_stderr() {
     let e = Env::fresh();
     let o = e.enc(&["--json"], Out::Append("keys"), false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
     assert_eq!(e.text("keys"), KEYS, "no envelope written into the input");
 }
 
@@ -402,7 +403,7 @@ fn i6_stdout_truncating_in_refuses() {
     let e = Env::fresh();
     let o = e.enc(&[], Out::Truncate("keys"), false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
 }
 
 #[test]
@@ -502,7 +503,7 @@ fn i6_json_out_stdout_appended_to_in_refuses() {
     let e = Env::fresh();
     let o = e.enc(&["--json", "--out", "G"], Out::Append("keys"), false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
     assert_eq!(e.text("keys"), KEYS);
     assert!(!e.p("G").exists());
 }
@@ -512,7 +513,7 @@ fn i6_json_out_names_in_and_stdout_appends_to_it() {
     let e = Env::fresh();
     let o = e.enc(&["--json", "--out", "keys"], Out::Append("keys"), false);
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
     assert_eq!(e.text("keys"), KEYS, "no envelope appended");
 }
 
@@ -535,7 +536,7 @@ fn i6_json_usage_error_never_appends_to_in() {
         false,
     );
     assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x2("--in keys"));
+    assert_eq!(err(&o), x2("the --in file"));
     assert_eq!(e.text("keys"), KEYS);
 }
 

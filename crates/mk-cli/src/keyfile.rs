@@ -147,8 +147,9 @@ pub fn read_key_records(path: &str, flag: &str) -> Result<Vec<KeyRecord>> {
         (buf, "<stdin>".to_string())
     } else {
         let buf = std::fs::read_to_string(path)
-            .map_err(|e| CliError::reading(&format!("{flag} {path}"), &e))?;
-        (buf, path.to_string())
+            .map_err(|e| CliError::reading(&format!("the {flag} file"), &e))?;
+        // MKE-W2: a path is argument text, so a message names it `file`.
+        (buf, "file".to_string())
     };
 
     // A key file is authored by hand, often on another machine. Two encodings
@@ -196,12 +197,12 @@ pub fn read_key_records(path: &str, flag: &str) -> Result<Vec<KeyRecord>> {
         if line.is_empty() {
             continue;
         }
-        let rec =
-            parse_key_record(line).map_err(|e| e.prefixed(&format!("{source}:{}: ", i + 1)))?;
+        let rec = parse_key_record(line)
+            .map_err(|e| e.prefixed(&format!("{flag} {source}:{}: ", i + 1)))?;
         out.push(rec);
         lines.push(i + 1);
     }
-    check_record_set(&out, &lines, &source)?;
+    check_record_set(&out, &lines, &format!("{flag} {source}"))?;
     if out.is_empty() {
         return Err(CliError::Invalid(format!(
             "{flag} {source}: no key records found (blank lines and `#` comments are ignored)"

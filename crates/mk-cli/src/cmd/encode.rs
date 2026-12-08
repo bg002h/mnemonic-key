@@ -245,8 +245,9 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
     // `--from-md1` values -- flag order, not argv order, which is the rule
     // `--policy-id-stub`-before-`--from-md1` already followed. Stub order is on
     // the wire, so this is pinned by a test rather than left to clap.
-    for path in &args.from_md1_set {
-        from_md1.extend(read_md1_set(path)?);
+    let n_sets = args.from_md1_set.len();
+    for (k, path) in args.from_md1_set.iter().enumerate() {
+        from_md1.extend(read_md1_set(path, &md1_set_name(k, n_sets))?);
     }
 
     let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
@@ -534,13 +535,13 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
                 let after = file_state(path);
                 let state = match (&before, &after) {
                     (FileState::Regular(b), FileState::Regular(a)) if b == a => {
-                        format!(". {path} is unchanged.")
+                        ". It is unchanged.".to_string()
                     }
                     (FileState::Absent, FileState::Absent) => ". Nothing was written.".to_string(),
                     _ => String::new(),
                 };
                 crate::out::stderr_write(format_args!(
-                    "mk: cannot write the output: {path}: {e}{state}\n"
+                    "mk: cannot write the output: the --out file: {e}{state}\n"
                 ));
                 return Ok(crate::exit::IO);
             }
@@ -628,13 +629,14 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
                 names.push(format!("standard input ({flag} -)"));
             } else {
                 inputs.push(Endpoint::Path(Path::new(p)));
-                names.push(format!("{flag} {p}"));
+                names.push(format!("the {flag} file"));
             }
         }
     }
-    for p in &args.from_md1_set {
+    let n_sets = args.from_md1_set.len();
+    for (k, p) in args.from_md1_set.iter().enumerate() {
         inputs.push(Endpoint::Path(Path::new(p)));
-        names.push(format!("--from-md1-set {p}"));
+        names.push(format!("the --from-md1-set {}", md1_set_name(k, n_sets)));
     }
 
     // R4: stdout is an output when --out is absent, or with --json.
@@ -651,18 +653,27 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
         // R2: --out names an input.
         if let Some(i) = same_file(Endpoint::Path(Path::new(out)), &inputs) {
             return Err(CliError::Refused(format!(
-                "--out {out} is the same file as {}, so writing the card would replace the input mk is reading. Write to a new name.",
+                "the --out file is the same file as {}, so writing the card would replace the input mk is reading. Write to a new name.",
                 names[i]
             )));
         }
         // X3: --json with stdout redirected into the --out file.
         if args.json && same_file(Endpoint::Stdout, &[Endpoint::Path(Path::new(out))]).is_some() {
-            return Err(CliError::Refused(format!(
-                "--out {out} and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name."
-            )));
+            return Err(CliError::Refused(                "the --out file and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name."
+            .to_string()));
         }
     }
     Ok(None)
+}
+
+/// How a message names the `k`th (from 0) of `n` `--from-md1-set` files
+/// (MKE-W2): `file`, or `file 2` when more than one is given.
+fn md1_set_name(k: usize, n: usize) -> String {
+    if n == 1 {
+        "file".to_string()
+    } else {
+        format!("file {}", k + 1)
+    }
 }
 
 /// Render a path as `m` then `/<index>` per component, `'` after a hardened one.
@@ -769,23 +780,24 @@ fn check_card_against_slots(
 /// Input encoding (B1, FIX_mk_fa_line_readers): a leading UTF-8 BOM is removed
 /// and CRLF is a line end; any other CR, any other line-break character, and
 /// any U+FEFF after the first character, is refused naming its line, before any
-/// line is skipped.
-fn read_md1_set(path: &str) -> Result<Vec<String>> {
+/// line is skipped. `name` is [`md1_set_name`]: a path is argument text, so a
+/// message never prints it (MKE-W2).
+fn read_md1_set(path: &str, name: &str) -> Result<Vec<String>> {
     let buf = std::fs::read_to_string(path)
-        .map_err(|e| CliError::reading(&format!("--from-md1-set {path}"), &e))?;
+        .map_err(|e| CliError::reading(&format!("the --from-md1-set {name}"), &e))?;
     let buf = buf.strip_prefix('\u{feff}').unwrap_or(&buf);
     crate::keyfile::refuse_line_encoding(buf, |line, o| match o {
         crate::keyfile::LineOffence::BareCr => format!(
-            "--from-md1-set {path}:{line}: this line holds a carriage return (CR) with no line \
+            "--from-md1-set {name}:{line}: this line holds a carriage return (CR) with no line \
              feed (LF) after it, so the text after the CR would be read as part of line {line} \
              and an md1 string after it could be skipped. Convert the file to LF or CRLF line \
              endings."
         ),
         crate::keyfile::LineOffence::StrayBom => {
-            format!("--from-md1-set {path}:{line}: {}", crate::keyfile::BOM_TEXT)
+            format!("--from-md1-set {name}:{line}: {}", crate::keyfile::BOM_TEXT)
         }
         crate::keyfile::LineOffence::Break(what) => format!(
-            "--from-md1-set {path}:{line}: this line holds a {what}, a line break this reader \
+            "--from-md1-set {name}:{line}: this line holds a {what}, a line break this reader \
              does not split lines on, so the text after it would be read as part of line {line} \
              and an md1 string after it could be skipped. Replace it with an ordinary line end \
              (LF or CRLF)."
@@ -800,7 +812,7 @@ fn read_md1_set(path: &str) -> Result<Vec<String>> {
     }
     if out.is_empty() {
         return Err(CliError::Invalid(format!(
-            "--from-md1-set {path}: no md1 strings found (every line that does not start \
+            "--from-md1-set {name}: no md1 strings found (every line that does not start \
              with `md1` is skipped, so check the path and that the file holds `md encode` \
              output)"
         )));
@@ -819,10 +831,10 @@ fn parse_chunk_set_id(s: &str) -> Result<u32> {
         .or_else(|| s.strip_prefix("0X"))
         .unwrap_or(s);
     let v = u32::from_str_radix(body, 16)
-        .map_err(|e| CliError::Invalid(format!("--chunk-set-id: invalid hex {s:?}: {e}")))?;
+        .map_err(|e| CliError::Invalid(format!("--chunk-set-id: invalid hex (not echoed): {e}")))?;
     if v > MAX_CHUNK_SET_ID {
         return Err(CliError::Invalid(format!(
-            "--chunk-set-id: {s:?} exceeds the 20-bit field (max 0x{MAX_CHUNK_SET_ID:05x})"
+            "--chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0x{MAX_CHUNK_SET_ID:05x})"
         )));
     }
     Ok(v)

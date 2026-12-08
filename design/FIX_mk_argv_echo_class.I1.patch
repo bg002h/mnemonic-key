@@ -1,0 +1,113 @@
+--- a/crates/mk-cli/src/clap_text.rs
++++ b/crates/mk-cli/src/clap_text.rs
+@@ -58,30 +58,58 @@
+ /// quoted: `text` as typed, the value after `flag` or after its `=`, a
+ /// `--name=value` token whose name is `text`, or the short-option cluster
+ /// holding the `-x` clap names.
+-fn argv_position(argv: &[String], text: &str, flag: Option<&str>) -> Option<usize> {
++fn argv_position(
++    cmd: &clap::Command,
++    kind: clap::error::ErrorKind,
++    argv: &[String],
++    text: &str,
++    flag: Option<&str>,
++) -> Option<usize> {
++    // More than one token can match (the same text typed twice): name the
++    // first one at which the argv cut just after it fails with this kind.
++    let pick = |c: Vec<usize>| -> Option<usize> {
++        c.iter()
++            .copied()
++            .find(|&i| {
++                cmd.clone()
++                    .try_get_matches_from(&argv[..=i])
++                    .err()
++                    .is_some_and(|e| e.kind() == kind)
++            })
++            .or_else(|| c.first().copied())
++    };
+     let long = flag.and_then(|f| f.split_whitespace().next());
+     let after_flag = long.and_then(|f| {
+-        (1..argv.len()).find(|&i| {
+-            (argv[i - 1] == f && argv[i] == text)
+-                || argv[i]
+-                    .split_once('=')
+-                    .is_some_and(|(n, v)| n == f && v == text)
+-        })
++        pick(
++            (1..argv.len())
++                .filter(|&i| {
++                    (argv[i - 1] == f && argv[i] == text)
++                        || argv[i]
++                            .split_once('=')
++                            .is_some_and(|(n, v)| n == f && v == text)
++                })
++                .collect(),
++        )
+     });
+     let short = text
+         .strip_prefix('-')
+         .filter(|s| s.chars().count() == 1 && !s.starts_with('-'));
+     after_flag.or_else(|| {
+-        (1..argv.len()).find(|&i| {
+-            let a = argv[i].as_str();
+-            a == text
+-                || a.split_once('=').is_some_and(|(n, v)| {
+-                    (n.starts_with('-') && v == text) || (n == text && text.starts_with("--"))
+-                })
+-                || short.is_some_and(|c| {
+-                    a.starts_with('-') && !a.starts_with("--") && a[1..].contains(c)
++        pick(
++            (1..argv.len())
++                .filter(|&i| {
++                    let a = argv[i].as_str();
++                    a == text
++                        || a.split_once('=').is_some_and(|(n, v)| {
++                            (n.starts_with('-') && v == text)
++                                || (n == text && text.starts_with("--"))
++                        })
++                        || short.is_some_and(|c| {
++                            a.starts_with('-') && !a.starts_with("--") && a[1..].contains(c)
++                        })
+                 })
+-        })
++                .collect(),
++        )
+     })
+ }
+ 
+@@ -138,7 +166,7 @@
+     };
+     let arg = s(K::InvalidArg).filter(|a| declared(a));
+     let at = |text: Option<&str>, flag: Option<&str>| -> String {
+-        match text.and_then(|t| argv_position(argv, t, flag)) {
++        match text.and_then(|t| argv_position(cmd, e.kind(), argv, t, flag)) {
+             Some(n) => format!(" at position {n} (not echoed)"),
+             None => " (not echoed)".to_owned(),
+         }
+--- a/crates/mk-cli/tests/no_argv_echo.rs
++++ b/crates/mk-cli/tests/no_argv_echo.rs
+@@ -245,6 +245,24 @@
+             "mk: cannot write the output: the --out file: No such file or directory (os error 2). Nothing was written.\n".to_string(),
+         ),
+         (
++            args(&["vectors", "--out", "dd", "dd"]),
++            64,
++            format!("error: unexpected argument at position 4 (not echoed)\n\nUsage: mk vectors [OPTIONS]\n{FOOTER}"),
++        ),
++        (
++            args(&["help", "decode", "decode"]),
++            64,
++            format!("error: unrecognized subcommand at position 3 (not echoed)\n\nUsage: mk decode [OPTIONS] [MK1_STRINGS]...\n{FOOTER}"),
++        ),
++        (
++            args(&[
++                "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
++                "m/48'/0'/0'/2'", "--policy-id-stub", "11223344", X,
++            ]),
++            64,
++            format!("error: unexpected argument at position 10 (not echoed)\n\nUsage: mk encode [OPTIONS]\n{FOOTER}"),
++        ),
++        (
+             args(&["derive"]),
+             64,
+             format!("error: the following required arguments were not provided:\n  <--path <PATH>|--index <INDEX>>\n\nUsage: mk derive <--path <PATH>|--index <INDEX>> [MK1_STRINGS]...\n{FOOTER}"),

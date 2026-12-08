@@ -35,34 +35,45 @@ fn r1() -> String {
     format!("[73c5da0a/48'/0'/1'/2']{X1}")
 }
 
+/// MKE-W2: a file is named `file`, never by its path; standard input keeps
+/// `<stdin>`.
+fn shown(src: &str) -> &str {
+    if src == "<stdin>" { src } else { "file" }
+}
 fn kcr(flag: &str, src: &str, n: usize) -> String {
     format!(
-        "{flag} {src}:{n}: this line holds a carriage return (CR) with no line feed (LF) after it, so the text after the CR would be read as part of line {n} and a key record after it could be lost. Convert the file to LF or CRLF line endings."
+        "{flag} {}:{n}: this line holds a carriage return (CR) with no line feed (LF) after it, so the text after the CR would be read as part of line {n} and a key record after it could be lost. Convert the file to LF or CRLF line endings.",
+        shown(src)
     )
 }
 fn scr(path: &str, n: usize) -> String {
     format!(
-        "--from-md1-set {path}:{n}: this line holds a carriage return (CR) with no line feed (LF) after it, so the text after the CR would be read as part of line {n} and an md1 string after it could be skipped. Convert the file to LF or CRLF line endings."
+        "--from-md1-set {}:{n}: this line holds a carriage return (CR) with no line feed (LF) after it, so the text after the CR would be read as part of line {n} and an md1 string after it could be skipped. Convert the file to LF or CRLF line endings.",
+        shown(path)
     )
 }
 fn kbom(flag: &str, src: &str, n: usize) -> String {
     format!(
-        "{flag} {src}:{n}: this line holds a byte-order mark (U+FEFF), which is accepted only as the first character of the file. Joining two files can leave the second file's mark inside the result: if the mark starts the line, delete it; if other text comes before it on the line, replace it with a line break."
+        "{flag} {}:{n}: this line holds a byte-order mark (U+FEFF), which is accepted only as the first character of the file. Joining two files can leave the second file's mark inside the result: if the mark starts the line, delete it; if other text comes before it on the line, replace it with a line break.",
+        shown(src)
     )
 }
 fn sbom(path: &str, n: usize) -> String {
     format!(
-        "--from-md1-set {path}:{n}: this line holds a byte-order mark (U+FEFF), which is accepted only as the first character of the file. Joining two files can leave the second file's mark inside the result: if the mark starts the line, delete it; if other text comes before it on the line, replace it with a line break."
+        "--from-md1-set {}:{n}: this line holds a byte-order mark (U+FEFF), which is accepted only as the first character of the file. Joining two files can leave the second file's mark inside the result: if the mark starts the line, delete it; if other text comes before it on the line, replace it with a line break.",
+        shown(path)
     )
 }
 fn klb(flag: &str, src: &str, n: usize, what: &str) -> String {
     format!(
-        "{flag} {src}:{n}: this line holds a {what}, a line break this reader does not split lines on, so the text after it would be read as part of line {n} and a key record after it could be lost. Replace it with an ordinary line end (LF or CRLF)."
+        "{flag} {}:{n}: this line holds a {what}, a line break this reader does not split lines on, so the text after it would be read as part of line {n} and a key record after it could be lost. Replace it with an ordinary line end (LF or CRLF).",
+        shown(src)
     )
 }
 fn slb(path: &str, n: usize, what: &str) -> String {
     format!(
-        "--from-md1-set {path}:{n}: this line holds a {what}, a line break this reader does not split lines on, so the text after it would be read as part of line {n} and an md1 string after it could be skipped. Replace it with an ordinary line end (LF or CRLF)."
+        "--from-md1-set {}:{n}: this line holds a {what}, a line break this reader does not split lines on, so the text after it would be read as part of line {n} and an md1 string after it could be skipped. Replace it with an ordinary line end (LF or CRLF).",
+        shown(path)
     )
 }
 
@@ -410,7 +421,7 @@ fn fa_control_keys_cr_only_text_unchanged() {
     );
     refused(
         &o,
-        "--keys k_cr_only.txt: the file uses CR-only line endings (classic Mac), so every record after the first would be read as part of line 1. Convert it to LF or CRLF.",
+        "--keys file: the file uses CR-only line endings (classic Mac), so every record after the first would be read as part of line 1. Convert it to LF or CRLF.",
     );
 }
 

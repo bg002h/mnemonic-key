@@ -21,11 +21,12 @@ use crate::error::{CliError, Result};
 
 /// Parse a 4-byte hex `[u8; 4]` (8 hex chars) for a `policy_id_stub`.
 pub fn parse_stub_hex(s: &str) -> Result<[u8; 4]> {
-    let bytes = hex::decode(s)
-        .map_err(|e| CliError::Invalid(format!("--policy-id-stub: invalid hex {s:?}: {e}")))?;
+    let bytes = hex::decode(s).map_err(|e| {
+        CliError::Invalid(format!("--policy-id-stub: invalid hex (not echoed): {e}"))
+    })?;
     if bytes.len() != 4 {
         return Err(CliError::Invalid(format!(
-            "--policy-id-stub: expected 4 bytes (8 hex chars), got {} bytes ({s:?})",
+            "--policy-id-stub: expected 4 bytes (8 hex chars), got {} bytes",
             bytes.len()
         )));
     }
@@ -34,8 +35,11 @@ pub fn parse_stub_hex(s: &str) -> Result<[u8; 4]> {
 
 /// Parse `--origin-fingerprint` 8-hex-chars → `Fingerprint`.
 pub fn parse_fingerprint(s: &str) -> Result<Fingerprint> {
-    let bytes = hex::decode(s)
-        .map_err(|e| CliError::Invalid(format!("--origin-fingerprint: invalid hex {s:?}: {e}")))?;
+    let bytes = hex::decode(s).map_err(|e| {
+        CliError::Invalid(format!(
+            "--origin-fingerprint: invalid hex (not echoed): {e}"
+        ))
+    })?;
     if bytes.len() != 4 {
         return Err(CliError::Invalid(format!(
             "--origin-fingerprint: expected 4 bytes (8 hex chars), got {} bytes",
@@ -48,7 +52,9 @@ pub fn parse_fingerprint(s: &str) -> Result<Fingerprint> {
 /// Parse `--origin-path` (e.g., `m/48'/0'/0'/2'`) → `DerivationPath`.
 pub fn parse_derivation_path(s: &str) -> Result<DerivationPath> {
     DerivationPath::from_str(s).map_err(|e| {
-        CliError::Invalid(format!("--origin-path: invalid derivation path {s:?}: {e}"))
+        CliError::Invalid(format!(
+            "--origin-path: invalid derivation path (not echoed): {e}"
+        ))
     })
 }
 
@@ -479,8 +485,8 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     }
     let mut out = Vec::with_capacity(args.len());
     if let Some(path) = in_file {
-        let buf = std::fs::read_to_string(path)
-            .map_err(|e| CliError::reading(&format!("--in {path}"), &e))?;
+        let buf =
+            std::fs::read_to_string(path).map_err(|e| CliError::reading("the --in file", &e))?;
         push_stripped_lines(&mut out, &buf);
     }
     let mut consumed_stdin = false;
