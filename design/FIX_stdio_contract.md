@@ -426,7 +426,7 @@ Fixtures are public test data:
 | R59 | `--keys k.txt --out k.txt` (pin) | exit 8, `… same file as the --keys file …` | unchanged |
 | R60 | `mk encode --keys - --out k.txt < k.txt` | exit 8, `… same file as standard input (--keys -) …`, `k.txt` the record | exit 0, stdout C1′ C2′ (`k.txt` now holds the card), stderr `mk: replaced k.txt` then the note |
 | R61 | `--out d`, a directory (pin) | exit 32, `mk: cannot write the output: the --out file: Is a directory (os error 21)` | unchanged (no replace line) |
-| R62 | `--out /dev/stdout` (pin) | exit 0, the strings and the note | unchanged (no replace line) |
+| R62 | `--out /dev/stdout` with stdout redirected to a file, `> o.txt` (pin) | exit 0, stdout empty (the strings are in `o.txt`), the note on stderr | unchanged (no replace line) |
 | R63 | `--keys - --out /dev/stdin < k.txt` (pin, D10) | exit 8, `… same file as standard input (--keys -) …` | unchanged |
 | R64 | `--keys /dev/stdin --out k.txt < k.txt` (pin, D10, W7) | exit 8, `… same file as the --keys file …`, `1` | unchanged |
 | R65 | an existing regular file under `/dev/shm`, `grep -c '^mk: replaced '` | 0 | 1 |
@@ -1115,11 +1115,9 @@ exit=32
 --- stderr
 mk: cannot write the output: the --out file: Is a directory (os error 21)
 ### R62
-$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys k.txt --policy-id-stub 00000000 --out /dev/stdout
+$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys k.txt --policy-id-stub 00000000 --out /dev/stdout > o.txt
 exit=0
 --- stdout
-mk1qptfwppqqsqsqqqqqq6yyxf7lcqcpqyqsqyqfz9jrc6yyxf7gl76e0g0zztsgwmccc7zps6w7nke5yganqqy0tgk9qk857cyf5m287ee7jv9
-mk1qptfwpppuc3kzsgrtfuyvc4y5g9xt0m24wdwnznvq69gr3fwfvpjcra4gqx8qm8ue3t95hqukgdke8s59jezrel
 --- stderr
 note: stdout is watch-only — public keys only, cannot spend
 ### R63

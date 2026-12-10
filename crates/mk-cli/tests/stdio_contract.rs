@@ -514,7 +514,7 @@ fn stdio_r61_no_replaced_line_on_a_failed_write() {
 fn stdio_r62_no_replaced_line_for_a_stream_name() {
     let r = row("R62");
     assert_eq!(r.code, 0, "{r:?}");
-    assert!(r.stdout.starts_with("mk1q"), "{r:?}");
+    assert_eq!(r.stdout, "", "{r:?}");
     assert_eq!(r.stderr, NOTE, "{r:?}");
 }
 
