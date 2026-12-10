@@ -113,6 +113,52 @@ fn argv_position(
     })
 }
 
+/// The value-taking option of `sub` whose long name is `flag` (`--x`, exactly).
+/// mk declares no short options.
+fn value_option<'a>(sub: &'a clap::Command, flag: &str) -> Option<&'a clap::Arg> {
+    let long = flag.strip_prefix("--")?;
+    sub.get_arguments()
+        .find(|a| a.get_action().takes_values() && a.get_long() == Some(long))
+}
+
+/// Whether `flag` of `sub` is a path option: its value name is `FILE`, `DIR` or
+/// `OUT` (FIX_stdio_contract D14).
+fn leading_dash_tip_has_path(sub: &clap::Command, flag: &str) -> bool {
+    value_option(sub, flag).is_some_and(|o| {
+        o.get_value_names().is_some_and(|v| {
+            v.iter()
+                .any(|n| matches!(n.as_str(), "FILE" | "DIR" | "OUT"))
+        })
+    })
+}
+
+/// §6j J10 (FIX_stdio_contract D14): the remedy for a value that begins with
+/// `-` after a value option. `pos` is the rejected token's position; the token
+/// before it must be exactly the long name (`--x`, no `=`) of a value-taking
+/// option of the subcommand at argv[1]. Prints a declared flag name only.
+/// ` or ./VALUE` only where the option's value is a path. An mk positional is an
+/// mk1 string, not a path, so a positional gets no remedy.
+fn leading_dash_tip(cmd: &clap::Command, argv: &[String], pos: Option<usize>) -> Option<String> {
+    let n = pos?;
+    if n < 3 || !argv.get(n)?.starts_with('-') {
+        return None;
+    }
+    let flag = argv.get(n - 1)?;
+    if !flag.starts_with("--") || flag.contains('=') {
+        return None;
+    }
+    let sub = cmd.find_subcommand(argv.get(1)?)?;
+    value_option(sub, flag)?;
+    Some(format!(
+        "a value that begins with '-' is read as a flag; write it as {flag}=VALUE{}",
+        if leading_dash_tip_has_path(sub, flag) {
+            " or ./VALUE"
+        } else {
+            ""
+        }
+    ))
+}
+
 /// clap's usage error as `mk` prints it (MKE-W1; the wording is `me`'s
 /// MBG-W7 and `mr`'s errata E47), built from the error's kind, the names
 /// `mk`'s grammar declares ([`grammar`] of `cmd`), numbers, and clap's
@@ -222,6 +268,18 @@ pub(crate) fn clap_error_text(cmd: &clap::Command, e: &clap::Error, argv: &[Stri
             k.as_str().unwrap_or("the command line is not valid")
         ),
     };
+    // D14: the tip comes right after the error sentence, before any
+    // `[possible values]` or suggestion tip.
+    if e.kind() == ErrorKind::UnknownArgument {
+        if let Some(t) = s(K::InvalidArg) {
+            if !(t.starts_with("--") && declared(t)) {
+                let pos = argv_position(cmd, e.kind(), argv, t, None);
+                if let Some(tip) = leading_dash_tip(cmd, argv, pos) {
+                    let _ = write!(m, "\n\n  tip: {tip}");
+                }
+            }
+        }
+    }
     let pv = list(K::ValidValue);
     if !pv.is_empty() {
         let _ = write!(m, "\n  [possible values: {}]", pv.join(", "));
@@ -255,6 +313,46 @@ mod tests {
     use super::*;
     use clap::CommandFactory;
     use clap::error::{ContextKind, ContextValue, ErrorKind};
+
+    /// D14: the (subcommand, `--flag`) pairs whose leading-dash tip ends
+    /// ` or ./VALUE` are exactly the path options: twelve of them.
+    #[test]
+    fn leading_dash_path_options() {
+        let root = crate::Cli::command();
+        let mut got: Vec<(String, String)> = Vec::new();
+        let mut want: Vec<(String, String)> = [
+            ("encode", "--from-md1-set"),
+            ("encode", "--in"),
+            ("encode", "--keys"),
+            ("encode", "--out"),
+            ("decode", "--in"),
+            ("inspect", "--in"),
+            ("verify", "--in"),
+            ("address", "--in"),
+            ("derive", "--in"),
+            ("repair", "--in"),
+            ("vectors", "--out"),
+            ("gen-man", "--out"),
+        ]
+        .iter()
+        .map(|(s, f)| (s.to_string(), f.to_string()))
+        .collect();
+        for sub in root.get_subcommands() {
+            for a in sub.get_arguments() {
+                let Some(long) = a.get_long() else { continue };
+                if !a.get_action().takes_values() {
+                    continue;
+                }
+                let flag = format!("--{long}");
+                if leading_dash_tip_has_path(sub, &flag) {
+                    got.push((sub.get_name().to_string(), flag));
+                }
+            }
+        }
+        got.sort();
+        want.sort();
+        assert_eq!(got, want);
+    }
 
     /// A kind clap keeps byte for byte (`clap_safe`) still prints only names
     /// the grammar declares: an undeclared string in its context sends it down

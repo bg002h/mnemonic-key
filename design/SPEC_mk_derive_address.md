@@ -38,7 +38,7 @@ mk address <MK1>... [--address-type <T>] [--count <N> | --range <A,B>]
                     [--chain <receive|change|both>] [--network <NET>] [--json]
 ```
 
-- **Input:** one or more mk1 chunk strings (positional, via `read_mk1_strings`; stdin `-` per existing convention) → `KeyCard` → `xpub` + `origin_path`. mk1 cards ONLY — a bare xpub is the toolkit's job (out of scope, §6).
+- **Input:** one or more mk1 chunk strings (positional, via `read_mk1_strings`; stdin `-` per existing convention; a second `-` is refused before any read, exit 64, §6j J2) → `KeyCard` → `xpub` + `origin_path`. mk1 cards ONLY — a bare xpub is the toolkit's job (out of scope, §6).
 - **Address-type resolution** (`AddressType ∈ {p2pkh, p2sh-p2wpkh, p2wpkh, p2tr}`):
   1. **Multisig refuse FIRST** — if `origin_path`'s first component is `48'` or `87'`, REFUSE with advisory (the card is a multisig cosigner xpub; single-key addresses would not match the wallet). Refusal holds even if `--address-type` is given (the card's multisig nature, not a missing flag, is the problem) — the override is intentionally NOT honored here; the advisory prints the working route, `md address <MD1>... --from-mk1-file FILE` (the md1 policy card plus every cosigner's mk1 card). `CliError::UsageError(String)` → **exit 64** (C1: usage error, NOT codec-rejection exit 2).
   2. If `--address-type` given → use it (subject to the depth advisory, step 5).

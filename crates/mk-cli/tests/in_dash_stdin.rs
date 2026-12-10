@@ -109,7 +109,15 @@ fn in_dash_r6_repair_reads_stdin() {
 
 #[test]
 fn in_dash_r7_in_dash_and_dash_read_once() {
-    pair(&["decode", "--in", "-", "-"], &["decode", "-"], 0);
+    // FIX_stdio_contract D1 (§6j J2): a second `-` is refused before any read.
+    let d = fixture();
+    let r = run(d.path(), &["decode", "--in", "-", "-"], "card.txt");
+    assert_eq!(r.status.code(), Some(64));
+    assert_eq!(String::from_utf8_lossy(&r.stdout), "");
+    assert_eq!(
+        String::from_utf8_lossy(&r.stderr),
+        "error: --in and the first positional both read stdin, and stdin can be read once. Give `-` once.\n"
+    );
 }
 
 #[test]
@@ -212,5 +220,7 @@ fn in_dash_r13_help_names_dash() {
             .filter(|l| l.contains("a file named `-` is `./-`"))
             .count();
     }
-    assert_eq!(n, 7);
+    // Seven verbs, plus a second line in `mk encode --help`: the new `--out`
+    // sentence says a file named `-` is `./-` (FIX_stdio_contract section 3.2).
+    assert_eq!(n, 8);
 }

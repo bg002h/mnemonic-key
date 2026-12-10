@@ -53,7 +53,10 @@ pub struct EncodeArgs {
     /// Write the mk1 artifact to FILE, created 0600, instead of to stdout.
     /// OVERWRITES an existing file (operator ruling, 2026-08-26); a failed write
     /// leaves it unchanged. Refused when FILE is one of the inputs (`--in`,
-    /// `--keys`, `--from-md1-set`). With --json, FILE gets the mk1 strings and the JSON goes to stdout. SPEC §6b.
+    /// `--keys`, `--from-md1-set`); stdin read through `-` counts only when FILE names stdin's
+    /// own stream (`/dev/stdin`, `/dev/fd/0`). Replacing an existing file prints
+    /// `mk: replaced FILE` on stderr. `--out -` is stdout (with --json it is refused, exit 64);
+    /// a file named `-` is `./-`. With --json, FILE gets the mk1 strings and the JSON goes to stdout. SPEC §6b.
     ///
     /// NOTE: `mk vectors --out` and `mk gen-man --out` already exist on this
     /// binary and mean a DIRECTORY. Both meanings are correct for their verbs
@@ -125,7 +128,18 @@ pub struct EncodeArgs {
 }
 
 /// Run `mk encode`.
-pub fn run(args: EncodeArgs) -> Result<u8> {
+pub fn run(mut args: EncodeArgs) -> Result<u8> {
+    // FIX_stdio_contract D7 (§6j J6): `--out -` is stdout, and `--json` already
+    // writes to stdout, so the pair is a usage error. First check of `run`.
+    if args.json && args.out_file.as_deref() == Some("-") {
+        return Err(CliError::UsageError(
+            "--out - and --json both write to stdout; give --out FILE, or leave out --out.".into(),
+        ));
+    }
+    // D8: otherwise `--out -` is "no `--out`", before every other use of it.
+    if args.out_file.as_deref() == Some("-") {
+        args.out_file = None;
+    }
     if args.force_chunked {
         return Err(CliError::UsageError(
             "--force-chunked has no effect: mk encode picks single-string or chunked output \
@@ -212,6 +226,34 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
             return Err(CliError::UsageError(
                 "--xpub is required (or use --keys)".into(),
             ));
+        }
+    }
+
+    // FIX_stdio_contract D3 (§6j J2): stdin can be read once, so two of its
+    // places (the key source, then each --from-md1-set) are refused before the
+    // same-file guard, as mk's usage errors come before its refusals.
+    {
+        let n_sets = args.from_md1_set.len();
+        let mut places: Vec<String> = Vec::new();
+        if let Some((value, flag)) = key_source {
+            if value == "-" {
+                places.push(flag.to_string());
+            }
+        }
+        for (k, p) in args.from_md1_set.iter().enumerate() {
+            if p == "-" {
+                places.push(if n_sets == 1 {
+                    "--from-md1-set".to_string()
+                } else {
+                    format!(
+                        "the {} --from-md1-set",
+                        crate::stdio_contract::ordinal(k + 1)
+                    )
+                });
+            }
+        }
+        if let [a, b, ..] = places.as_slice() {
+            return Err(crate::stdio_contract::j2_error(a, b));
         }
     }
 
@@ -533,6 +575,10 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
     match &args.out_file {
         Some(path) => {
             let before = file_state(path);
+            // D11: decided before the write, and only for a name that is not a
+            // standard stream.
+            let replaces = matches!(before, FileState::Regular(_))
+                && crate::stdio_contract::stdio_alias_of(std::path::Path::new(path)).is_none();
             if let Err(e) =
                 mnemonic_io_lib::write::write_private(std::path::Path::new(path), body.as_bytes())
             {
@@ -549,6 +595,16 @@ pub fn run(args: EncodeArgs) -> Result<u8> {
                     "mk: cannot write the output: the --out file: {e}{state}\n"
                 ));
                 return Ok(crate::exit::IO);
+            }
+            // FIX_stdio_contract D11/D12 (§6j J8): the write replaced an
+            // existing regular file (a symlink to one counts; a standard-stream
+            // name never does). Printed right after the write, before the JSON
+            // document, the `card i of n` lines and the watch-only note.
+            if replaces {
+                match crate::stdio_contract::shell_word(std::path::Path::new(path)) {
+                    Some(w) => eprintln!("mk: replaced {w}"),
+                    None => eprintln!("mk: replaced the --out file"),
+                }
             }
             if let Some(doc) = &json_doc {
                 print!("{doc}");
@@ -660,8 +716,19 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
         }
     }
     if let Some(out) = &args.out_file {
-        // R2: --out names an input.
-        if let Some(i) = same_file(Endpoint::Path(Path::new(out)), &inputs) {
+        // R2: --out names an input. FIX_stdio_contract D10 (§6j J8): `-` is
+        // never the same file as an --out path, so a stdin input is left out
+        // unless --out names a standard stream (`/dev/stdin`, `/dev/fd/0`).
+        let out_is_stream = crate::stdio_contract::stdio_alias_of(Path::new(out)).is_some();
+        let candidates: Vec<(usize, Endpoint<'_>)> = inputs
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, e)| out_is_stream || !matches!(e, Endpoint::Stdin))
+            .collect();
+        let eps: Vec<Endpoint<'_>> = candidates.iter().map(|(_, e)| *e).collect();
+        if let Some(j) = same_file(Endpoint::Path(Path::new(out)), &eps) {
+            let i = candidates[j].0;
             return Err(CliError::Refused(format!(
                 "the --out file is the same file as {}, so writing the card would replace the input mk is reading. Write to a new name.",
                 names[i]
@@ -794,6 +861,7 @@ fn check_card_against_slots(
 /// message never prints it (MKE-W2).
 fn read_md1_set(path: &str, name: &str) -> Result<Vec<String>> {
     let buf = if path == "-" {
+        crate::stdio_contract::stdin_hint("the md1 strings, one per line,", "--from-md1-set");
         let mut s = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
             .map_err(|e| CliError::reading("the --from-md1-set stdin", &e))?;
