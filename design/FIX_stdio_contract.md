@@ -138,8 +138,10 @@ D3. `mk encode` refuses with `<J2>` and exit 64 when two or more of its stdin pl
     - The check runs immediately before `refuse_output_that_is_an_input` (`encode.rs:220`), after every existing
       usage check of `run`. So `--in - --keys -` keeps its mutual-exclusion text (R14).
     - It runs before the same-file guard, because mk's usage errors come before its refusals
-      (FIX_bh1119_mk_out_writes R2). So `--keys - --from-md1-set - --out k.txt < k.txt` gives 64 and leaves
-      `k.txt` alone (R15).
+      (FIX_bh1119_mk_out_writes R2). So `--keys k.txt --from-md1-set - --from-md1-set - --out k.txt < m.txt` gives
+      64 (`<J2>` with `the first --from-md1-set and the second --from-md1-set`) and leaves `k.txt` alone (R15). R15
+      names a path input (`--keys k.txt`) that is also `--out`, so the same-file guard would refuse it with exit 8
+      if it ran first: R15 fails on a build that puts the guard first (review-fixdoc-mk-stdio-1210 I-1).
     - The remedy reads stdin once (R13).
 D4. The texts hold only flag names, ordinals and `-`. They contain no argument text.
 
@@ -232,7 +234,10 @@ D11. Replace notice. `mk: replaced <path>` is printed on stderr when both of the
      covers errors only.
 D12. Where it falls:
      - The line is printed right after the write succeeds, before the `--json` document goes to stdout, before the
-       `card i of n` lines and before the watch-only note. So it is the first stderr line (R51, R57, R58).
+       `card i of n` lines and before the watch-only note. It follows any warning or note printed before the write
+       (the `--chunk-set-id` warning, the partial-cosigner note) and precedes every line printed after it. In the
+       rows none of those pre-write lines is printed, so the replace line is the first stderr line there (R51, R53-R58,
+       R60, R67). (review-fixdoc-mk-stdio-1210 M-2)
      - No line is printed:
        - when the file did not exist (R52);
        - when the write fails (R61: exit 32, today's text);
@@ -317,7 +322,7 @@ stays visible. One leading UTF-8 byte-order mark is removed from an mk1 file or 
 --out -` is stdout (it wrote a file named `-`), and `--json --out -` is refused, exit 64. Replacing an existing
 `--out` file prints `mk: replaced <FILE>` on stderr. `mk encode --keys - --out F < F` now replaces F (it was
 refused, exit 8): stdin is never the same file as an `--out` path. A value that begins with `-` after an option
-gets a tip: `write it as <flag>=VALUE or ./VALUE`."
+gets a tip, `write it as <flag>=VALUE` (and `or ./VALUE` for a file or directory)."
 
 ## 4. Holder-visible changes
 
@@ -329,7 +334,7 @@ gets a tip: `write it as <flag>=VALUE or ./VALUE`."
 | one leading BOM in an mk1 file or on stdin | exit 2, `invalid HRP` | read as without it (D6) |
 | `mk encode --out -` | exit 0, a 0600 file `./-`, stdout empty | stdout, no file (D8) |
 | `mk encode --json --out -` | exit 0, JSON on stdout and a file `./-` | exit 64, envelope `--out - and --json both write to stdout; give --out FILE, or leave out --out.` (D7) |
-| `--out` replaces an existing file | silent | stderr `mk: replaced <path>` (§6h quoted) or `mk: replaced the --out file`, first (D11, D12) |
+| `--out` replaces an existing file | silent | stderr `mk: replaced <path>` (§6h quoted) or `mk: replaced the --out file`, right after the write, before every line printed after it (D11, D12) |
 | `encode --keys - --out F < F` (also `--in -`, `--from-md1-set -`) | exit 8, `… the same file as standard input (…)` | exit 0, F replaced, `mk: replaced F` (D10) |
 | leading-dash value after a value option | exit 64, no remedy | exit 64, `  tip: a value that begins with '-' is read as a flag; write it as <flag>=VALUE[ or ./VALUE]` (D14) |
 | `mk encode --out` help | as at bd8541e | §3.2 |
@@ -381,7 +386,7 @@ Fixtures are public test data:
 | R12 | `mk decode - < card.txt`, the `<J2p>` remedy (pin) | exit 0, `remedy exit 0` | unchanged |
 | R13 | `mk encode --keys k.txt --from-md1-set - < m.txt`, the `<J2>` remedy (pin) | exit 0, `remedy exit 0` | unchanged |
 | R14 | `mk encode --in - --keys - …` (pin, D3 order) | exit 64, `--in and --keys are mutually exclusive …` | unchanged |
-| R15 | `mk encode --keys - --from-md1-set - --out k.txt < k.txt` | exit 8, X1 text, stdout `1` | exit 64, R9's text, stdout `1` (`k.txt` untouched) |
+| R15 | `mk encode --keys k.txt --from-md1-set - --from-md1-set - --out k.txt < m.txt`, then `grep -c '' k.txt` (D3 order: J2 before the same-file guard) | exit 8, stdout `1`, stderr `error: the --out file is the same file as the --keys file, so writing the card would replace the input mk is reading. Write to a new name.` | exit 64, stdout `1` (`k.txt` untouched), stderr `error: the first --from-md1-set and the second --from-md1-set both read stdin, and stdin can be read once. Give `-` to one of them and a file to the other.` |
 | R16 | `mk decode --in - "$C1" - < card.txt` | exit 2, `chunked-header malformed …` | exit 64, `<J2p>` with `--in` / `the second positional` |
 | R17 | `mk encode --keys - --from-md1-set m.txt --from-md1-set - < k.txt` | as R9 | `<J2>` with `--keys and the second --from-md1-set` |
 | R18 | `mk encode --keys k.txt --from-md1-set m.txt --from-md1-set - --from-md1-set - < m.txt` | as R9 | `<J2>` with `the second --from-md1-set and the third --from-md1-set` |
@@ -484,18 +489,29 @@ A new file, `crates/mk-cli/tests/stdio_contract.rs`, has one test per R row, nam
 How each test runs:
 - It runs its row's command as printed in the rows file, through `bash -c` in a fresh temporary directory, with
   `env!("CARGO_BIN_EXE_mk")`'s directory first on PATH. It asserts the GREEN column.
+- `stdio_r15_j2_before_same_file_guard` runs R15 as printed (`--keys k.txt --from-md1-set - --from-md1-set - --out
+  k.txt < m.txt`, then `grep -c '' k.txt`) and asserts exit 64, stdout `1` and R15's GREEN stderr, so it fails on a
+  build that checks the same-file guard first (that build gives exit 8).
 - An R test with an O row runs the O form in the same test and asserts equal stdout, stderr and exit.
 
-Platform gates:
+Platform gates (review-fixdoc-mk-stdio-1210 I-2):
+- The whole file `crates/mk-cli/tests/stdio_contract.rs` is `#![cfg(unix)]`, as `bh1119_mk_out_writes.rs` is. So no
+  row runs on Windows (io-lib does not detect a redirected stdin or stdout there, and R61's `Is a directory (os
+  error 21)` is a Unix errno).
+- No row, test or runner line reads a count with `wc -l` (BSD `wc` pads its count on macOS). R15, R64 and R66 use
+  `grep -c '' k.txt` in its place.
 - The pty rows (R20-R24, R26-R28) are `#[cfg(target_os = "linux")]` (util-linux `script -qfec`). They fail, not
   skip, when `script` is missing.
-- These rows are `#[cfg(unix)]`, per brief ruling 6:
-  - R54, R72, R74, R75 and R76: files whose names begin with `-`;
-  - R55: a tab in a file name;
-  - R56: a symlink;
-  - R62, R63 and R64: `/dev/stdout` and `/dev/stdin`;
-  - R40, R42, R43, R44 and R45: files named `-`.
+- R63 and R64 are `#[cfg(target_os = "linux")]` until `[mk-out-stream-alias-macos]` is fixed: on macOS a path
+  `stat` of `/dev/stdin` is not the redirected file, so `same_file` matches nothing.
 - R65 (`/dev/shm`) is `#[cfg(target_os = "linux")]`.
+- Which rows run where:
+  - Linux: every row (R0-R77), and every unit test.
+  - macOS: every row except the pty rows (R20-R24, R26-R28), R63, R64 and R65. The unit tests run, except the
+    `/proc/self/fd/1` assertion of `stdio_alias_matches_io_lib`, which is Linux only.
+  - Windows: none.
+- The `#[cfg(unix)]` list of brief ruling 6 (R54, R72, R74, R75, R76; R55; R56; R62; R40, R42-R45) is now covered by
+  the file-wide gate.
 
 Unit tests:
 - `bom_removed_once`: `"\u{feff}x"` -> `"x"`, `"\u{feff}\u{feff}x"` -> `"\u{feff}x"`, `"x"` -> `"x"`.
@@ -505,7 +521,7 @@ Unit tests:
 - `stdin_ordinals`: 1 -> `first`, 10 -> `tenth`, 11 -> `11th`, 12 -> `12th`, 13 -> `13th`, 21 -> `21st`, 22 ->
   `22nd`, 23 -> `23rd`, 101 -> `101st`, 111 -> `111th`.
 - `stdio_alias_matches_io_lib` (unix): `/dev/stdin`, `/dev/fd/0`, `/proc/self/fd/1` and `/dev/stdout` are aliases,
-  while `/dev/shm/x` and `r.txt` are not.
+  while `/dev/shm/x` and `r.txt` are not. The `/proc/self/fd/1` assertion is `#[cfg(target_os = "linux")]`.
 - `clap_text::tests::leading_dash_path_options`: it walks `Cli::command()` and asserts that the set of (subcommand,
   `--flag`) pairs that get ` or ./VALUE` is exactly D14's twelve pairs (`encode --from-md1-set`, `encode --in`,
   `encode --keys`, `encode --out`, `--in` on `decode inspect verify address derive repair`, `vectors --out`,
@@ -550,14 +566,6 @@ code: the same-file refusal is exit 8 (R59), not 64.
   may not be one of the inputs (`--in`, `--keys`, `--from-md1-set`): that is refused (exit `8`) before anything is
   read or written; stdin read through `-` counts only when FILE names stdin's own stream (`/dev/stdin`,
   `/dev/fd/0`) |"
-- line 409, old "the corrupted strings are large or already in a file." -> new "the corrupted strings are large or
-  already in a file. `-` reads stdin once per command: a second `-` (`mk decode - -`, `mk decode --in - -`, `mk
-  encode --keys - --from-md1-set -`) is refused before anything is read, exit 64 (`error: the first positional and
-  the second positional both read stdin, and stdin can be read once. Give `-` once.`; on `mk encode` the text ends
-  `Give `-` to one of them and a file to the other.`). At a terminal mk first prints one line on stderr naming what
-  it reads, for example `mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with
-  --in FILE.)`; what you type is shown. One leading byte-order mark (U+FEFF) is removed from stdin or an `--in`
-  file; CRLF line ends and blank lines are accepted."
 - line 664, old "no input named at all: no positional, no `--in`, no `-`); nothing ran. |" -> new "no input named at
   all: no positional, no `--in`, no `-`; two `-` in one command; `mk encode --json --out -`); nothing ran. A value
   that begins with `-` after an option gets the tip `write it as <flag>=VALUE or ./VALUE` (`./VALUE` for a path). |"
@@ -568,6 +576,18 @@ code: the same-file refusal is exit 8 (R59), not 64.
   that names stdin's own stream (`/dev/stdin`, `/dev/fd/0`) is still refused. Replacing an existing file prints
   `mk: replaced <FILE>` on stderr, the path as given and quoted for the shell (`mk: replaced the --out file` when it
   cannot be printed)."
+- after line 671 (the tool-wide paragraph after the exit-code table, in `## Exit codes`, which begins "A reader that
+  closes the pipe early"; it holds the line-671 old text above): insert a new paragraph, with a blank line before
+  and after it, in place of the former line-410 text under the hidden `mk repair` section (review-fixdoc-mk-stdio-1210
+  M-3, N-1: that old text, "the corrupted strings are large or already in a file.", is on line 410 at `a399b9f5` and
+  is not touched): "`-` reads stdin once per command: a second `-` (`mk decode - -`, `mk decode --in - -`, `mk
+  encode --keys - --from-md1-set -`) is refused before anything is read, exit 64 (`error: the first positional and
+  the second positional both read stdin, and stdin can be read once. Give `-` once.`; on `mk encode` the text ends
+  `Give `-` to one of them and a file to the other.`). At a terminal mk first prints one line on stderr naming what
+  it reads, for example `mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with
+  --in FILE.)`; what you type is shown. One leading byte-order mark (U+FEFF) is removed from stdin or an `--in`
+  file; CRLF line ends and blank lines are accepted." Line 671's text is one line, so the new paragraph is the line
+  after it, and the manual's file shows no other change to the `mk repair` section.
 
 ## 8. Records
 
@@ -579,13 +599,23 @@ WORDING_REVIEW, to log (all mk):
   - The positional ordinals follow md (to `tenth`, then `11th` …).
   - The `--from-md1-set` ordinals (`the second --from-md1-set`, D3) are counted among all `--from-md1-set` values
     and used only when two or more are given.
+  - The J2 ordinal names (`the second --from-md1-set`) differ from the names the existing `--from-md1-set`
+    messages use for the same file (`--from-md1-set file 2`, MKE-W2, `encode.rs:687-694`); both stay
+    (review-fixdoc-mk-stdio-1210 N-3).
 - W2: the D5 `<what>` words (`the mk1 strings, one per line,`, `the key records, one per line,`, `the md1 strings,
   one per line,`) and their flags.
 - W3: D7's text (§6j J6), as a usage error.
 - W4: D11's `mk: replaced <path>` and its placeholder `mk: replaced the --out file`.
-- W5: D12's placement, first on stderr, before the `--json` document and the `card i of n` lines.
+- W5: D12's placement, right after the write: after any warning or note printed before the write, before the `--json`
+  document and the `card i of n` lines.
 - W6: D3's order: the J2 check before the same-file guard (mk's usage-before-refusal order; md chose the guard
   first, its D4).
+  - R15 is the row that pins this order (it fails on a guard-first build).
+  - Accepted, M-1 (review-fixdoc-mk-stdio-1210, no change): under `--json`, `mk encode --json --keys - --from-md1-set -
+    < k.txt >> k.txt` now appends the J2 usage envelope to `k.txt` (exit 64), where bd8541e refused on stderr (X2,
+    exit 8) and left `k.txt` alone. It fails closed (a later `--keys k.txt` refuses the JSON line, exit 2). Every
+    other mk usage error already writes the `--json` envelope to stdout, so it is the cost of this order. It needs
+    `--json`, `>>` onto the stdin file and two `-`.
 - W7: D10's narrowing: `--keys /dev/stdin --out F < F` keeps exit 8, while `--keys -` replaces F (R64).
 - W8: D14's tip text, the path set `FILE`/`DIR`/`OUT`, and the narrowing that gives no tip for a positional (as
   ms).
@@ -601,8 +631,18 @@ FOLLOWUPS lines, listed for direct push to mk `design/FOLLOWUPS.md` after merge 
 - `- [mk-out-replace-notice] status=closed@<GREEN sha> grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md refs=constellation-out-replace-notice-unbuilt repo=mk :: mk encode prints mk: replaced <path> when --out replaces a file, and stdin through - is never the same file as --out (§6j J8) (2026-12-10: fixed).`
 - `- [mk-leading-dash-no-remedy] status=closed@<GREEN sha> grade=M kind=ux owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md refs=ms-mk-leading-dash-no-remedy repo=mk :: a leading-dash value after an mk value option gets the §6j J10 tip; no tip for a positional (logged narrowing) (2026-12-10: fixed).`
 - `- [mk-manual-same-file-exit-64] status=open grade=M kind=docs owner=none filed=2026-12-10 src=design/FIX_stdio_contract.md#7 repo=mnemonic-toolkit :: 44-mk-cli.md line 42 says the --out same-file refusal is exit 64; mk exits 8 (R59); the §7 lockstep text fixes it in the tk PR.`
-- An edit of an existing line, not a new line: `[mk-in-dash-r7-read-once-untested]` becomes `status=closed@<GREEN
-  sha>` with ` (2026-12-10: the read-once branch is deleted; in_dash_r7 now asserts the J2 refusal.)` appended.
+- `- [mk-in-dash-r7-read-once-untested] status=closed@<GREEN sha> grade=M kind=test owner=none filed=2026-12-08 src=coordinator/agent-reports/review-build-in-dash-stdin-mk-1208.md repo=mk :: Test in_dash_r7_in_dash_and_dash_read_once (tests/in_dash_stdin.rs) survives a fault where mod.rs `--in -` no longer sets `consumed_stdin` (13/13 still pass), since D2's read-once is observable only on a terminal; fix: leave as is, or note in the test that D2 is untestable without a tty. (2026-12-10: the read-once branch is deleted; in_dash_r7 now asserts the J2 refusal.)` A new line with the same id, appended (the format never edits a line).
+
+Review-fixdoc-mk-stdio-1210 FOLLOWUPS lines, verbatim from its report (listed for direct push after merge; none in this PR):
+- `- [mk-stdio-j2-json-envelope-into-stdin-file] status=open grade=M kind=ux owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#m-1 repo=mk :: mk encode --json --keys - --from-md1-set - < k.txt >> k.txt appends the J2 usage envelope to k.txt (J2 runs before X2, W6), where bd8541e refused X2 on stderr and left k.txt alone; same as every mk usage error under --json today.`
+- `- [mk-stdio-replace-line-not-first] status=open grade=M kind=docs owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#m-2 repo=mk :: FIX_stdio_contract D12 says mk: replaced is the first stderr line, but the --chunk-set-id warning and the partial-cosigner note print before the write.`
+- `- [mk-stdio-manual-paragraph-under-repair] status=open grade=M kind=docs owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#m-3 repo=mnemonic-toolkit :: the FIX_stdio_contract §7 J2/J3/J4 paragraph lands in 44-mk-cli.md's mk repair section (Stdin via -), not in a tool-wide place.`
+- `- [mk-stdio-followups-edit-not-append] status=open grade=M kind=docs owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#m-4 repo=mk :: FIX_stdio_contract §8 tells the pusher to edit the mk-in-dash-r7-read-once-untested line; the format is append-only, so a new closed@ line is appended instead.`
+- `- [mk-stdio-manual-line-409] status=open grade=N kind=docs owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#n-1 repo=mk :: FIX_stdio_contract §7 cites 44-mk-cli.md line 409; the old text is on line 410 at tk a399b9f5.`
+- `- [mk-stdio-changelog-tip-text] status=open grade=N kind=docs owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#n-2 repo=mk :: FIX_stdio_contract §3.4 CHANGELOG gives the leading-dash tip as always ending or ./VALUE; a non-path option's tip has no ./VALUE.`
+- `- [mk-stdio-md1-set-ordinal-names] status=open grade=N kind=ux owner=none filed=2026-12-10 src=coordinator/agent-reports/review-fixdoc-mk-stdio-1210.md#n-3 repo=mk :: the J2 text names the second --from-md1-set while the existing messages call the same file --from-md1-set file 2 (MKE-W2); W1 should log the difference.`
+
+The folded Minors and Nits above (M-2 to M-4, N-1 to N-3) are fixed in this document; their lines are the record. M-1 is accepted.
 
 SECRET lines:
 SECRET none. There is no change to secret handling:
@@ -633,7 +673,7 @@ must match its GREEN column; an R row with an O row must equal it byte for byte;
 $ command -v mk; mk --version
 exit=0
 --- stdout
-/scratch/cache/fix-stdio-mk-1210/bin/mk
+/scratch/cache/fold-mk-stdio-1210/base/target/debug/mk
 mk 0.20.0-dev
 --- stderr
 ### R1
@@ -759,12 +799,12 @@ exit=64
 --- stderr
 error: --in and --keys are mutually exclusive; both name the key-record file, so supplying two would leave it ambiguous which one minted the cards. Use --in.
 ### R15
-$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys - --from-md1-set - --out k.txt < k.txt; r=$?; wc -l < k.txt; exit $r
+$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; printf '%s\n' md1yqpqqxqq8xtwhw4xwn4qh > m.txt; mk encode --keys k.txt --from-md1-set - --from-md1-set - --out k.txt < m.txt; r=$?; grep -c '' k.txt; exit $r
 exit=8
 --- stdout
 1
 --- stderr
-error: the --out file is the same file as standard input (--keys -), so writing the card would replace the input mk is reading. Write to a new name.
+error: the --out file is the same file as the --keys file, so writing the card would replace the input mk is reading. Write to a new name.
 ### R16
 $ printf '%s\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj3vl4v8f26qjw785c5hdpwugnllmfh65yqxsrj3qf9n5j3z8mm mk1qp2ukvpp8x3kqyeszkta4m6pl0je8gpvc5fapd24ylkzmug9pchglayushp9wtxtfqv5v0vv6dz5uhx > card.txt; mk decode --in - "$(head -1 card.txt)" - < card.txt
 exit=2
@@ -804,8 +844,6 @@ exit=1
 --- stdout
 0
 --- stderr
-
-Session terminated, killing shell... ...killed.
 ### R22
 $ sleep 4 | timeout 2 script -qfec 'mk verify --in -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
 exit=1
@@ -821,8 +859,7 @@ exit=1
 0
 --- stderr
 
-Session terminated, killing shell... ...killed.
-### R24
+Session terminated, killing shell...### R24
 $ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; sleep 4 | timeout 2 script -qfec 'mk encode --keys k.txt --from-md1-set -' /dev/null | grep -c -F 'mk: reading the md1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --from-md1-set FILE.)'
 exit=1
 --- stdout
@@ -1089,7 +1126,7 @@ exit=8
 --- stderr
 error: the --out file is the same file as standard input (--keys -), so writing the card would replace the input mk is reading. Write to a new name.
 ### R64
-$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys /dev/stdin --policy-id-stub 00000000 --out k.txt < k.txt; r=$?; wc -l < k.txt; exit $r
+$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys /dev/stdin --policy-id-stub 00000000 --out k.txt < k.txt; r=$?; grep -c '' k.txt; exit $r
 exit=8
 --- stdout
 1
@@ -1102,7 +1139,7 @@ exit=0
 0
 --- stderr
 ### R66
-$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys - --policy-id-stub 00000000 < k.txt >> k.txt; r=$?; wc -l < k.txt; exit $r
+$ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; mk encode --keys - --policy-id-stub 00000000 < k.txt >> k.txt; r=$?; grep -c '' k.txt; exit $r
 exit=8
 --- stdout
 1
