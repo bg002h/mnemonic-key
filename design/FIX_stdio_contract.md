@@ -505,9 +505,11 @@ Platform gates (review-fixdoc-mk-stdio-1210 I-2):
 - R63 and R64 are `#[cfg(target_os = "linux")]` until `[mk-out-stream-alias-macos]` is fixed: on macOS a path
   `stat` of `/dev/stdin` is not the redirected file, so `same_file` matches nothing.
 - R65 (`/dev/shm`) is `#[cfg(target_os = "linux")]`.
+- R62 (`--out /dev/stdout`) is `#[cfg(target_os = "linux")]`, like R63 and R64: its behaviour on macOS is unmeasured.
 - Which rows run where:
   - Linux: every row (R0-R77), and every unit test.
-  - macOS: every row except the pty rows (R20-R24, R26-R28), R63, R64 and R65. The unit tests run, except the
+  - macOS: every row except the pty rows (R20-R24, R26-R28), R62, R63, R64 and R65 (R62's macOS result is not
+    measured, so it is gated Linux-only, coordinator ruling on rereview-fold-mk-stdio-1210 M-3). The unit tests run, except the
     `/proc/self/fd/1` assertion of `stdio_alias_matches_io_lib`, which is Linux only.
   - Windows: none.
 - The `#[cfg(unix)]` list of brief ruling 6 (R54, R72, R74, R75, R76; R55; R56; R62; R40, R42-R45) is now covered by
@@ -578,9 +580,9 @@ code: the same-file refusal is exit 8 (R59), not 64.
   cannot be printed)."
 - after line 671 (the tool-wide paragraph after the exit-code table, in `## Exit codes`, which begins "A reader that
   closes the pipe early"; it holds the line-671 old text above): insert a new paragraph, with a blank line before
-  and after it, in place of the former line-410 text under the hidden `mk repair` section (review-fixdoc-mk-stdio-1210
-  M-3, N-1: that old text, "the corrupted strings are large or already in a file.", is on line 410 at `a399b9f5` and
-  is not touched): "`-` reads stdin once per command: a second `-` (`mk decode - -`, `mk decode --in - -`, `mk
+  and after it, and not under the hidden `mk repair` section (review-fixdoc-mk-stdio-1210 M-3, N-1;
+  rereview-fold-mk-stdio-1210 M-2: line 410 of `a399b9f5` holds "the corrupted strings are large or already in a
+  file."; leave it as it is): "`-` reads stdin once per command: a second `-` (`mk decode - -`, `mk decode --in - -`, `mk
   encode --keys - --from-md1-set -`) is refused before anything is read, exit 64 (`error: the first positional and
   the second positional both read stdin, and stdin can be read once. Give `-` once.`; on `mk encode` the text ends
   `Give `-` to one of them and a file to the other.`). At a terminal mk first prints one line on stderr naming what
@@ -859,7 +861,8 @@ exit=1
 0
 --- stderr
 
-Session terminated, killing shell...### R24
+Session terminated, killing shell...
+### R24
 $ printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; sleep 4 | timeout 2 script -qfec 'mk encode --keys k.txt --from-md1-set -' /dev/null | grep -c -F 'mk: reading the md1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --from-md1-set FILE.)'
 exit=1
 --- stdout
