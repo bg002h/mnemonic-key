@@ -302,6 +302,12 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
     for (a, rc, want) in rows {
         let r = run_in(dir.path(), &a);
         assert_eq!(r.rc, Some(rc), "mk {a:?}: {}", r.stderr);
-        assert_eq!(r.stderr, want, "mk {a:?}");
+        // Windows prints the program name as `mk.exe` in clap's usage line; only that name is normalised.
+        let got = if cfg!(windows) {
+            r.stderr.replace("Usage: mk.exe ", "Usage: mk ")
+        } else {
+            r.stderr.clone()
+        };
+        assert_eq!(got, want, "mk {a:?}");
     }
 }
