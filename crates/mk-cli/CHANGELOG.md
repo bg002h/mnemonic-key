@@ -17,6 +17,7 @@ Next release: 0.20.0
 
 ### Fixed
 
+- **stdin and `--out` follow the constellation script contract** (§6j J2, J3, J4, J6, J8, J10). Two `-` in one command (`mk decode - -`, `mk encode --keys - --from-md1-set -`) are refused, exit 64, where stdin was read once or the run failed at 2. A read from stdin at a terminal first prints one line naming what it reads, for example `mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)`; what is typed stays visible. One leading UTF-8 byte-order mark is removed from an mk1 file or stdin (it failed at 2). `mk encode --out -` is stdout (it wrote a file named `-`), and `--json --out -` is refused, exit 64. Replacing an existing `--out` file prints `mk: replaced <FILE>` on stderr. `mk encode --keys - --out F < F` now replaces F (it was refused, exit 8): stdin is never the same file as an `--out` path. A value that begins with `-` after an option gets a tip, `write it as <flag>=VALUE` (and `or ./VALUE` for a file or directory).
 - **`--in -` and `--from-md1-set -` read stdin** (§6j J1, bh-mk-I7). `--in -` on decode, inspect, verify, address, derive and repair, and `mk encode --from-md1-set -`, used to open a file named `-` and exit 32. A file named `-` is `./-`.
 
 ## [0.19.0] — 2026-12-01

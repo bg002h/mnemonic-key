@@ -142,6 +142,7 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
 /// comments are stripped.
 pub fn read_key_records(path: &str, flag: &str) -> Result<Vec<KeyRecord>> {
     let (buf, source) = if path == "-" {
+        crate::stdio_contract::stdin_hint("the key records, one per line,", flag);
         let mut buf = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
         (buf, "<stdin>".to_string())

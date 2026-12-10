@@ -342,8 +342,20 @@ fn i6_out_same_file_as_md1_set_refuses() {
 }
 
 #[test]
-fn i6_out_same_file_as_stdin_refuses() {
+fn i6_out_same_file_as_stdin_replaces() {
+    // FIX_stdio_contract D10 (§6j J8): `-` is never the same file as an `--out`
+    // path, so the keys file is replaced by the card, and the replace line is
+    // printed. The reference is the same command with `--out` dropped and
+    // stdin from a copy of KEYS.
     let e = Env::fresh();
+    std::fs::write(e.p("keys-copy"), KEYS).unwrap();
+    let want = e.run(
+        &["encode", "--in", "-", "--policy-id-stub", "deadbeef"],
+        Out::Pipe,
+        Some("keys-copy"),
+        false,
+    );
+    assert_eq!(code(&want), Some(0));
     let o = e.run(
         &[
             "encode",
@@ -358,9 +370,12 @@ fn i6_out_same_file_as_stdin_refuses() {
         Some("keys"),
         false,
     );
-    assert_eq!(code(&o), Some(8));
-    assert_eq!(err(&o), x1("keys", "standard input (--in -)"));
-    assert_eq!(e.text("keys"), KEYS);
+    assert_eq!(code(&o), Some(0), "{}", err(&o));
+    assert_eq!(e.read("keys"), want.stdout);
+    assert_eq!(
+        String::from_utf8_lossy(&o.stderr),
+        format!("mk: replaced keys\n{NOTE}\n")
+    );
 }
 
 #[test]

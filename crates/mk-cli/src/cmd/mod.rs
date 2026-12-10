@@ -471,7 +471,8 @@ pub fn fmt_fingerprint(fp: &Fingerprint) -> String {
 /// from stdin via a positional `"-"`.
 ///
 /// `"-"` may appear as any positional value, or as `--in -`, but stdin is read
-/// once across them (§6j J1). `--in` is read FIRST so a mixed invocation has one obvious order, and
+/// once, so two of them are refused before any read (§6j J2, FIX_stdio_contract
+/// D1). `--in` is read FIRST so a mixed invocation has one obvious order, and
 /// every channel goes through the same per-line strip: mstring display-grouping
 /// (SPEC §3.2) means a grouped card and an unbroken card must both re-ingest,
 /// which is exactly what a human transcribing from the engraving card produces.
@@ -483,28 +484,43 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     if args.is_empty() && in_file.is_none() {
         return Err(CliError::UsageError(EXPECTED.into()));
     }
+    // FIX_stdio_contract D1 (§6j J2): stdin can be read once, so two places that
+    // read it are refused before anything is read (and before any J3 hint).
+    // The places, in order: `--in -`, then each positional that is exactly `-`.
+    let mut places: Vec<String> = Vec::new();
+    if in_file == Some("-") {
+        places.push("--in".to_string());
+    }
+    for (i, a) in args.iter().enumerate() {
+        if a == "-" {
+            places.push(format!(
+                "the {} positional",
+                crate::stdio_contract::ordinal(i + 1)
+            ));
+        }
+    }
+    if let [a, b, ..] = places.as_slice() {
+        return Err(crate::stdio_contract::j2p_error(a, b));
+    }
     let mut out = Vec::with_capacity(args.len());
-    let mut consumed_stdin = false;
     if let Some(path) = in_file {
         if path == "-" {
-            consumed_stdin = true;
+            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
             let mut buf = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, &buf);
+            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
         } else {
             let buf = std::fs::read_to_string(path)
                 .map_err(|e| CliError::reading("the --in file", &e))?;
-            push_stripped_lines(&mut out, &buf);
+            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
         }
     }
     for a in args {
-        if a == "-" && !consumed_stdin {
-            consumed_stdin = true;
+        if a == "-" {
+            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
             let mut buf = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, &buf);
-        } else if a == "-" {
-            // Already consumed stdin; ignore additional `-` markers.
+            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
         } else {
             out.push(crate::format::strip_display_separators(a));
         }
