@@ -174,6 +174,8 @@ fn in_dash_r11_from_md1_set_empty_stdin_names_stdin() {
 }
 
 #[test]
+// Unix only: io-lib's same_file cannot identify a redirected standard stream on Windows, so the refusal does not exist there.
+#[cfg(unix)]
 fn in_dash_r12_md1_set_dash_is_stdin_endpoint() {
     let d = tempfile::tempdir().unwrap();
     let m = d.path().join("m.txt");
