@@ -39,7 +39,7 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 ├── docs/
 │   └── MK_CODEC_RUST_API.md            ← mk-codec Rust API guide
 ├── design/
-│   ├── DECISIONS.md                    ← rolling design-decisions log (D-1..D-15, Q-1..Q-10 closed)
+│   ├── DECISIONS.md                    ← rolling design-decisions log (D-1..D-16, Q-1..Q-10 closed)
 │   ├── FOLLOWUPS.md                    ← deferred items + pre-bip-submission audit gates
 │   └── SPEC_mk_v0_1.md                 ← wire-format spec (post-closure)
 ├── CHANGELOG.md                        ← pointer to the per-crate changelogs
@@ -52,7 +52,7 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 - **For format users / implementers**: [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki) is the canonical (draft) spec.
 - **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate (0.6.0 in this tree): encode/decode round-trip + 41-vector conformance corpus (19 clean + 22 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
 - **For the `mk` CLI**: [`crates/mk-cli/`](crates/mk-cli/) — install with `cargo install --path crates/mk-cli`; the user reference is the toolkit manual chapter linked from [`crates/mk-cli/README.md`](crates/mk-cli/README.md).
-- **For why the design is the way it is**: [`design/DECISIONS.md`](design/DECISIONS.md) walks through D-1..D-15 (the 2026-04-29 design discussion plus closures of Q-1..Q-10). [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) is the post-closure wire-format spec.
+- **For why the design is the way it is**: [`design/DECISIONS.md`](design/DECISIONS.md) walks through D-1..D-16 (the 2026-04-29 design discussion plus closures of Q-1..Q-10). [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) is the post-closure wire-format spec.
 - **For deferred work**: [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) — pre-BIP-submission audit gates and cross-repo coordination items.
 
 ## Man pages

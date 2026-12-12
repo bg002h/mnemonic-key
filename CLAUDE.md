@@ -22,7 +22,7 @@ The repo is a Cargo workspace: `crates/mk-codec` (the library) and `crates/mk-cl
 ## Where things live
 
 - **SPEC:** [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) (wire-format spec, post-closure)
-- **DECISIONS:** [`design/DECISIONS.md`](design/DECISIONS.md) (D-1..D-15, Q-1..Q-10 closed)
+- **DECISIONS:** [`design/DECISIONS.md`](design/DECISIONS.md) (D-1..D-16, Q-1..Q-10 closed)
 - **BIP draft:** [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki)
 - **FOLLOWUPS:** [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) (open items and cross-repo items)
 - **Agent reports:** `design/agent-reports/` (naming: `design/agent-reports/README.md`)
@@ -56,13 +56,13 @@ Currently open mk1-surfaced items affecting md1: see `design/FOLLOWUPS.md` (tier
 
 ## Manual coverage
 
-The end-user manual for the m-format star lives in the sibling `bg002h/mnemonic-toolkit` repo at `docs/manual/`. v0.2 of the manual mirrors the `mk-cli` flag surface under `docs/manual/src/40-cli-reference/44-mk-cli.md`. The Rust API reference for `mk-codec` lives at `docs/MK_CODEC_RUST_API.md` in this repo + on docs.rs once mk-codec hits crates.io. **Any change to mk-cli's flag surface must update the manual chapter in lockstep with the implementing PR** (per the cross-repo `manual-cli-surface-mirror` invariant in `mnemonic-toolkit/design/FOLLOWUPS.md`). The same invariant covers `mk-codec` Rust API changes (new `pub` items, removed re-exports, signature changes, `#[non_exhaustive]` field additions): update both `docs/MK_CODEC_RUST_API.md` here and the manual side in lockstep. See `design/FOLLOWUPS.md` entry `manual-cli-surface-mirror` for the canonical record; primary entry lives in the toolkit repo.
+The end-user manual for the m-format star lives in the sibling `bg002h/mnemonic-toolkit` repo at `docs/manual/`. v0.2 of the manual mirrors the `mk-cli` flag surface under `docs/manual/src/40-cli-reference/44-mk-cli.md`. The Rust API reference for `mk-codec` lives at `docs/MK_CODEC_RUST_API.md` in this repo + and on docs.rs (mk-codec is on crates.io). **Any change to mk-cli's flag surface must update the manual chapter in lockstep with the implementing PR** (per the cross-repo `manual-cli-surface-mirror` invariant in `mnemonic-toolkit/design/FOLLOWUPS.md`). The same invariant covers `mk-codec` Rust API changes (new `pub` items, removed re-exports, signature changes, `#[non_exhaustive]` field additions): update both `docs/MK_CODEC_RUST_API.md` here and the manual side in lockstep. See `design/FOLLOWUPS.md` entry `manual-cli-surface-mirror` for the canonical record; primary entry lives in the toolkit repo.
 
 ## Practical tips
 
-- `cargo test -p mk-codec` runs all tests. As of `32f273e`, 46 unit tests pass + 4 ignored scaffolds for Phase 5 work.
-- Formatting is gated by CI's dedicated `fmt` job pinned to **1.95.0** (the canonical fmt toolchain — see `.github/workflows/ci.yml`). Format locally with `cargo +1.95.0 fmt --all` (NOT the floating local default, which may be a newer nightly that formats differently). When bumping the pin, re-run the fmt in the same commit. Do NOT add a rust-toolchain.toml (it would hijack the 3-toolchain CI matrix — rustup file-beats-default precedence).
-- The repo has its own `Cargo.toml` workspace at `crates/mk-codec`. md-codec is in a separate repo and a separate workspace.
+- `cargo nextest run --locked -p mk-codec` runs the library's tests (226 at `a4a0bb8`, none ignored); `cargo nextest run --locked` runs the workspace.
+- Formatting is gated by CI's dedicated `fmt` job pinned to **1.95.0** (the canonical fmt toolchain — see `.github/workflows/ci.yml`). Format locally with `cargo +1.95.0 fmt --all` (NOT the floating local default, which may be a newer nightly that formats differently). When bumping the pin, re-run the fmt in the same commit. The repo's `rust-toolchain.toml` pins 1.85.0 (the release pin); the CI lanes override it with `RUSTUP_TOOLCHAIN` so each lane runs its labelled compiler (`.github/workflows/ci.yml`).
+- The workspace root `Cargo.toml` has members `crates/mk-codec` and `crates/mk-cli`. md-codec is in a separate repo and a separate workspace.
 - Bitcoin crate is `bitcoin = "0.32"`. `DerivationPath`'s `Display` does NOT include the `m/` prefix; use structural comparison (`path.parse::<DerivationPath>() == other`) rather than string formatting when matching paths against the standard table.
 
 ## Pushing `main` — agents stage, the maintainer may not have to
@@ -82,7 +82,7 @@ git push origin --delete ci/staging
 ```
 
 **The required context here is `build (stable on ubuntu-latest)`** — one cell of
-the 3×3 build matrix. It is NOT `test (rust + go)`; that is the sibling
+the build matrix (stable, beta and 1.85 on ubuntu-latest; beta is non-blocking). It is NOT `test (rust + go)`; that is the sibling
 `mnemonic-engrave` repo's context and copying its block here would wait forever
 on a check that never reports. `.github/workflows/ci.yml` builds `ci/**` for this
 purpose, and `release-on-tag` is gated on tag refs, so a `ci/**` push can never
