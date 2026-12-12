@@ -9,7 +9,7 @@ This chapter covers the public API surface for direct Rust use.
 
 ```toml
 [dependencies]
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.5.1" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.6.0" }
 bitcoin = "0.32"
 ```
 
@@ -147,12 +147,13 @@ fixture regeneration; it is a maintainer tool, not a library module
 
 ## Stability
 
-The manifest above pins the tag `mk-codec-v0.5.1`, the latest tagged
-release; the `KeyCard::validate()` section describes mk-codec 0.6.0.
+The manifest above pins the tag `mk-codec-v0.6.0`, the latest tagged
+release (also published on crates.io), which the `KeyCard::validate()`
+section describes.
 Semver-major bumps may break the API. Track the
 crate's CHANGELOG for breaking changes; minor bumps add features
 without breaking existing callers.
 
 For non-Rust consumers, `mnemonic convert --from mk1=… --to xpub
 --to fingerprint --to path` is the cross-language integration point;
-see [the convert reference](#mnemonic-convert).
+see [the `mnemonic convert` reference](https://github.com/bg002h/mnemonic-toolkit/blob/master/docs/manual/src/40-cli-reference/41-mnemonic.md).
