@@ -130,15 +130,24 @@ mk then exits before reading a terminal, so R26's typed card is never echoed. Co
   BASH_ENV rc 0 "1 passed" (**false PASS**).
 - GREEN (hunks + plant): all three rc 100 "0 passed, 1 failed".
 - Each line is needed: hunks with `.env_remove("BASH_ENV")` removed, + plant, the BASH_ENV way: rc 0 "1 passed".
+
+A fourth way, an exported bash function named like the binary (printed with `env`: a quoted `'BASH_FUNC_...'` word is
+not an assignment without it):
+
+    env SHELL=/usr/bin/zsh 'BASH_FUNC_mk%%=() { $HOME/.cargo/bin/mk "$@"; }' cargo nextest run --locked -p mk-cli --test stdio_contract --no-fail-fast -E 'test(stdio_r26_)'
+
+- RED (the other hunks of §9 + plant, without the loop of §9 step 2): rc 0 "1 test run: 1 passed" (**false PASS**).
+- GREEN (hunks + loop + plant): rc 100 "1 test run: 0 passed, 1 failed".
 - Remove the plant after the row.
 
 ### 5.4 MK-RUNNER: which mk a pty row of the runner runs
 
 Rows file (one line, a tab after `W1`): `W1	script -qfec "command -v mk" /dev/null | tr -d "\r"`. Build first
-(`cargo build --locked -p mk-cli`), then:
+(`cargo build --locked -p mk-cli`), then (run from the worktree root; the runner
+resolves BIN_DIR after `cd` into the row dir, so it must be absolute):
 
-    SHELL=/usr/bin/fish bash design/FIX_stdio_contract.run-rows.sh <rows> target/debug <out>
-    SHELL=/usr/bin/zsh BASH_ENV=<bash-env> bash design/FIX_stdio_contract.run-rows.sh <rows> target/debug <out>
+    SHELL=/usr/bin/fish bash design/FIX_stdio_contract.run-rows.sh <rows> "${CARGO_TARGET_DIR:-$PWD/target}/debug" <out>
+    SHELL=/usr/bin/zsh BASH_ENV=<bash-env> bash design/FIX_stdio_contract.run-rows.sh <rows> "${CARGO_TARGET_DIR:-$PWD/target}/debug" <out>
 
 - RED: the `--- stdout` line of `<out>` is `/home/bcg/.cargo/bin/mk` in both. GREEN: `<worktree>/target/debug/mk`.
 
@@ -163,7 +172,9 @@ skipped", `sha256sum --check --strict ci/repro/shared-vendor.sha256` rc 0. Logs:
 - `crates/mk-cli/tests/stdio_contract.rs` `row()` (:34-64): the fixture the row tests call (the file holds 68 tests).
   No assertion changes. The pty-row tests it now pins: `stdio_r20_tty_hint_spec_row`, `stdio_r21_tty_hint_decode`,
   `stdio_r22_tty_hint_verify_in_dash`, `stdio_r23_tty_hint_encode_in_dash`, `stdio_r24_tty_hint_md1_set`,
-  `stdio_r26_typed_card_is_shown`, `stdio_r27_dash_dash_refused_before_hint`, `stdio_r28_tty_hint_derive`.
+  `stdio_r26_typed_card_is_shown`, `stdio_r27_dash_dash_refused_before_hint`, `stdio_r28_tty_hint_derive`. The fixture
+  also drops every `BASH_FUNC_*` variable from the environment: the new `for` loop over `std::env::vars_os()` (§9 step
+  2), covered by the fourth row of §5.3.
 - Unchanged, still needing `derive` through the dev-dependency: `crates/mk-cli/tests/bh1119_stale_docs.rs` (its
   `derive_address` calls); it passes in the GREEN workspace run.
 
@@ -207,11 +218,25 @@ this order (test first):
    rename `src/runtime.rs` -> `src/runtime_448b8ad740e2a26f.rs` and the new `src/types.rs`), and
    `crates/mk-cli/tests/stdio_contract.rs` (after `.env("PATH", path)` :55: the two comment lines `// util-linux script
    runs the inner command with $SHELL. A user's` / `// login shell can reset PATH and select an installed mk instead.`,
-   then `.env("SHELL", "/bin/bash")` and `.env_remove("BASH_ENV")`). `git add -A vendor Cargo.lock crates` and commit.
-   The guard is GREEN here.
+   then `.env("SHELL", "/bin/bash")` and `.env_remove("BASH_ENV")`). After taking the patch's `stdio_contract.rs` hunk,
+   also replace the line `let o = Command::new("bash")` in `row()` with:
+
+       let mut bash = Command::new("bash");
+       // An exported bash function (BASH_FUNC_mk%%) would shadow the build too.
+       for (k, _) in std::env::vars_os() {
+           if k.to_string_lossy().starts_with("BASH_FUNC_") {
+               bash.env_remove(k);
+           }
+       }
+       let o = bash
+
+   (the rest of the builder chain, `.arg("-c")` onward, is unchanged). `git add -A vendor Cargo.lock crates` and
+   commit. The guard is GREEN here.
 3. Runner: `design/FIX_stdio_contract.run-rows.sh:15`, replace `env -u DISPLAY -u WAYLAND_DISPLAY bash -c "$cmd"` with
    `env -u DISPLAY -u WAYLAND_DISPLAY -u BASH_ENV SHELL=/bin/bash bash -c "$cmd"` (the grade's fix text; the
-   `PATH="$bindir:$PATH"` prefix stays; the header comment is unchanged).
+   `PATH="$bindir:$PATH"` prefix stays; the header comment is unchanged). Also, right after the line
+   `rows=$1 bindir=$2 out=$3` (:9), add the line
+   `unset -f $(compgen -A function)  # an exported function named like the binary would shadow it`.
 
 Commit messages are the builder's, with the Model-Id trailers. No CHANGELOG entry: nothing a holder sees changes (same
 reasoning as the ms-callers FIX documents).
