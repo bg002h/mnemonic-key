@@ -356,6 +356,21 @@ mod tests {
     }
 
     #[test]
+    fn reassemble_checks_the_version_of_every_fragment() {
+        let chunks = split_into_chunks(&fixture_bytecode(84), 0xABCDE).unwrap();
+        for i in 0..chunks.len() {
+            let mut parts = chunks.clone();
+            if let StringLayerHeader::Chunked { version, .. } = &mut parts[i].header {
+                *version = 1;
+            }
+            assert!(matches!(
+                reassemble_from_chunks(parts),
+                Err(Error::UnsupportedVersion(1))
+            ));
+        }
+    }
+
+    #[test]
     fn reassemble_rejects_chunk_set_id_mismatch() {
         let bc = fixture_bytecode(150);
         let mut chunks = split_into_chunks(&bc, 0x12345).unwrap();

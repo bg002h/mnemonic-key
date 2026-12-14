@@ -208,3 +208,137 @@ fn stub_mismatch_unchanged() {
         desc(&o)
     );
 }
+
+/// Existing keyed-policy fixture with omitted origins in bh1119_keyed_policy.rs.
+const ELIDED: [&str; 4] = [
+    "md1fwlhkpspqggqpsgvzzshs3eutks264w7vm52uzfwaqcl9pvz58pmltjs9tjrg0g2z0agqv9emggu04pqgg",
+    "md1fwlhkpsw67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20urqdw3qtwekpkf7e",
+    "md1fwlhkpsh7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunhqpxvxsstm2usu6",
+    "md1fwlhkpscrmrwqjfp99zcyrd98kjcu8vgdtu6gt04upy3z0n8ek4aj5kk9satjt7uvlfas3hpkyv6wk",
+];
+
+// JSON readers must distinguish the scope of the check, without relying on stderr.
+#[test]
+fn membership_json_distinguishes_checked_and_stub_only() {
+    let d = tempfile::tempdir().unwrap();
+    for (xpub, path, fp, policy, stub, result) in [
+        (
+            X0,
+            "m/48'/0'/0'/2'",
+            "73c5da0a",
+            A.as_slice(),
+            "38bd7cec",
+            "checked",
+        ),
+        (
+            X0,
+            "m/48'/0'/0'/2'",
+            "73c5da0a",
+            SPARSE.as_slice(),
+            "3a7f6520",
+            "checked",
+        ),
+        (
+            X1,
+            "m/48'/0'/0'/2'",
+            "aabbccdd",
+            SPARSE.as_slice(),
+            "3a7f6520",
+            "stub_only",
+        ),
+        (
+            V2_84_MAIN,
+            "m/84'/0'/0'",
+            "73c5da0a",
+            [TPL].as_slice(),
+            "559e64b2",
+            "stub_only",
+        ),
+    ] {
+        let card = stub_card(&d, xpub, path, Some(fp), stub);
+        let o = verify(&card, policy, true);
+        assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
+        let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+        assert_eq!(v["schema_version"], 1);
+        assert_eq!(v["ok"], true);
+        assert_eq!(
+            v["membership"],
+            serde_json::json!([{"policy_id_stub":stub, "result":result}])
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&o.stderr).contains(UNDECIDED),
+            result == "stub_only"
+        );
+
+        let o = mk()
+            .args(["verify", "--in", &card, "--json", "--policy-id-stub", stub])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
+        let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+        assert!(v.get("membership").is_none());
+    }
+}
+
+#[test]
+fn membership_json_preserves_policy_order_ignoring_bare_stubs() {
+    let o = mk()
+        .args([
+            "encode",
+            "--xpub",
+            X0,
+            "--origin-path",
+            "m/48'/0'/0'/2'",
+            "--origin-fingerprint",
+            "73c5da0a",
+            "--policy-id-stub",
+            "38bd7cec",
+            "--policy-id-stub",
+            "deadbeef",
+            "--policy-id-stub",
+            "559e64b2",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
+    let d = tempfile::tempdir().unwrap();
+    let file = d.path().join("card");
+    std::fs::write(&file, o.stdout).unwrap();
+    let mut cmd = mk();
+    cmd.args(["verify", "--json", "--in"]).arg(file).args([
+        "--policy-id-stub",
+        "deadbeef",
+        "--from-md1",
+        TPL,
+    ]);
+    for c in A {
+        cmd.args(["--from-md1", c]);
+    }
+    let o = cmd.output().unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(
+        v["membership"],
+        serde_json::json!([
+            {"policy_id_stub":"559e64b2","result":"stub_only"},
+            {"policy_id_stub":"38bd7cec","result":"checked"}
+        ])
+    );
+}
+
+#[test]
+fn verify_missing_origin_preserves_mismatch_and_explains_recovery() {
+    let d = tempfile::tempdir().unwrap();
+    let card = stub_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "38bd7cec");
+    let o = verify(&card, &ELIDED, false);
+    assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(
+        err.contains("origin_path") && err.contains("re-encode the md1"),
+        "{}",
+        desc(&o)
+    );
+    let explicit = verify(&card, &A, false);
+    assert_eq!(explicit.status.code(), Some(1), "{}", desc(&explicit));
+    assert!(!String::from_utf8_lossy(&explicit.stderr).contains("re-encode the md1"));
+}

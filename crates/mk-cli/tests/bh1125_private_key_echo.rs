@@ -193,6 +193,50 @@ fn other_invalid_key_text_is_not_quoted_in_full() {
     assert_not_echoed(&o, wif);
 }
 
+#[test]
+fn rejected_key_fields_do_not_expose_fragments() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("record.txt");
+    let rejected = "Q7ZuPublicFixtureOnly";
+    for json in [false, true] {
+        let check = |o: Output, reason: &str| {
+            assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
+            let text = desc(&o);
+            assert!(text.contains(reason), "{text}");
+            assert!(!text.contains(&rejected[..4]), "{text}");
+            assert!(
+                !text.contains(&format!("{} characters", rejected.len())),
+                "{text}"
+            );
+            assert_not_echoed(&o, rejected);
+        };
+        check(encode_xpub(rejected, json), "invalid xpub");
+        for (line, reason) in [
+            (format!("[3442193e/84h]{rejected}"), "invalid xpub"),
+            (
+                format!("[{rejected}/84h]{V2_84_MAIN}"),
+                "origin fingerprint",
+            ),
+            (
+                format!("[3442193e/{rejected}]{V2_84_MAIN}"),
+                "origin derivation path",
+            ),
+        ] {
+            std::fs::write(&file, line).unwrap();
+            for flag in ["--keys", "--in"] {
+                let mut cmd = mk();
+                cmd.args(["encode", flag])
+                    .arg(&file)
+                    .args(["--policy-id-stub", "aabbccdd"]);
+                if json {
+                    cmd.arg("--json");
+                }
+                check(cmd.output().unwrap(), reason);
+            }
+        }
+    }
+}
+
 /// A good xpub still encodes.
 #[test]
 fn a_public_key_still_encodes() {
