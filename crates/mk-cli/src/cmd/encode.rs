@@ -677,7 +677,7 @@ fn file_state(path: &str) -> FileState {
 /// no envelope may go there), `Err` for X1 and X3 (the usual error, an envelope
 /// on stdout in `--json` mode), `Ok(None)` when nothing matches.
 fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
-    use mnemonic_io_lib::write::{Endpoint, same_file};
+    use mnemonic_io_lib::write::Endpoint;
     use std::path::Path;
 
     // Inputs in this order: --in, --keys, then every --from-md1-set.
@@ -1001,4 +1001,60 @@ fn json_single(card: &MintedCard) -> Result<String> {
     let s = serde_json::to_string(&envelope)
         .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;
     Ok(format!("{s}\n"))
+}
+
+// Use the open descriptor for aliases. On macOS /dev/fd/N can stat as
+// a device even when the descriptor refers to a regular file.
+fn same_file(
+    out: mnemonic_io_lib::write::Endpoint<'_>,
+    inputs: &[mnemonic_io_lib::write::Endpoint<'_>],
+) -> Option<usize> {
+    use mnemonic_io_lib::write::same_file as by_path;
+    #[cfg(not(unix))]
+    {
+        by_path(out, inputs)
+    }
+    #[cfg(unix)]
+    {
+        use mnemonic_io_lib::write::Endpoint;
+        use std::os::fd::{FromRawFd, OwnedFd};
+        use std::os::unix::fs::MetadataExt;
+        fn alias(e: Endpoint<'_>) -> Option<i32> {
+            match e {
+                Endpoint::Path(p) => crate::stdio_contract::stdio_alias_of(p),
+                _ => None,
+            }
+        }
+        fn regular(e: Endpoint<'_>) -> Option<(u64, u64)> {
+            let fd = match e {
+                Endpoint::Path(p) => match crate::stdio_contract::stdio_alias_of(p) {
+                    Some(fd) => fd,
+                    None => {
+                        let m = std::fs::metadata(p).ok()?;
+                        return m.is_file().then(|| (m.dev(), m.ino()));
+                    }
+                },
+                Endpoint::Stdin => 0,
+                Endpoint::Stdout => 1,
+            };
+            // SAFETY: F_DUPFD_CLOEXEC takes an integer minimum fd. An invalid
+            // descriptor returns -1 and is never wrapped as an OwnedFd.
+            let dup = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 3) };
+            if dup < 0 {
+                return None;
+            }
+            // SAFETY: fcntl returned a fresh descriptor owned by this call.
+            let file = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(dup) });
+            let m = file.metadata().ok()?;
+            m.is_file().then(|| (m.dev(), m.ino()))
+        }
+        let is_alias = alias(out).is_some();
+        inputs.iter().position(|&input| {
+            if is_alias || alias(input).is_some() {
+                regular(out).is_some_and(|id| regular(input) == Some(id))
+            } else {
+                by_path(out, &[input]).is_some()
+            }
+        })
+    }
 }

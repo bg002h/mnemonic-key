@@ -66,6 +66,11 @@ string holds, so it is always chunked into at least two strings, usually
 a long-code chunk followed by a regular-code one (`MK_LONG_CONST` /
 `MK_REGULAR_CONST`); see the BIP draft's chunking section.
 
+Low-level callers of `mk_codec::bytecode::encode_path` now receive a
+`Result<Vec<u8>, mk_codec::Error>`. Use
+`let bytes = mk_codec::bytecode::encode_path(&card.origin_path)?;` to
+propagate a depth or component error. Valid paths retain their original bytes.
+
 ## Decoding an mk1 card
 
 ```rust
@@ -76,7 +81,7 @@ let card = decode(&[
     "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh",
 ])?;
 
-println!("xpub fingerprint: {:?}", card.origin_fingerprint);
+println!("origin (master) fingerprint: {:?}", card.origin_fingerprint);
 println!("origin path: {}", card.origin_path);
 println!("xpub: {}", card.xpub);
 println!("policy_id_stubs: {} stub(s)", card.policy_id_stubs.len());

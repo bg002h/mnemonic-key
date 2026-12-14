@@ -20,6 +20,21 @@ mk --help
 warning. The [constellation installer](https://github.com/bg002h/mnemonic-toolkit)
 installs the current release binary instead.
 
+## What `mk verify --from-md1` checks
+
+Provide each chunk of every policy. A key missing from a complete list,
+this key repeated in two slots, or a conflicting path or shared master
+fingerprint returns a mismatch (exit 1). A keyless or partial list without
+this key permits only a stub comparison.
+
+Successful `--json` output includes `membership` in policy input order, one
+object per policy, e.g. `{"policy_id_stub":"559e64b2","result":"stub_only"}`.
+`checked` means this key matched one listed slot and passed the applicable
+origin checks. It does not prove the wallet is complete or the holder can
+sign. `stub_only` means membership is unknown even if `ok` is true.
+A bare `--policy-id-stub` creates no entry. The field is absent without
+`--from-md1`. Treat a missing result as unknown.
+
 ## Binding to an md1 card at wire version 8
 
 `mk encode --from-md1` and `--from-md1-set` decode the md1 card with md-codec

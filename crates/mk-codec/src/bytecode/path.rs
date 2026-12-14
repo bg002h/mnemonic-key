@@ -80,21 +80,47 @@ pub fn lookup_path(path: &DerivationPath) -> Option<u8> {
         .map(|(b, _)| *b)
 }
 
-/// Encode a path: 1-byte standard-table indicator if available, else
-/// explicit-path escape hatch (`0xFE` + count + LEB128 components).
-pub fn encode_path(path: &DerivationPath) -> Vec<u8> {
+/// Both the public path writer and the card writer must enforce the same limits.
+pub(super) fn validate_path(path: &DerivationPath) -> Result<u8> {
+    if path.len() > usize::from(MAX_PATH_COMPONENTS) {
+        // Saturate the diagnostic instead of wrapping 256 to zero.
+        return Err(Error::PathTooDeep(
+            u8::try_from(path.len()).unwrap_or(u8::MAX),
+        ));
+    }
+    // R1: every path component's index must be below 2^31, in either form. A
+    // larger value cannot be written as one u32 without colliding with the
+    // hardened marker (bit 31).
+    for (i, component) in path.into_iter().enumerate() {
+        let index = match component {
+            ChildNumber::Normal { index } | ChildNumber::Hardened { index } => *index,
+        };
+        if index >= 1 << 31 {
+            return Err(Error::InvalidPathComponent(format!(
+                "component {} index {} is out of the BIP 32 range 0..2^31",
+                i + 1,
+                index
+            )));
+        }
+    }
+
+    Ok(path.len() as u8)
+}
+
+/// Encode a path as a dictionary indicator or explicit path.
+/// Rejects more than ten components or an index outside the 31-bit range.
+pub fn encode_path(path: &DerivationPath) -> Result<Vec<u8>> {
+    let depth = validate_path(path)?;
     if let Some(indicator) = lookup_path(path) {
-        return vec![indicator];
+        return Ok(vec![indicator]);
     }
     let mut out = Vec::with_capacity(2 + 5 * MAX_PATH_COMPONENTS as usize);
     out.push(EXPLICIT_PATH_INDICATOR);
-    let components: Vec<ChildNumber> = path.into_iter().copied().collect();
-    out.push(components.len() as u8);
-    for cn in components {
-        let raw: u32 = u32::from(cn);
-        leb128_encode(raw, &mut out);
+    out.push(depth);
+    for cn in path {
+        leb128_encode(u32::from(*cn), &mut out);
     }
-    out
+    Ok(out)
 }
 
 /// Decode a path field starting at `*cursor` (advances the cursor).

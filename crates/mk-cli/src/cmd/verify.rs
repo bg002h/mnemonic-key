@@ -50,7 +50,10 @@ pub struct VerifyArgs {
     pub policy_id_stub: Vec<String>,
 
     /// Expected `policy_id_stub` derived from md1 strings (repeatable).
-    /// Compared as a multiset; see `--policy-id-stub`.
+    /// Compare stubs as a multiset. A matching keyed slot also checks the origin
+    /// and any shared fingerprint. A missing key in a complete list fails.
+    /// If membership is undecidable, only the stub is checked. See the
+    /// membership array in `--json` output.
     #[arg(long)]
     pub from_md1: Vec<String>,
 
@@ -201,9 +204,16 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
         }
     }
 
-    check_card_against_policies(&card, &policies)?;
+    let membership = check_card_against_policies(&card, &policies)?;
 
-    emit_ok(&card, &strings, args.json, csid, !corrections.is_empty())?;
+    emit_ok(
+        &card,
+        &strings,
+        args.json,
+        csid,
+        !corrections.is_empty(),
+        membership,
+    )?;
     Ok(0)
 }
 
@@ -219,7 +229,10 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
 ///   is never proof either way -- so only the stub was compared, and a stderr
 ///   note says so rather than letting the OK line imply more.
 /// - The key in two slots: BIP 388 keys are pairwise distinct, exit 1.
-fn check_card_against_policies(card: &KeyCard, policies: &[crate::cmd::Md1Card]) -> Result<()> {
+fn check_card_against_policies(
+    card: &KeyCard,
+    policies: &[crate::cmd::Md1Card],
+) -> Result<Vec<serde_json::Value>> {
     let ident = crate::cmd::xpub_identity_65(&card.xpub);
     let card_path: Vec<(bool, u32)> = card
         .origin_path
@@ -230,6 +243,7 @@ fn check_card_against_policies(card: &KeyCard, policies: &[crate::cmd::Md1Card])
         })
         .collect();
     let mut notes: Vec<String> = Vec::new();
+    let mut membership = Vec::with_capacity(policies.len());
     for policy in policies {
         let stub = fmt_stub(&policy.stub);
         let slots: Vec<&crate::cmd::KeyedSlot> =
@@ -261,7 +275,9 @@ fn check_card_against_policies(card: &KeyCard, policies: &[crate::cmd::Md1Card])
                 if card_path != slot.origin {
                     let std_note = if slot.standard_filled {
                         "; the policy states no origin for it, so this is the standard origin \
-                         its policy id uses"
+                         its policy id uses. Keep the original backup. If the card has the correct path, \
+                         re-encode the md1 with the keys' real origins and mint against the new md1. \
+                         Verify the replacement before retiring any backup"
                     } else {
                         ""
                     };
@@ -305,11 +321,17 @@ fn check_card_against_policies(card: &KeyCard, policies: &[crate::cmd::Md1Card])
                 });
             }
         }
+        // The error arms above have returned. A sparse list can still have
+        // one explicit matching slot. Only that slot has been checked.
+        membership.push(json!({
+            "policy_id_stub": stub,
+            "result": if slots.is_empty() { "stub_only" } else { "checked" },
+        }));
     }
     for note in notes {
         eprintln!("{note}");
     }
-    Ok(())
+    Ok(membership)
 }
 
 fn emit_ok(
@@ -318,6 +340,7 @@ fn emit_ok(
     json_mode: bool,
     csid: Option<(u32, u32)>,
     corrected: bool,
+    membership: Vec<serde_json::Value>,
 ) -> Result<()> {
     if json_mode {
         let mut envelope = json!({
@@ -329,6 +352,10 @@ fn emit_ok(
             "chunks": strings.len(),
             "policy_id_stubs": card.policy_id_stubs.iter().map(fmt_stub).collect::<Vec<_>>(),
         });
+        // Bare stubs do not imply a policy was supplied or checked.
+        if !membership.is_empty() {
+            envelope["membership"] = serde_json::Value::Array(membership);
+        }
         // Contract 4: additive `chunk_set_id` object, present for chunked
         // input (declared vs. content-derived, always -- even on a match),
         // absent for single-string input (`csid == None`, nothing declared

@@ -31,6 +31,13 @@ pub enum Error {
     #[error("mixed case in input string")]
     MixedCase,
 
+    /// A caller passed a non-five-bit symbol to the raw BCH encoder.
+    #[error("invalid five-bit symbol at data-part offset {position}")]
+    InvalidSymbol {
+        /// Zero-based offset in the supplied symbols. Do not echo the data.
+        position: usize,
+    },
+
     /// Input string's data-part length is not a valid mk1 length:
     /// either below the regular-code minimum (14 5-bit symbols), in the
     /// reserved-invalid 94–95 gap between regular and long codes, or

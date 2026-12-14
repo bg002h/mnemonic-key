@@ -50,14 +50,8 @@ pub struct KeyRecord {
 /// Parse one BIP-380 origin-notation record: `[fingerprint/path]xpub`.
 pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
     let s = line.trim();
-    // Bug hunt 2026-11-25 mk#4 (and review r1 I1): no refusal here quotes the
-    // record, except that an invalid key in a `[fp/path]<key>` record reaches
-    // `invalid_xpub`, which shows its first four characters and its length
-    // (review r2 M1, FOLLOWUPS mk-bh1125-r2-m1-keyfile-four-char-head). The
-    // wrong file holds anything -- a WIF, a seed phrase, a wallet export --
-    // and the caller already names the file and the line, so the shape of the
-    // problem is all an error needs. A private extended key gets its own fixed
-    // message first.
+    // A wrong file can contain private material. Name the line and failed
+    // field without quoting the rejected key, including its first characters.
     if crate::slip132::contains_private_key_text(s) {
         return Err(crate::slip132::private_key_refusal());
     }
@@ -104,7 +98,7 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
         ));
     }
 
-    // The flag-oriented parsers quote their input; a record is not re-quoted.
+    // Keep the record-specific diagnostics independent of flag errors.
     let fingerprint = parse_fingerprint(fp_str).map_err(|_| {
         CliError::Invalid(
             "the record's origin fingerprint is not 8 hex characters (the record is not shown)"
