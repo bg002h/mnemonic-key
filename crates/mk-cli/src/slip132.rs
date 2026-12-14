@@ -163,14 +163,12 @@ pub(crate) fn private_key_refusal() -> CliError {
     )
 }
 
-/// An unparsable key, named by its first four characters and its length --
-/// never quoted in full (mk#4: whatever was pasted may be secret).
-fn invalid_xpub(s: &str, e: impl std::fmt::Display) -> CliError {
-    let head: String = s.chars().take(4).collect();
-    CliError::Invalid(format!(
-        "invalid xpub (begins {head:?}, {} characters): {e}",
-        s.chars().count()
-    ))
+/// Neither the prefix nor the parser's error is safe to print when a user
+/// might have pasted private material in place of an extended public key.
+fn invalid_xpub() -> CliError {
+    CliError::Invalid(
+        "invalid xpub (not echoed). Supply an extended public key exported by the wallet.".into(),
+    )
 }
 
 /// Detect a SLIP-0132 prefix, normalize to canonical xpub/tpub, and parse.
@@ -186,7 +184,7 @@ pub fn detect_and_normalize(s: &str) -> Result<(Xpub, Option<Slip132Variant>)> {
     if contains_private_key_text(s) {
         return Err(private_key_refusal());
     }
-    let from_str = |s: &str| -> Result<Xpub> { Xpub::from_str(s).map_err(|e| invalid_xpub(s, e)) };
+    let from_str = |s: &str| -> Result<Xpub> { Xpub::from_str(s).map_err(|_| invalid_xpub()) };
     let Ok(data) = base58::decode_check(s) else {
         return Ok((from_str(s)?, None));
     };

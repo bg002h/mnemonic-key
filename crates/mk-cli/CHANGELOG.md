@@ -13,6 +13,12 @@ Next release: 0.20.0
 
 ### Changed
 
+- Successful `verify --from-md1 --json` output now includes a `membership` entry per policy, distinguishing a checked key slot from a stub comparison. A mismatch against an omitted origin now explains how to preserve the existing backup while preparing a replacement.
+- `--xpub` and key-file values that fail to parse are refused with the fixed text `invalid xpub (not echoed). Supply an extended public key exported by the wallet.`; the first four characters and the length are no longer printed (MK-02).
+- `mk encode --out` refuses a name that is the process's own redirected stdout (`/dev/stdout`, `/dev/fd/1`) when it is the same file as an input, exit 8 (MK-01; macOS-relevant).
+- mk-cli requires mk-codec 0.7.0 (`encode_path` is fallible); the card bytes are unchanged.
+- `mk-codec` `InvalidSymbol` is class-mapped with the other string-layer errors (MK-10).
+
 - **Usage and file errors no longer print argument text** (MKE-W1..W4). A usage error names the argument's position, not its text; a file error names the file by its flag. Exit codes are unchanged.
 
 ### Fixed

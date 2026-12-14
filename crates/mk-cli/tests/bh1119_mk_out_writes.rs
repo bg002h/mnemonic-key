@@ -577,3 +577,36 @@ fn control_json_out_piped_writes_both() {
     assert_eq!(e.read("F"), card);
     assert_eq!(o.stdout, json);
 }
+
+#[test]
+fn redirected_stdout_name_cannot_write_into_the_input() {
+    for alias in ["/dev/stdout", "/dev/fd/1"] {
+        let e = Env::fresh();
+        let o = e.enc(&["--out", alias], Out::Append("keys"), false);
+        assert_eq!(code(&o), Some(8));
+        assert_eq!(err(&o), x1(alias, "the --in file"));
+        assert_eq!(e.text("keys"), KEYS);
+    }
+}
+
+#[test]
+fn json_stdout_alias_refuses_a_shared_regular_file() {
+    let e = Env::fresh();
+    let o = e.enc(
+        &["--json", "--out", "/dev/stdout"],
+        Out::Truncate("F"),
+        false,
+    );
+    assert_eq!(code(&o), Some(8), "{}", err(&o));
+    assert!(e.text("F").contains(X3));
+}
+
+#[test]
+fn separate_stdout_name_can_write_a_card() {
+    let e = Env::fresh();
+    let before = e.reference(&[]);
+    let o = e.enc(&["--out", "/dev/stdout"], Out::Truncate("F"), false);
+    assert_eq!(code(&o), Some(0), "{}", err(&o));
+    assert_eq!(e.read("F"), before);
+    assert_eq!(e.text("keys"), KEYS);
+}

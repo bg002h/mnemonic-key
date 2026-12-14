@@ -210,17 +210,16 @@ fn in_dash_r12_md1_set_dash_is_stdin_endpoint() {
 #[test]
 fn in_dash_r13_help_names_dash() {
     let d = tempfile::tempdir().unwrap();
-    let mut n = 0;
     for v in [
         "decode", "inspect", "verify", "address", "derive", "repair", "encode",
     ] {
         let o = run(d.path(), &[v, "--help"], "");
-        n += String::from_utf8_lossy(&o.stdout)
+        assert!(o.status.success(), "{v} --help");
+        let n = String::from_utf8_lossy(&o.stdout)
             .lines()
             .filter(|l| l.contains("a file named `-` is `./-`"))
             .count();
+        // Encode documents both --out and its input. Pin each verb separately.
+        assert_eq!(n, if v == "encode" { 2 } else { 1 }, "{v} --help");
     }
-    // Seven verbs, plus a second line in `mk encode --help`: the new `--out`
-    // sentence says a file named `-` is `./-` (FIX_stdio_contract section 3.2).
-    assert_eq!(n, 8);
 }

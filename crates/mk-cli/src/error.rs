@@ -235,6 +235,7 @@ fn mk_codec_class(e: &mk_codec::Error) -> u8 {
     match e {
         E::InvalidHrp(_)
         | E::MixedCase
+        | E::InvalidSymbol { .. }
         | E::InvalidStringLength(_)
         | E::InvalidChar { .. }
         | E::BchUncorrectable(_)
@@ -330,6 +331,7 @@ pub(crate) fn mk_codec_error_kind(e: &mk_codec::Error) -> &'static str {
     match e {
         mk_codec::Error::InvalidHrp(_) => "InvalidHrp",
         mk_codec::Error::MixedCase => "MixedCase",
+        mk_codec::Error::InvalidSymbol { .. } => "InvalidSymbol",
         mk_codec::Error::InvalidStringLength(_) => "InvalidStringLength",
         mk_codec::Error::InvalidChar { .. } => "InvalidChar",
         mk_codec::Error::BchUncorrectable(_) => "BchUncorrectable",
