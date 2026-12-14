@@ -48,11 +48,22 @@ fn row(id: &str) -> Out {
         std::env::var("PATH").unwrap_or_default()
     );
     let d = tempfile::tempdir().unwrap();
-    let o = Command::new("bash")
+    let mut bash = Command::new("bash");
+    // An exported bash function (BASH_FUNC_mk%%) would shadow the build too.
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with("BASH_FUNC_") {
+            bash.env_remove(k);
+        }
+    }
+    let o = bash
         .arg("-c")
         .arg(cmd)
         .current_dir(d.path())
         .env("PATH", path)
+        // util-linux script runs the inner command with $SHELL. A user's
+        // login shell can reset PATH and select an installed mk instead.
+        .env("SHELL", "/bin/bash")
+        .env_remove("BASH_ENV")
         .stdin(Stdio::null())
         .output()
         .unwrap();
