@@ -12,6 +12,20 @@ updated.
 
 ## [Unreleased]
 
+Next release: 0.7.0 (`Cargo.toml` says 0.7.0 on this branch; no tag yet).
+
+**SemVer-minor, breaking for callers of `bytecode::encode_path`: it now returns a `Result`. Card bytes are unchanged.**
+
+### Changed
+
+- **`mk_codec::bytecode::encode_path` returns `Result<Vec<u8>>`** (it returned `Vec<u8>`). It refuses a path of more than ten components with `Error::PathTooDeep` (the count is saturated at 255 in the error, so a 256-component path no longer wraps to zero) and a component index of 2^31 or more with `Error::InvalidPathComponent`, the same checks the card writer makes. Valid paths encode to the same bytes as before. No first-party caller outside this crate. Migration: `encode_path(&path)?`.
+- `reassemble_from_chunks` refuses a fragment whose header version is not the supported one with `Error::UnsupportedVersion`, for every fragment (it used to read the version from the first only).
+- `encode_5bit_to_string` refuses a symbol of 32 or more with the new `Error::InvalidSymbol { position }` instead of checksumming it.
+
+### Added
+
+- `Error::InvalidSymbol { position }` (the position only; the data is never echoed).
+
 ## [0.6.0] — 2026-11-30
 
 `Cargo.toml` already says 0.6.0 for these changes; no `mk-codec-v0.6.0` tag
