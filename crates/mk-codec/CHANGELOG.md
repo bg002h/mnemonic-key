@@ -12,6 +12,8 @@ updated.
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-14
+
 Next release: 0.7.0 (`Cargo.toml` says 0.7.0 on this branch; no tag yet).
 
 **SemVer-minor, breaking for callers of `bytecode::encode_path`: it now returns a `Result`. Card bytes are unchanged.**

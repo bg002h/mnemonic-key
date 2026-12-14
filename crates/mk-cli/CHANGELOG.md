@@ -9,6 +9,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-14
+
 Next release: 0.20.0
 
 ### Changed
