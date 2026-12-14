@@ -54,6 +54,7 @@ use strum::{EnumIter, IntoEnumIterator};
 enum ErrorVariantName {
     InvalidHrp,
     MixedCase,
+    InvalidSymbol,
     InvalidStringLength,
     InvalidChar,
     BchUncorrectable,
@@ -88,6 +89,7 @@ impl ErrorVariantName {
         match self {
             Self::InvalidHrp => "invalid HRP",
             Self::MixedCase => "mixed case",
+            Self::InvalidSymbol => "invalid five-bit symbol",
             Self::InvalidStringLength => "invalid data-part length",
             Self::InvalidChar => "invalid character",
             Self::BchUncorrectable => "BCH uncorrectable",
@@ -121,6 +123,9 @@ impl ErrorVariantName {
 /// "must-have-negative-vector" check; returning `None` requires coverage.
 fn is_exempt(variant: &ErrorVariantName) -> Option<&'static str> {
     match variant {
+        ErrorVariantName::InvalidSymbol => Some(
+            "encoder-only: raw symbols are checked in the BCH encoder unit test. Decoding maps alphabet characters to five-bit values.",
+        ),
         ErrorVariantName::CardPayloadTooLarge => Some(
             "encoder-only: emitted from `split_into_chunks` (chunk.rs); not \
              reachable via `decode`'s string-input path because chunked input \

@@ -1209,6 +1209,21 @@ mod tests {
     }
 
     #[test]
+    fn encoder_requires_five_bit_symbols_for_both_checksum_lengths() {
+        for len in [32, 81] {
+            let mut data: Vec<_> = (0..len).map(|i| (i % 32) as u8).collect();
+            let encoded = encode_5bit_to_string(&data).unwrap();
+            assert_eq!(decode_string(&encoded).unwrap().data(), data.as_slice());
+            let last = data.len() - 1;
+            data[last] = 32;
+            assert!(matches!(
+                encode_5bit_to_string(&data),
+                Err(crate::Error::InvalidSymbol { position }) if position == last
+            ));
+        }
+    }
+
+    #[test]
     fn encode_5bit_to_string_round_trip_regular() {
         // 2-symbol single-string header + 4-byte payload → 7 5-bit symbols
         // (header [v=0, t=0] || bytes_to_5bit(4 bytes) = 2 + 7 = 9 symbols).

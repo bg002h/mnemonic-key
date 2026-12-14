@@ -188,7 +188,7 @@ mod tests {
     fn round_trip_all_standard_paths() {
         for (indicator, path_str) in STANDARD_PATHS {
             let path = DerivationPath::from_str(path_str).unwrap();
-            let encoded = encode_path(&path);
+            let encoded = encode_path(&path).unwrap();
             assert_eq!(encoded, vec![*indicator], "round-trip {path_str}");
             let mut cursor: &[u8] = &encoded;
             let decoded = decode_path(&mut cursor).unwrap();
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn round_trip_explicit_path_simple() {
         let path = DerivationPath::from_str("m/0/1/2").unwrap();
-        let encoded = encode_path(&path);
+        let encoded = encode_path(&path).unwrap();
         // 0xFE + count(3) + leb128(0,1,2) = each fits in 1 byte
         assert_eq!(encoded[0], 0xFE);
         assert_eq!(encoded[1], 3);
@@ -213,7 +213,7 @@ mod tests {
     fn round_trip_explicit_path_all_hardened() {
         // m/9999'/1234'/56'/7' — hardened, requires 5 LEB128 bytes per component
         let path = DerivationPath::from_str("m/9999'/1234'/56'/7'").unwrap();
-        let encoded = encode_path(&path);
+        let encoded = encode_path(&path).unwrap();
         assert_eq!(encoded[0], 0xFE);
         assert_eq!(encoded[1], 4);
         // 0xFE + 1 (count) + 4 * 5 = 22 bytes
@@ -227,10 +227,28 @@ mod tests {
     fn round_trip_explicit_path_at_cap() {
         // 10 components — cap exact
         let path = DerivationPath::from_str("m/0'/1'/2'/3'/4'/5'/6'/7'/8'/9'").unwrap();
-        let encoded = encode_path(&path);
+        let encoded = encode_path(&path).unwrap();
         let mut cursor: &[u8] = &encoded;
         let decoded = decode_path(&mut cursor).unwrap();
         assert_eq!(decoded, path);
+    }
+
+    #[test]
+    fn raw_path_checks_match_card_writer() {
+        for (depth, reported) in [(11, 11), (256, u8::MAX)] {
+            let path = DerivationPath::from(vec![ChildNumber::Normal { index: 0 }; depth]);
+            assert!(matches!(encode_path(&path), Err(Error::PathTooDeep(n)) if n == reported));
+        }
+        for bad in [
+            ChildNumber::Normal { index: 1 << 31 },
+            ChildNumber::Hardened { index: 1 << 31 },
+        ] {
+            let path = DerivationPath::from(vec![bad]);
+            assert!(matches!(
+                encode_path(&path),
+                Err(Error::InvalidPathComponent(_))
+            ));
+        }
     }
 
     #[test]
@@ -261,7 +279,7 @@ mod tests {
     #[test]
     fn round_trip_empty_path() {
         let path = DerivationPath::from_str("m").unwrap(); // empty
-        let encoded = encode_path(&path);
+        let encoded = encode_path(&path).unwrap();
         assert_eq!(encoded, vec![0xFE, 0x00]);
         let mut cursor: &[u8] = &encoded;
         let decoded = decode_path(&mut cursor).unwrap();
@@ -288,7 +306,7 @@ mod tests {
         // md1 v0.11+ has since dropped path dictionaries entirely (the
         // mirror invariant is retired — see this module's rustdoc).
         let path = DerivationPath::from_str("m/48'/1'/0'/1'").unwrap();
-        let encoded = encode_path(&path);
+        let encoded = encode_path(&path).unwrap();
         assert_eq!(encoded, vec![0x16]);
         let mut cursor: &[u8] = &encoded;
         let decoded = decode_path(&mut cursor).unwrap();
