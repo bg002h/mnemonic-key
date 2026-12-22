@@ -19,7 +19,7 @@ use assert_cmd::cargo::CommandCargoExt;
 
 /// The public testnet account key (mk-cli fixture `V15_84_TEST`), as one record.
 const KEYS: &str = "[73c5da0a/84'/1'/0']tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPyuQ8YQY19QjtrzkfkZSXwqCcb7XArtid1iLq8Vy55Ydfm4giZh6X\n";
-const MD1: &str = "md1yqpqqxzq2qwfv8urt848e\n";
+const MD1: &str = "md1pqqgqpssfl2l33x0yhyr7\n";
 const NOTE: &str = "note: stdout is watch-only — public keys only, cannot spend";
 /// `R` of the FIX document: the X1 tail.
 const R: &str = "so writing the card would replace the input mk is reading. Write to a new name.";

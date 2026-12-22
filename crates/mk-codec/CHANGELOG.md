@@ -12,6 +12,11 @@ updated.
 
 ## [Unreleased]
 
+### Changed (public API)
+
+- **One version rule** (`SPEC_versioning_v0_1`): the version of every string is judged after the checksum and before the chunk flag and fields; the version in the content must be the version on the strings (new `Error::VersionDisagrees { outer, inner }`). The content header byte is `[version:5][fingerprint:1][reserved:2]`; a version-0 card is written byte for byte as before. New texts for `Error::UnsupportedVersion`, `Error::UnsupportedCardType` and `Error::ReservedBitsSet`.
+- Test vectors: N12 is now a string header with version 1, N13 sets reserved bit 1, and N24 is a content version that differs from the strings'.
+
 ## [0.7.0] — 2026-12-14
 
 Next release: 0.7.0 (`Cargo.toml` says 0.7.0 on this branch; no tag yet).

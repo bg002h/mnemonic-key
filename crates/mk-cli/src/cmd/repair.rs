@@ -151,7 +151,13 @@ pub fn run(args: RepairArgs) -> Result<u8> {
     // returns `Err` via `?` BEFORE any output is emitted (PM-r2-2 -- a batch
     // holding one suppresses ALL output, including any co-batched good
     // group); every other outcome prints, and its bits say what it was.
-    let outcome = classify_mk1_set(&reports, &header_results, &corrected_chunks)?;
+    // A corrected string whose header the version rule refuses (R26, R29):
+    // every string is printed as its own checksum corrected it, and the set
+    // is not put together. With nothing corrected the refusal is the plain
+    // one (R28), which the classifier gives.
+    let corrected = reports.iter().any(|r| !r.corrected_positions.is_empty());
+    let unread = unread_header(&header_results).filter(|_| corrected);
+    let outcome = classify_mk1_set(&reports, &header_results, &corrected_chunks, unread)?;
 
     if args.json {
         emit_json(
@@ -224,6 +230,42 @@ struct RepairOutcome {
     not_a_card: Option<(&'static str, String)>,
     /// Some group is a short chunk set (decision 7), for `--json`.
     incomplete: bool,
+}
+
+fn corrected_but(e: &mk_codec::Error) -> String {
+    format!("mk: repair: corrected, but {e}")
+}
+
+/// Whether `e` is a refusal of the version rule: an unread version or type, a
+/// reserved bit, or content of another version than its strings.
+fn is_version_rule(e: &mk_codec::Error) -> bool {
+    version_rule_error(e).is_some()
+}
+
+/// An owned copy of `e` when it is a refusal of the version rule.
+fn version_rule_error(e: &mk_codec::Error) -> Option<mk_codec::Error> {
+    use mk_codec::Error as E;
+    match e {
+        E::UnsupportedVersion(v) => Some(E::UnsupportedVersion(*v)),
+        E::UnsupportedCardType(t) => Some(E::UnsupportedCardType(*t)),
+        E::ReservedBitsSet => Some(E::ReservedBitsSet),
+        E::VersionDisagrees { outer, inner } => Some(E::VersionDisagrees {
+            outer: *outer,
+            inner: *inner,
+        }),
+        _ => None,
+    }
+}
+
+/// The string header refusal to report, if any: every string's version comes
+/// before any string's type.
+fn unread_header(
+    headers: &[std::result::Result<StringLayerHeader, mk_codec::Error>],
+) -> Option<&mk_codec::Error> {
+    let refusals = || headers.iter().filter_map(|h| h.as_ref().err());
+    refusals()
+        .find(|e| matches!(e, mk_codec::Error::UnsupportedVersion(_)))
+        .or_else(|| refusals().find(|e| is_version_rule(e)))
 }
 
 /// What one group of chunks is, before anything is decoded (final review
@@ -404,6 +446,7 @@ fn classify_mk1_set(
     reports: &[RepairDetail],
     header_results: &[std::result::Result<StringLayerHeader, mk_codec::Error>],
     corrected_chunks: &[String],
+    unread: Option<&mk_codec::Error>,
 ) -> Result<RepairOutcome> {
     use crate::exit::{Bits, INVALID, REPAIRED, UNVERIFIED};
 
@@ -441,6 +484,9 @@ fn classify_mk1_set(
                     })
                     .push(i);
             }
+            // R29: a string the version rule refuses belongs to no set here;
+            // the read strings are still grouped and checked below.
+            Err(e) if unread.is_some() && is_version_rule(e) => {}
             // Final review M-2 ruling: no chunk of the format. Clean, it is
             // refused with nothing printed; corrected, nothing checks the
             // correction a second time, so it is printed at 22.
@@ -456,9 +502,11 @@ fn classify_mk1_set(
                 }
             }
             Err(e) => {
-                return Err(CliError::Invalid(format!(
-                    "chunk {i} is not an mk1 chunk: {e}"
-                )));
+                // R22, R28: a version-rule refusal is the codec's own text.
+                return Err(match version_rule_error(e) {
+                    Some(e) => CliError::from(e),
+                    None => CliError::Invalid(format!("chunk {i} is not an mk1 chunk: {e}")),
+                });
             }
         }
     }
@@ -530,6 +578,17 @@ fn classify_mk1_set(
             // string that is not chunked has no oracle, so a corrected one
             // that fails its decode is still printed, at 16 + 4 + 2 = 22.
             // A chunked set of one takes the complete-set rule below.
+            // R26: one line for the first corrected card the version rule
+            // refuses, chunked or not.
+            Err(e) if corrected && is_version_rule(&e) => {
+                bits |= REPAIRED | UNVERIFIED | INVALID;
+                if !advisories.iter().any(|a| a.contains("corrected, but")) {
+                    advisories.push(corrected_but(&e));
+                }
+                if not_a_card.is_none() {
+                    not_a_card = Some((crate::error::mk_codec_error_kind(&e), e.to_string()));
+                }
+            }
             Err(e) if corrected && matches!(key, GroupKey::SingleString(_)) => {
                 bits |= REPAIRED | UNVERIFIED | INVALID;
                 if not_a_card.is_none() {
@@ -561,6 +620,14 @@ fn classify_mk1_set(
                 )));
             }
         }
+    }
+
+    // R26: one line for the unread string, in place of any other group's.
+    if let Some(e) = unread {
+        bits |= REPAIRED | UNVERIFIED | INVALID;
+        advisories.retain(|a| !a.contains("corrected, but"));
+        advisories.push(corrected_but(e));
+        not_a_card = Some((crate::error::mk_codec_error_kind(e), e.to_string()));
     }
 
     Ok(RepairOutcome {

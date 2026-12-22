@@ -531,8 +531,10 @@ fn repair_corrected_single_string_that_fails_decode_exits_22() {
         "the corrected string is still printed; got {stdout:?}"
     );
     assert!(
-        stderr.contains("not chunked") && stderr.contains("Do not trust it"),
-        "the error names a non-chunked string; got {stderr:?}"
+        stderr.lines().any(|l| l
+            == "mk: repair: corrected, but mk1: the strings say version 0 and their content \
+                says version 31"),
+        "one line names why the corrected string is not read; got {stderr:?}"
     );
     assert!(
         !stderr.contains("reassemble"),

@@ -64,7 +64,13 @@ fn repair_of_a_string_that_is_no_chunk_is_2_clean_and_22_corrected() {
             String::from_utf8_lossy(&o.stdout)
         );
         let err = String::from_utf8_lossy(&o.stderr);
-        assert!(err.contains("is not an mk1 chunk"), "{name}: {err}");
+        // R28: N6, a type this release does not read, is the codec's own
+        // refusal (T4), with nothing between it and the usual beginning.
+        let said = match name {
+            "N6_" => "error: mk1 type 2 is not one this release reads (it reads 0, 1)",
+            _ => "is not an mk1 chunk",
+        };
+        assert!(err.contains(said), "{name}: {err}");
     }
     let n6 = vector("N6_");
     let bad = flip(&n6[0], 20);
@@ -83,7 +89,7 @@ fn repair_of_a_string_that_is_no_chunk_is_2_clean_and_22_corrected() {
         v["not_a_card"]["message"]
             .as_str()
             .unwrap()
-            .contains("not an mk1 chunk")
+            .contains("mk1 type 2 is not one this release reads (it reads 0, 1)")
     );
 }
 

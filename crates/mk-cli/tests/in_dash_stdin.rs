@@ -10,7 +10,7 @@ use assert_cmd::cargo::CommandCargoExt;
 
 /// BIP-32 test vector 1 master xpub.
 const XPUB: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-const MD1: &str = "md1yqpqqxqq8xtwhw4xwn4qh";
+const MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
 const GAP: &str = "error: --from-md1-set stdin: no md1 strings found (every line that does not start with `md1` is skipped, so check the path and that the file holds `md encode` output)\n";
 
 fn mk(dir: &std::path::Path) -> Command {

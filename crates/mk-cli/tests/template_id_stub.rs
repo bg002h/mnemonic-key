@@ -39,7 +39,7 @@ const V1_PATH: &str = "m/48'/0'/0'/2'";
 /// Canonical KEYLESS template md1 — md-codec's `pkh_basic` vector
 /// (`tests/vectors/pkh_basic.phrase.txt`). `is_wallet_policy() == false`
 /// (a plain `pkh(@0/**)` template carries no `Pubkeys` TLV).
-const PKH_BASIC_TEMPLATE_MD1: &str = "md1yqpqqxzq2qwfv8urt848e";
+const PKH_BASIC_TEMPLATE_MD1: &str = "md1pqqgqpssfl2l33x0yhyr7";
 
 /// Top 4 bytes of `compute_wallet_descriptor_template_id(PKH_BASIC_TEMPLATE_MD1)`
 /// — the CORRECT, form-aware stub for a keyless template (post-#28).
@@ -61,20 +61,20 @@ const POLICY_STUB_FOR_TEMPLATE: [u8; 4] = [0x3d, 0x19, 0x0a, 0xf3];
 /// a card no encoder emits and no engraver could cut, which is why the gap it
 /// was standing in for went unseen (F-127).
 const KEYED_POLICY_A_CHUNKS: [&str; 4] = [
-    "md1fj5r4pspq2tvyyy4qqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapguu6w2y2jygprc",
-    "md1fj5r4psf875x67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e2wnj3gvx34m0wnt",
-    "md1fj5r4pshsdlkvt6f6cthyl98xtqcj3lluycagp8vv3nmlgam2ug04zw29zsq0u7st858yuyz646z0r98kyg",
-    "md1fj5r4pslq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhaccqrfrshqj9459eg",
+    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
+    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
+    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
+    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
 ];
 
 /// A SECOND, distinct keyed wallet-policy: the same two keys at threshold 1
 /// instead of 2. Used to prove `--from-md1` still means "one card per policy"
 /// after chunk grouping -- eight strings here are TWO cards, not eight.
 const KEYED_POLICY_B_CHUNKS: [&str; 4] = [
-    "md1f8h9cpspq2tvyyy4qqxppsq2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapggcqjxy8deuaca",
-    "md1f8h9cpsf875x67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e2w445dju4r5jkq8",
-    "md1f8h9cpshsdlkvt6f6cthyl98xtqcj3lluycagp8vv3nmlgam2ug04zw29zsq0u7st858yuz9lsyct426why",
-    "md1f8h9cpslq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhaccqtjjhsvxyyzfma",
+    "md1pjvmdscqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859aw0uzh722zsaq",
+    "md1pjvmdscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f5eslcwfu7pqlw",
+    "md1pjvmdsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7suncjqjwu4trnqyx",
+    "md1pjvmdscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqq3f5tmck3hlna",
 ];
 
 /// Top 4 bytes of the `WalletPolicyId` of [`KEYED_POLICY_A_CHUNKS`].
@@ -333,7 +333,7 @@ fn incomplete_chunk_set_is_refused() {
 /// The KEYLESS form of the same wallet as [`KEYED_POLICY_A_CHUNKS`]:
 /// `wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*))` at `m/48'/0'/0'/2'` with no keys.
 /// Keyless, so it fits a single md1 string where the keyed form needs four.
-const KEYLESS_SAME_TEMPLATE_MD1: &str = "md1ypfdsssj5qqcyxppggah9rg9v9gjh4";
+const KEYLESS_SAME_TEMPLATE_MD1: &str = "md1pq2tvyyy4qqxppsg2l3zya7xsu4njw";
 
 /// Top 4 bytes of the shared `WalletDescriptorTemplateId` `a235ee7574702e45…`
 /// -- the stub the KEYLESS form must carry. Cross-checked in Rust (`md

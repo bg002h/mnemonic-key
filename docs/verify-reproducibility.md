@@ -10,12 +10,11 @@
 > ~15-line caller stub (`.github/workflows/musl-binaries.yml` `repro` job), the
 > re-homed `musl-binaries` build, and `Cross.toml`.
 >
-> **`mk` is fork-free.** Unlike the toolkit, `mk` does NOT depend on the
-> miniscript `[patch.crates-io]` git fork. Its transitive `md-codec` dependency
-> is the **crates.io** release (not a git fork), and `miniscript` arrives via the
-> crates.io `13.0.0`. Its `cargo vendor` graph is therefore a clean crates.io
-> graph, so the `[source]` activation is the **TWO-block** form (crates-io +
-> vendored-sources) — there is **no git-fork `[source]` stanza** here.
+> **`mk` has two git sources, both vendored.** `md-codec` is a git pin of
+> `bg002h/descriptor-mnemonic`, and `miniscript` is the `[patch.crates-io]` rev of
+> `rust-bitcoin/rust-miniscript` that `md` uses. `source.crates-io` serves neither,
+> so the `[source]` activation is crates-io, one stanza per git source, and
+> vendored-sources. `Cargo.lock` holds both revs.
 
 ## 1. What reproducibility buys you — provenance, not just integrity
 
@@ -117,6 +116,12 @@ docker run --rm --network=none \
     cargo build --locked --offline --release \
       --target x86_64-unknown-linux-musl -p mk-cli --bin mk \
       --config '"'"'source.crates-io.replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".rev="dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
+      --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
       --config '"'"'source.vendored-sources.directory="vendor"'"'"'
     tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
       -cf - -C target/x86_64-unknown-linux-musl/release mk \
@@ -138,17 +143,16 @@ Notes on each load-bearing flag:
   the libsecp256k1 objects compiled by `cc-rs` under `musl-gcc` (mk's only C dep,
   via `secp256k1-sys` ← `secp256k1` 0.29.1).
 - **`SOURCE_DATE_EPOCH`** neutralizes `cc`'s `__DATE__` / `__TIME__`.
-- **The TWO-block job-scoped `[source]` activation is mandatory.** The `vendor/`
+- **The job-scoped `[source]` activation is mandatory.** The `vendor/`
   directory is committed but **inert** — there is **no committed `.cargo/config.toml
   [source]` block** (a repo-global `[source]` block would bleed into every other
   cargo job via cargo's directory-ancestry config discovery). The redirect is
   activated **job-scoped** on the build command via `cargo --config` (stable
-  since 1.63). Because `mk` is **fork-free**, only the two `cargo vendor`-emitted
-  blocks are needed (crates-io + vendored-sources) — there is **no git-fork
-  `source."git+…"` stanza** (that block exists only in the toolkit, which depends
-  on the miniscript fork). An external rebuilder MUST pass the same two
-  `--config` overrides (or use an isolated `$CARGO_HOME/config.toml` carrying the
-  verbatim `cargo vendor` output).
+  since 1.63): crates-io, then `.git`, `.rev` and `.replace-with` for each of the
+  two git sources, then `vendored-sources.directory`. Without a git source's
+  three lines `--offline` fails with `can't checkout from`. An external rebuilder
+  MUST pass the same `--config` overrides (or use an isolated
+  `$CARGO_HOME/config.toml` carrying the verbatim `cargo vendor` output).
 - **`--locked --offline`** + the committed `vendor/` tree mean the compile
   touches **no live external registry or git host** at build OR vendor time.
 
@@ -248,7 +252,7 @@ effective* — when the two real paths differ.
 click runs the `repro` caller job (the toolkit gate) against the current branch.
 On a `workflow_dispatch` event `github.ref` is the branch, not a `mk-cli-v` tag,
 so the tag-gated `musl-binaries` build + release-upload job is skipped — only the
-gate runs. That proves `mk`'s offline two-block reproducibility BEFORE any
+gate runs. That proves `mk`'s offline reproducibility BEFORE any
 release tag relies on it.
 
 To reproduce the two-distinct-path proof yourself, inside the container:
@@ -260,9 +264,10 @@ ci/repro/cc-validate.sh  /build-a/src                # epoch load-bearing + zero
 ci/repro/gzip-residue.sh mk-<VER>-x86_64-linux-musl.tar.gz 03
 ```
 
-(The `MINISCRIPT_REV` env the gate scripts read is **empty** for `mk` — that
-selects the two-block `--config` form. The toolkit passes its own fork rev to
-select three-block.)
+(The gate scripts read `MINISCRIPT_REV`, `GIT_SOURCE_URL` and `GIT_SOURCE_REV`
+from the environment; for `mk` set them to the `miniscript_rev`, `git_source_url`
+and `git_source_rev` of `.github/workflows/musl-binaries.yml`. An unset
+`MINISCRIPT_REV` selects the toolkit's own fork rev.)
 
 ## 9. aarch64-unknown-linux-musl — built via `cross` under QEMU
 
@@ -317,6 +322,12 @@ Run from the repo root (where `Cross.toml` + `vendor/` are committed):
   cross build --locked --offline --release \
     --target aarch64-unknown-linux-musl -p mk-cli --bin mk \
     --config 'source.crates-io.replace-with="vendored-sources"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".git="https://github.com/bg002h/descriptor-mnemonic"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".rev="dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".replace-with="vendored-sources"' \
+    --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
+    --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
+    --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
     --config 'source.vendored-sources.directory="vendor"'
   tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
     -cf - -C target/aarch64-unknown-linux-musl/release mk \
@@ -329,7 +340,7 @@ build stops it with a nonzero status before any archive is written, and the
 shell you paste it into keeps its own options. `SOURCE_DATE_EPOCH` is set and
 exported once, so `cross` and `tar` use the same commit time.
 
-The same TWO-block `[source]` activation (mk is fork-free), the same `--locked
+The same `[source]` activation, the same `--locked
 --offline`, the same gzip-pinned tar as the x86_64 leg. `cross` forwards the
 `--config` flags to the inner cargo; the committed `vendor/` (at
 `/project/vendor`) makes the build fully offline.

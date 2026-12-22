@@ -22,7 +22,7 @@ name: musl-binaries
 #
 # ── workflow_dispatch = the REPRODUCIBILITY GATE, runnable WITHOUT a tag ─────
 # A bare "Run workflow" click drives the `repro` caller job (the toolkit-homed
-# reproducibility gate) against the current branch so `mk`'s offline two-block
+# reproducibility gate) against the current branch so `mk`'s offline
 # reproducibility can be CI-verified BEFORE any release tag relies on it. On a
 # `workflow_dispatch` event `github.ref` is the branch, NOT a `refs/tags/mk-cli-v`
 # tag. The `musl-binaries` legs still run -- build, package, minisign sign +
@@ -57,13 +57,12 @@ jobs:
   # `needs.repro.outputs.image` so the PUBLISHED artifact is produced by the
   # IDENTICAL container the gate measured.
   #
-  # `mk` does NOT depend on the miniscript [patch.crates-io] fork (its
-  # transitive `md-codec` dep is the crates.io release, not a git fork) → it
-  # passes `miniscript_rev: ""` to select the TWO-block `--config` form (crates-io
-  # + vendored-sources only; NO git-fork stanza). Empirically verified offline:
-  # the two-block form resolves mk-cli fully from committed `vendor/` (EXIT 0),
-  # and dropping `vendored-sources.directory` REDs (EXIT 101) — the directory
-  # block is load-bearing.
+  # `mk` has two git sources, both vendored: `md-codec` (a git pin of
+  # bg002h/descriptor-mnemonic) and `miniscript` (the [patch.crates-io] rev of
+  # rust-bitcoin/rust-miniscript that `md` uses). It passes `miniscript_rev`,
+  # `git_source_url` and `git_source_rev` so the `--config` form is crates-io,
+  # one stanza per git source, and vendored-sources. The revs here and in the
+  # build commands below must equal those in Cargo.lock.
   #
   # run_aarch64: true (F-680, operator ruling 2026-09-24) — BOTH byte-gates run
   # inline: x86_64 AND the slow (~4-10min QEMU) aarch64 `repro-aarch64-musl`.
@@ -90,8 +89,9 @@ jobs:
       target: x86_64-unknown-linux-musl
       arch: x86_64
       run_aarch64: true
-      # mk is fork-free ⇒ EMPTY rev selects the TWO-block --config form.
-      miniscript_rev: ""
+      miniscript_rev: "ff4732e5f75aa555682343cb180fa72ee3e8e9d5"
+      git_source_url: "https://github.com/bg002h/descriptor-mnemonic"
+      git_source_rev: "dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"
       # Source the centralized recipe from the toolkit at the F-675 fix (4120af85,
       # toolkit master; contains 327f9a16). MUST match the `uses:` pin above.
       toolkit_ref: 4120af853ec68dc515cb4ac0eb7245a018a50c78
@@ -101,7 +101,7 @@ jobs:
   # container (needs.repro.outputs.image, a ghcr.io/<owner>/repro-musl@sha256:…)
   # at the fixed /build/src with CARGO_HOME=/cargo and the full reproducibility
   # ENV (--remap-path-prefix, SOURCE_DATE_EPOCH off the COMMIT SHA, CFLAGS, the
-  # TWO-block job-scoped [source] activation, gzip -n -9). So the published
+  # job-scoped [source] activation, gzip -n -9). So the published
   # SHA256 IS the hash the gate measured. The split-brain host `musl-tools` +
   # `CC_x86_64_unknown_linux_musl` are REMOVED — the container's musl-gcc
   # (pinned by the BUILT digest) is the only musl toolchain on this leg.
@@ -163,8 +163,8 @@ jobs:
       #     (--remap-path-prefix), LC_ALL/TZ;
       #   * the remap FROM-side is cross's FIXED internal mount /project (cross
       #     v0.2.5 bind-mounts the workspace to /project), NOT the host path;
-      #   * --locked --offline + the TWO-block job-scoped [source] activation
-      #     against committed vendor/ (mk is fork-free → NO git-fork block);
+      #   * --locked --offline + the job-scoped [source] activation against
+      #     committed vendor/ (crates-io and both git sources);
       #   * gzip-pinned tar + a published PROVENANCE.aarch64.txt tuple.
       - if: ${{ matrix.cross }}
         uses: dtolnay/rust-toolchain@master
@@ -198,6 +198,12 @@ jobs:
             cross build --locked --offline --release \
               --target "$TARGET" -p mk-cli --bin mk \
               --config 'source.crates-io.replace-with="vendored-sources"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".git="https://github.com/bg002h/descriptor-mnemonic"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".rev="dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".replace-with="vendored-sources"' \
+              --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
+              --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
+              --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
               --config 'source.vendored-sources.directory="vendor"'
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$EPOCH" \
             -cf - -C "target/${TARGET}/release" mk \
@@ -227,7 +233,7 @@ jobs:
 
       # ── x86_64 (native) leg — RE-HOMED inside the digest-pinned container ───
       # docker run --network=none mounts the host workspace at /build/src,
-      # builds with the full reproducibility env + the TWO-block job-scoped
+      # builds with the full reproducibility env + the job-scoped
       # [source] activation, packages with the gzip-pinned tar, and writes
       # target/ + the .tar.gz + SHA256SUMS back to the host via the bind mount.
       # SOURCE_DATE_EPOCH is keyed off the COMMIT SHA.
@@ -258,6 +264,12 @@ jobs:
               cargo build --locked --offline --release \
                 --target "$TARGET" -p mk-cli --bin mk \
                 --config '"'"'source.crates-io.replace-with="vendored-sources"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".rev="dca903fc4ff0954ff81fddf5d7e34582e72d9cf8"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=dca903fc4ff0954ff81fddf5d7e34582e72d9cf8".replace-with="vendored-sources"'"'"' \
+                --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
+                --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
+                --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
                 --config '"'"'source.vendored-sources.directory="vendor"'"'"'
               tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
                 -cf - -C "target/$TARGET/release" mk \

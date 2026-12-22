@@ -13,6 +13,22 @@ pub struct Node {
     pub body: Body,
 }
 
+/// The taproot internal key. Replaces the `is_nums: bool` + `key_index: u8`
+/// pair, whose invariant ("is_nums = true implies key_index = 0, no wire
+/// representation otherwise") was enforced only by a debug_assert.
+// Copy is deliberate: the type is one byte plus a discriminant and is passed
+// by value at ~98 sites; Hash mirrors what Body already derives.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum InternalKey {
+    /// A real, spendable key at this placeholder slot.
+    Slot(u8),
+    /// The BIP-341 NUMS H-point, spelled as raw x-only hex. Wire kind 0.
+    NumsPoint,
+    /// Liana's unspendable xpub, DERIVED from the leaf keys (SPEC §2).
+    /// Wire kind 1.
+    LianaUnspendable,
+}
+
 /// Body shape for a [`Node`], determined by its [`Tag`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Body {
@@ -38,20 +54,15 @@ pub enum Body {
         /// emitted as `kiw` bits.
         indices: Vec<u8>,
     },
-    /// Tr's body: NUMS flag, key index, optional tap-script-tree root.
-    /// Per SPEC v0.30 §7: wire shape is
-    /// `Tag::Tr | is_nums(1) | [key_index(kiw) iff !is_nums] | has_tree(1) | [tree iff has_tree]`.
-    /// When `is_nums = true`, the internal key is the BIP-341 NUMS H-point
-    /// `50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0`
-    /// and `key_index` is unused on the wire (encoder writes 0 by convention;
-    /// decoder ignores). When `is_nums = false`, `key_index` is a `0..n`
-    /// placeholder index encoded at `kiw` bits.
+    /// Tr's body: the taproot internal key plus an optional tap-script-tree root.
+    /// Per SPEC v0.30 §7 the wire shape is
+    /// `Tag::Tr | is_nums(1) | [kind(1) iff is_nums] | [key_index(kiw) iff !is_nums] | has_tree(1) | [tree]`.
+    /// The `kind` bit distinguishes `InternalKey::NumsPoint` (0) from
+    /// `InternalKey::LianaUnspendable` (1) and is always present when
+    /// `is_nums` is set.
     Tr {
-        /// `true` iff the internal key is the BIP-341 NUMS H-point.
-        is_nums: bool,
-        /// Internal-key index into the descriptor's key table. Unused when
-        /// `is_nums = true` (no wire representation).
-        key_index: u8,
+        /// The internal key. See [`InternalKey`].
+        internal_key: InternalKey,
         /// Optional tap-script-tree root.
         tree: Option<Box<Node>>,
     },
@@ -137,20 +148,18 @@ pub fn write_node(w: &mut BitWriter, node: &Node, key_index_width: u8) -> Result
                 w.write_bits(u64::from(*idx), key_index_width as usize);
             }
         }
-        Body::Tr {
-            is_nums,
-            key_index,
-            tree,
-        } => {
-            // SPEC v0.30 §7: is_nums(1) | [key_index(kiw) iff !is_nums] |
-            // has_tree(1) | [tree iff has_tree].
-            debug_assert!(
-                !(*is_nums && *key_index != 0),
-                "is_nums=true implies key_index=0 (no wire representation otherwise)"
-            );
-            w.write_bits(u64::from(*is_nums), 1);
-            if !*is_nums {
-                w.write_bits(u64::from(*key_index), key_index_width as usize);
+        Body::Tr { internal_key, tree } => {
+            // is_nums(1) | [kind(1) iff is_nums] | [key_index(kiw) iff !is_nums] |
+            // has_tree(1) | [tree].
+            match internal_key {
+                InternalKey::Slot(i) => {
+                    w.write_bits(0, 1);
+                    w.write_bits(u64::from(*i), key_index_width as usize);
+                }
+                InternalKey::NumsPoint | InternalKey::LianaUnspendable => {
+                    w.write_bits(1, 1);
+                    w.write_bits(u64::from(*internal_key == InternalKey::LianaUnspendable), 1);
+                }
             }
             w.write_bits(u64::from(tree.is_some()), 1);
             if let Some(t) = tree {
@@ -188,11 +197,6 @@ pub const MAX_DECODE_DEPTH: u8 = 128;
 ///
 /// `key_index_width` is the bit width used for key-index fields, derived from
 /// the descriptor's path-decl head. Filled in across phases 7-11.
-///
-/// Top-level entry point. Internally threads a recursion-depth counter that
-/// errors out at [`MAX_DECODE_DEPTH`] before parsing the next node, so a
-/// hostile wire payload nesting recursive tags (`Tag::Sh`, `Tag::AndV`,
-/// `Tag::TapTree`, etc.) arbitrarily deep cannot blow the Rust stack.
 pub fn read_node(r: &mut BitReader, key_index_width: u8) -> Result<Node, Error> {
     read_node_with_depth(r, key_index_width, 0)
 }
@@ -266,13 +270,17 @@ fn read_node_with_depth(r: &mut BitReader, key_index_width: u8, depth: u8) -> Re
             Body::Variable { k, children }
         }
         Tag::Tr => {
-            // SPEC v0.30 §7: is_nums(1) | [key_index(kiw) iff !is_nums] |
-            // has_tree(1) | [tree iff has_tree].
+            // is_nums(1) | [kind(1) iff is_nums] | [key_index(kiw) iff !is_nums]
+            // | has_tree(1) | [tree iff has_tree]
             let is_nums = r.read_bits(1)? != 0;
-            let key_index = if is_nums {
-                0
+            let internal_key = if is_nums {
+                if r.read_bits(1)? != 0 {
+                    InternalKey::LianaUnspendable
+                } else {
+                    InternalKey::NumsPoint
+                }
             } else {
-                r.read_bits(key_index_width as usize)? as u8
+                InternalKey::Slot(r.read_bits(key_index_width as usize)? as u8)
             };
             let has_tree = r.read_bits(1)? != 0;
             let tree = if has_tree {
@@ -284,11 +292,7 @@ fn read_node_with_depth(r: &mut BitReader, key_index_width: u8, depth: u8) -> Re
             } else {
                 None
             };
-            Body::Tr {
-                is_nums,
-                key_index,
-                tree,
-            }
+            Body::Tr { internal_key, tree }
         }
         Tag::After | Tag::Older => {
             let v = r.read_bits(32)? as u32;
@@ -466,8 +470,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 0,
+                internal_key: InternalKey::Slot(0),
                 tree: None,
             },
         };
@@ -516,8 +519,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 0,
+                internal_key: InternalKey::Slot(0),
                 tree: Some(Box::new(Node {
                     tag: Tag::MultiA,
                     body: Body::MultiKeys {
@@ -541,8 +543,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: true,
-                key_index: 0,
+                internal_key: InternalKey::NumsPoint,
                 tree: None,
             },
         };
@@ -553,15 +554,14 @@ mod tests {
         assert_eq!(read_node(&mut r, 2).unwrap(), n);
     }
 
-    /// v0.30 Phase F — `Body::Tr { is_nums: false, key_index, .. }` round-
-    /// trips with explicit key_index written at kiw width.
+    /// v0.30 Phase F — `Body::Tr { internal_key: InternalKey::Slot(_), .. }`
+    /// round-trips with explicit key_index written at kiw width.
     #[test]
     fn tr_is_nums_false_round_trip() {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 2,
+                internal_key: InternalKey::Slot(2),
                 tree: None,
             },
         };
@@ -698,16 +698,15 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: true,
-                key_index: 0,
+                internal_key: InternalKey::NumsPoint,
                 tree: None,
             },
         };
         let mut w = BitWriter::new();
         // kiw=0 at n=1 (irrelevant — is_nums=true suppresses the kiw field).
         write_node(&mut w, &n, 0).unwrap();
-        // Tag::Tr (6) + is_nums (1) + has_tree (1) = 8 bits.
-        assert_eq!(w.bit_len(), 8);
+        // Tag::Tr (6) + is_nums (1) + kind (1) + has_tree (1) = 9 bits.
+        assert_eq!(w.bit_len(), 9);
         let bytes = w.into_bytes();
         let mut r = BitReader::new(&bytes);
         assert_eq!(read_node(&mut r, 0).unwrap(), n);
@@ -721,8 +720,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: true,
-                key_index: 0,
+                internal_key: InternalKey::NumsPoint,
                 tree: Some(Box::new(Node {
                     tag: Tag::AndV,
                     body: Body::Children(vec![
@@ -757,8 +755,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: true,
-                key_index: 0,
+                internal_key: InternalKey::NumsPoint,
                 tree: Some(Box::new(Node {
                     tag: Tag::MultiA,
                     body: Body::MultiKeys {
@@ -783,16 +780,15 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: true,
-                key_index: 0,
+                internal_key: InternalKey::NumsPoint,
                 tree: None,
             },
         };
         let mut w = BitWriter::new();
         // kiw=2 at n=4 (irrelevant — is_nums=true suppresses the kiw field).
         write_node(&mut w, &n, 2).unwrap();
-        // Tag::Tr (6) + is_nums (1) + has_tree (1) = 8 bits.
-        assert_eq!(w.bit_len(), 8);
+        // Tag::Tr (6) + is_nums (1) + kind (1) + has_tree (1) = 9 bits.
+        assert_eq!(w.bit_len(), 9);
         let bytes = w.into_bytes();
         let mut r = BitReader::new(&bytes);
         assert_eq!(read_node(&mut r, 2).unwrap(), n);
@@ -810,8 +806,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 0,
+                internal_key: InternalKey::Slot(0),
                 tree: Some(Box::new(Node {
                     tag: Tag::TapTree,
                     body: Body::Children(vec![
@@ -856,8 +851,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 0,
+                internal_key: InternalKey::Slot(0),
                 tree: Some(Box::new(Node {
                     tag: Tag::TapTree,
                     body: Body::Children(vec![mk_branch(1, 2), mk_branch(3, 4)]),
@@ -881,8 +875,7 @@ mod tests {
         let n = Node {
             tag: Tag::Tr,
             body: Body::Tr {
-                is_nums: false,
-                key_index: 0,
+                internal_key: InternalKey::Slot(0),
                 tree: Some(Box::new(Node {
                     tag: Tag::TapTree,
                     body: Body::Children(vec![

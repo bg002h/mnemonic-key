@@ -45,7 +45,7 @@ KEYS="[73c5da0a/84'/1'/0']$T"
 fresh() {
   rm -f keys F G hl sl lk s.txt set.md1 o.txt e.txt ro/F
   printf '%s\n' "$KEYS" > keys; printf 'PRIOR-CARD\n' > F; chmod 600 F
-  printf 'md1yqpqqxzq2qwfv8urt848e\n' > set.md1; cp keys keys.orig; cp F F.orig; cp set.md1 set.orig
+  printf 'md1pqqgqpssfl2l33x0yhyr7\n' > set.md1; cp keys keys.orig; cp F F.orig; cp set.md1 set.orig
 }
 fsize8() { # stdout/stderr through pipes; the limit binds mk's own file writes only
   bash -c "trap '' XFSZ; exec prlimit --fsize=8 \"\$@\"" _ "$@" > >(cat > o.txt) 2> >(cat > e.txt)

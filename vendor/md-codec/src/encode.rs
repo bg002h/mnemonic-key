@@ -5,6 +5,8 @@ use crate::error::Error;
 use crate::header::Header;
 use crate::origin_path::{PathDecl, PathDeclPaths};
 use crate::tlv::TlvSection;
+#[cfg(feature = "derive")]
+use crate::tree::InternalKey;
 use crate::tree::{Body, Node, write_node};
 use crate::use_site_path::UseSitePath;
 
@@ -38,6 +40,28 @@ impl Descriptor {
         // ⌈log₂(n)⌉ for n ≥ 2; clamp to 0 at n ∈ {0, 1}.
         // Identity: ⌈log₂(n)⌉ = bit_length(n-1) for n ≥ 2.
         (32 - (self.n as u32).saturating_sub(1).leading_zeros()) as u8
+    }
+
+    /// The wire version of this descriptor's card: [`Header::VERSION`].
+    pub fn wire_version(&self) -> u8 {
+        Header::VERSION
+    }
+
+    /// `true` when any `tr()` in the tree has Liana's unspendable internal key,
+    /// whose rendering depends on the network.
+    #[cfg(feature = "derive")]
+    pub(crate) fn has_liana_key(&self) -> bool {
+        fn has(n: &Node) -> bool {
+            match &n.body {
+                Body::Tr { internal_key, tree } => {
+                    *internal_key == InternalKey::LianaUnspendable
+                        || tree.as_deref().is_some_and(has)
+                }
+                Body::Children(cs) | Body::Variable { children: cs, .. } => cs.iter().any(has),
+                _ => false,
+            }
+        }
+        has(&self.tree)
     }
 
     /// Returns `true` iff this descriptor is in **wallet-policy mode** per
@@ -86,6 +110,9 @@ impl Descriptor {
     }
 }
 
+/// Low-level compatibility writer. Use `crate::authoring::encode_payload`
+/// for new backups to check the policy, effective paths and relative waits.
+///
 /// Encode a [`Descriptor`] into the canonical payload bit stream and return
 /// `(bytes, total_bit_count)`. The bytes are zero-padded; `total_bit_count`
 /// is the exact unpadded length needed for round-trip decoding (see §3.7's
@@ -96,7 +123,101 @@ impl Descriptor {
 /// `@j` for `j > i`. Canonicalization permutes the tree indices,
 /// divergent path decl, and per-`@N` TLV maps atomically; if `d` is
 /// already canonical it is unchanged.
+///
+/// Before returning, the payload is decoded with
+/// [`crate::decode::DecodeOpts::partial`] (the decode `md decode` runs) and
+/// the decoder's error is returned instead if it refuses
+/// (FIX_bh1119_md_encoder_admission): a card this function mints always
+/// decodes under `DecodeOpts::partial()`; strict `decode_payload` and
+/// `Descriptor::from_canonical_payload_bytes` still refuse an `@N` with no
+/// resolvable origin. The bytes of an accepted payload are unchanged. The
+/// check is the decoder's: it does not type-check the miniscript.
+/// [`encode_payload_unadmitted`] does not run this check.
 pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
+    refuse_unknown_field(d)?;
+    encode_payload_inner(d, Admission::Enforce)
+}
+
+/// No writer of a card writes a field this release does not know: it cannot
+/// know what it copies (SPEC_versioning section 5).
+fn refuse_unknown_field(d: &Descriptor) -> Result<(), Error> {
+    match d.tlv.unknown.first() {
+        Some((tag, _, _)) => Err(Error::UnknownTlv { tag: *tag }),
+        None => Ok(()),
+    }
+}
+
+/// Which checks `encode_payload_inner` runs. It changes NOTHING about the bytes
+/// produced -- every admission check is a pure refusal -- only whether a
+/// descriptor is allowed through.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Admission {
+    /// Apply the existing wire-admission rules before the authoring checks.
+    Enforce,
+    /// Re-serialising a card that ALREADY EXISTS, to hash it. See
+    /// [`encode_payload_for_identity`].
+    SkipPolicy,
+}
+
+/// Serialise for IDENTITY only, applying no admission policy.
+///
+/// THIS EXISTS BECAUSE THE ENCODE-SIDE REFUSALS WERE REACHING DECODE.
+/// `validate_origin_key_consistency` says so in its own words a few lines
+/// below: "Enforced on encode rather than on decode, deliberately: this stops
+/// new impossible cards without making already-written ones unreadable, and a
+/// card that cannot be read is a backup that cannot be restored."
+///
+/// That intent was correct and the implementation leaked. `chunk::reassemble`
+/// -- a DECODE path -- verifies a chunk set by recomputing the md1 encoding id,
+/// `compute_md1_encoding_id` called `encode_payload`, and `encode_payload`
+/// applies admission policy. So every rule added to the mint path retroactively
+/// made older cards of that shape undecodable. Measured 2026-09-19: a 2-of-2
+/// emitted by the shipped toolkit stopped reading, `verify-bundle` reporting
+/// `md1_decode: fail OriginKeyContradiction` on a backup whose keys were
+/// perfectly intact.
+///
+/// Hashing a card is not minting one. The card is already in metal; asking
+/// whether it would be admitted TODAY answers a question nobody posed. So the
+/// id is computed over the serialisation alone.
+///
+/// The BYTES ARE UNCHANGED -- this is purely about which checks run. Structural
+/// errors (a malformed tree, an over-long path) still surface, because those
+/// come from the writers themselves, not from the admission rules.
+pub(crate) fn encode_payload_for_identity(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
+    encode_payload_inner(d, Admission::SkipPolicy)
+}
+
+/// Serialise a card applying NO admission policy -- for COMPARISON, HASHING
+/// and RE-EMITTING of cards that already exist, **never for minting**.
+///
+/// Same bytes as [`encode_payload`] for every descriptor that function
+/// accepts; the only difference is that the mint-time rules (F-217 origin/key
+/// consistency, F-218 duplicate key slots, SPEC §6's kind-1 shape rules and
+/// the minimum-version rule) are not consulted. Structural errors still
+/// surface, because those come from the writers themselves.
+///
+/// Why it is public (F-639, F-449 stage 2): `md verify` compares a decoded
+/// card's serialisation against a template's, and mints nothing. Routing that
+/// comparison through [`encode_payload`] let a mint policy decide whether an
+/// engraved card could be CHECKED -- the same class as the 2026-09-19
+/// regression `encode_payload_for_identity` (crate-private) documents, one layer out. A
+/// caller creating a new wallet backup should use `crate::authoring`.
+/// A caller asking whether the bytes match uses this.
+///
+/// Re-emitting a card that already exists is not minting either (Refugium
+/// SPEC §9 Q17): printing the md1 card carried inside an existing `mr1` card
+/// must work even when mint policy would refuse that md1 today. The
+/// single-string form is `codex32::wrap_payload` over this function's
+/// output; the chunked form is [`crate::chunk::split_unadmitted`]. Nothing in
+/// the signature can check that the card already exists, so the mint gate
+/// stays the caller's job. Use the checked writers in `crate::authoring`
+/// for new backups.
+pub fn encode_payload_unadmitted(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
+    refuse_unknown_field(d)?;
+    encode_payload_inner(d, Admission::SkipPolicy)
+}
+
+fn encode_payload_inner(d: &Descriptor, admission: Admission) -> Result<(Vec<u8>, usize), Error> {
     let mut d_canonical = d.clone();
     crate::canonicalize::canonicalize_placeholder_indices(&mut d_canonical)?;
     let d = &d_canonical;
@@ -109,10 +230,31 @@ pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
             crate::validate::validate_tap_script_tree(t)?;
         }
     }
+    // F-217: refuse to MINT a card that declares one key origin for two
+    // different keys. Enforced on encode rather than on decode, deliberately:
+    // this stops new impossible cards without making already-written ones
+    // unreadable, and a card that cannot be read is a backup that cannot be
+    // restored. The decode-side refusal waits until the conformance corpus is
+    // regenerated, so no gate is ever red while it lands.
+    //
+    // ALL ARE MINT-TIME POLICY, skipped when we are only re-serialising an
+    // existing card to hash it (see `encode_payload_for_identity`). None of
+    // them affects the bytes.
+    if admission == Admission::Enforce {
+        crate::validate::validate_origin_key_consistency(d)?;
+        // F-218: refuse to mint a policy that names more cosigners than it has.
+        crate::validate::validate_no_duplicate_key_slots(d)?;
+        // Stage 1b task 7 / SPEC §6: the wire-kind-1 (Liana unspendable)
+        // structural refusals. Not in
+        // `decode_payload_with_opts` -- a refusal there would make existing
+        // plates unreadable, the exact regression this function's own doc
+        // comment (above) documents for F-217/F-218.
+        crate::validate::validate_unspendable_shape(d)?;
+    }
 
     let mut w = BitWriter::new();
     let header = Header {
-        version: Header::WF_REDESIGN_VERSION,
+        version: Header::VERSION,
         divergent_paths: matches!(d.path_decl.paths, PathDeclPaths::Divergent(_)),
     };
     header.write(&mut w);
@@ -122,7 +264,17 @@ pub fn encode_payload(d: &Descriptor) -> Result<(Vec<u8>, usize), Error> {
     write_node(&mut w, &d.tree, kiw)?;
     d.tlv.write(&mut w, kiw)?;
     let total_bits = w.bit_len();
-    Ok((w.into_bytes(), total_bits))
+    let bytes = w.into_bytes();
+    // FIX_bh1119_md_encoder_admission: a payload this function mints must
+    // decode. Mint-time only; re-emit/hash paths never decode their output.
+    if admission == Admission::Enforce {
+        crate::decode::decode_payload_with_opts(
+            &bytes,
+            total_bits,
+            crate::decode::DecodeOpts::partial(),
+        )?;
+    }
+    Ok((bytes, total_bits))
 }
 
 /// True for any character treated as a display separator on intake: ALL Unicode
@@ -158,15 +310,34 @@ pub fn strip_display_separators(s: &str) -> String {
 
 /// Render a codex32 string with optional N-char HYPHEN grouping for
 /// transcription aid (spec §10.2). `group_size = 0` returns the input unchanged.
-/// Back-compat wrapper over `render_grouped` (hyphen separator). Retained as
-/// public API (documented in the technical manual); new callers use
-/// `render_grouped` with an explicit separator.
+/// Back-compat wrapper over `render_grouped` (hyphen separator).
+///
+/// Deprecated: display grouping is whitespace-only across the constellation
+/// (every CLI's `--separator` refuses `hyphen`), so a hyphen-grouped card is
+/// one no tool prints. Use `render_grouped(s, group_size, ' ')`.
+///
+/// ```
+/// #[allow(deprecated)]
+/// let g = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
+/// assert_eq!(g, "md1p-qqgq-psqw-3qj3-kpgc-eney");
+/// ```
+///
+/// Calling it is a `deprecated` warning:
+///
+/// ```compile_fail
+/// #![deny(deprecated)]
+/// let _ = md_codec::encode::render_codex32_grouped("md1pqqgqpsqw3qj3kpgceney", 4);
+/// ```
+#[deprecated(
+    note = "display grouping is whitespace-only across the constellation; use render_grouped(s, group_size, ' ')"
+)]
 pub fn render_codex32_grouped(s: &str, group_size: usize) -> String {
     render_grouped(s, group_size, '-')
 }
 
 /// Encode a Descriptor into a complete codex32 md1 string (HRP + payload + BCH checksum).
-/// Returns the canonical single-string form.
+/// Returns the canonical single-string form. For new wallet backups use
+/// `crate::authoring::encode_md1_string` to enforce all authoring checks.
 pub fn encode_md1_string(d: &Descriptor) -> Result<String, Error> {
     let (bytes, bit_len) = encode_payload(d)?;
     crate::codex32::wrap_payload(&bytes, bit_len)
@@ -177,11 +348,13 @@ mod render_tests {
     use super::*;
 
     #[test]
+    #[allow(deprecated)]
     fn render_groups_at_4() {
         assert_eq!(render_codex32_grouped("md1qpz9r4cy7", 4), "md1q-pz9r-4cy7");
     }
 
     #[test]
+    #[allow(deprecated)]
     fn render_zero_group_size_no_grouping() {
         assert_eq!(render_codex32_grouped("md1qpz9r4cy7", 0), "md1qpz9r4cy7");
     }
@@ -198,6 +371,7 @@ mod render_tests {
     }
 
     #[test]
+    #[allow(deprecated)]
     fn render_codex32_grouped_still_hyphens() {
         // back-compat wrapper: unchanged behavior
         assert_eq!(render_codex32_grouped("abcdefghij", 5), "abcde-fghij");
@@ -260,5 +434,127 @@ mod is_wallet_policy_tests {
         let mut d = wpkh_template_only();
         d.tlv.pubkeys = Some(vec![(0u8, [0u8; 65])]);
         assert!(d.is_wallet_policy());
+    }
+}
+
+/// Stage 1b task 7: SPEC §6's ENCODE-side refusals for a wire-kind-1 (Liana
+/// unspendable) internal key. Two of the four live here as UNIT tests
+/// because they need crate-private surface (`encode_payload_inner`'s
+/// `Admission::SkipPolicy` bypass, and the `encode_payload_at_forced_version`
+/// test-only hook) that `encode_payload` alone cannot reach; the other two
+/// (`UnspendableWithSortedMultiA`, `UnspendableUseSiteNotCanonical`) are
+/// integration tests in `tests/liana_unspendable.rs`, built from vendored
+/// evidence via `kind1_from_vector` -- unreachable from here (`tests/common/`
+/// is a different crate root).
+#[cfg(test)]
+mod unspendable_shape_tests {
+    use super::*;
+    use crate::decode::decode_payload;
+    use crate::origin_path::OriginPath;
+    use crate::tag::Tag;
+    use crate::tlv::TlvSection;
+    use crate::tree::InternalKey;
+
+    /// A kind-1 tr whose taptree contains a `sortedmulti_a` leaf, built
+    /// directly from `Node`/`Body` -- `tests/common/` (where
+    /// `kind1_from_vector` lives) is a different crate root, unreachable
+    /// from a unit test inside `src/`.
+    ///
+    /// `Tag::SortedMultiA` takes `Body::MultiKeys`, NOT `Body::Variable` --
+    /// the latter's doc says "Tag::Thresh ONLY; multi-family tags use
+    /// MultiKeys" (tree.rs:38-56). MEASURED: the `Variable` spelling encodes
+    /// to 106 bits and `decode_payload` returns
+    /// `TlvLengthExceedsRemaining{length:9,remaining:5}`, so a test built on
+    /// it would be RED before §6 exists, blaming the decode path instead of
+    /// the missing refusal.
+    fn in_crate_tr_liana_with_sortedmulti_a_leaf() -> Descriptor {
+        let leaf = Node {
+            tag: Tag::SortedMultiA,
+            body: Body::MultiKeys {
+                k: 2,
+                indices: vec![0, 1, 2],
+            },
+        };
+        let tree = Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: InternalKey::LianaUnspendable,
+                tree: Some(Box::new(leaf)),
+            },
+        };
+        // NOT an empty origin path. `wpkh_template_only` (above) can use one;
+        // a `tr(@N, TapTree)` CANNOT -- it sits in `canonical_origin`'s
+        // forced-explicit column, and an empty decl gives
+        // `Err(MissingExplicitOrigin{idx:0})` at DECODE, which would read as
+        // a decode-path bug rather than a fixture bug. MEASURED: empty ->
+        // encode Ok 60 bits -> decode Err(MissingExplicitOrigin{idx:0}).
+        // Shape copied from `origin_path.rs:216-226`
+        // (`path_decl_shared_round_trip`).
+        Descriptor {
+            n: 3,
+            path_decl: PathDecl {
+                n: 3,
+                paths: PathDeclPaths::Shared(OriginPath {
+                    components: vec![
+                        crate::origin_path::PathComponent {
+                            hardened: true,
+                            value: 48,
+                        },
+                        crate::origin_path::PathComponent {
+                            hardened: true,
+                            value: 0,
+                        },
+                        crate::origin_path::PathComponent {
+                            hardened: true,
+                            value: 0,
+                        },
+                        crate::origin_path::PathComponent {
+                            hardened: true,
+                            value: 3,
+                        },
+                    ],
+                }),
+            },
+            use_site_path: UseSitePath::standard_multipath(),
+            tree,
+            tlv: TlvSection::new_empty(),
+        }
+    }
+
+    /// MEASURED AGAINST `8f18655c` (this worktree's tip when task 7 began):
+    /// Task 3 (the kind bit, `94ab36c7`) has landed, so round-trip EQUALITY
+    /// now holds for this fixture -- confirmed empirically below, not
+    /// reasoned about, by comparing the decoded `Descriptor` to the input
+    /// with `assert_eq!` rather than the weaker `is_ok()`.
+    ///
+    /// `encode.rs`'s own doc comment on `encode_payload_for_identity`
+    /// records the 2026-09-19 regression this test pins as an assertion:
+    /// mint-side refusals leaking into decode made a shipped 2-of-2 stop
+    /// reading. `Admission::SkipPolicy` is the mint-bypass path
+    /// `encode_payload_for_identity`/`chunk::reassemble` use to re-serialise
+    /// an ALREADY-MINTED card without re-applying policy that may have
+    /// changed since.
+    ///
+    /// The fixture must do TWO things at once: trip §6's `sortedmulti_a`
+    /// refusal under `Admission::Enforce`, AND survive
+    /// `Admission::SkipPolicy` encode followed by `decode_payload`. A
+    /// fixture that only did the first would make this test vacuous.
+    #[test]
+    fn a_refused_shape_still_decodes_so_existing_cards_never_stop_reading() {
+        let d = in_crate_tr_liana_with_sortedmulti_a_leaf();
+        // Confirm it actually trips the mint-time refusal under Enforce --
+        // otherwise this fixture would prove nothing about the regression
+        // it exists to pin.
+        assert!(matches!(
+            encode_payload(&d),
+            Err(Error::UnspendableWithSortedMultiA)
+        ));
+        let (bytes, bits) =
+            encode_payload_inner(&d, Admission::SkipPolicy).expect("mint-bypass encode");
+        assert_eq!(
+            decode_payload(&bytes, bits).expect("a mint-side refusal reached decode"),
+            d,
+            "round-trip EQUALITY, not just is_ok() -- Task 3's kind bit means this now holds"
+        );
     }
 }

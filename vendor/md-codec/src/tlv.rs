@@ -19,7 +19,8 @@ pub const TLV_PUBKEYS: u8 = 0x02;
 pub const TLV_ORIGIN_PATH_OVERRIDES: u8 = 0x03;
 
 /// Decoded TLV section. Fields are populated from per-tag readers; unknown
-/// tags are preserved verbatim per D6 forward-compat.
+/// tags are kept verbatim, so a showing command can print them; decoding
+/// refuses them unless `DecodeOpts::allow_unknown_fields` is set.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TlvSection {
     /// Per-`@N` use-site path overrides, if present.
@@ -33,8 +34,8 @@ pub struct TlvSection {
     /// Per-`@N` origin-path overrides for wrappers whose canonical path is
     /// either undefined or has been overridden, if present.
     pub origin_path_overrides: Option<Vec<(u8, OriginPath)>>,
-    /// Raw payload of unknown TLVs, keyed by tag, for forward-compat round-trip.
-    /// Decoders preserve unknown TLVs verbatim through re-encoding.
+    /// Raw payload of unknown TLVs, keyed by tag. Filled only when the caller
+    /// allows unknown fields; the public encoders refuse to write them.
     pub unknown: Vec<(u8, Vec<u8>, usize)>,
 }
 
@@ -82,6 +83,7 @@ impl TlvSection {
     ///   encoder boundary.
     /// - [`Error::OverrideOrderViolation`] if any entry vector is not strictly
     ///   ascending in `idx`.
+    /// - [`Error::TlvUnknownTagOutOfRange`] if an unknown entry's tag is outside 0x04..=0x1f; [`Error::TlvOrderingViolation`] if two unknown entries share a tag.
     /// - Encoding errors from contained values (`OriginPath::write`, etc.).
     pub fn write(&self, w: &mut BitWriter, key_index_width: u8) -> Result<(), Error> {
         // Exhaustive destructure — same drift-protection guarantee as is_empty.
@@ -92,6 +94,18 @@ impl TlvSection {
             origin_path_overrides,
             unknown,
         } = self;
+
+        for (i, (tag, _, _)) in unknown.iter().enumerate() {
+            if !(0x04..=0x1f).contains(tag) {
+                return Err(Error::TlvUnknownTagOutOfRange { tag: *tag });
+            }
+            if unknown[..i].iter().any(|(t, _, _)| t == tag) {
+                return Err(Error::TlvOrderingViolation {
+                    prev: *tag,
+                    current: *tag,
+                });
+            }
+        }
 
         // Collect entries, sort by tag.
         let mut entries: Vec<(u8, Vec<u8>, usize)> = Vec::new();
@@ -247,10 +261,11 @@ impl TlvSection {
                         remaining: r.remaining_bits(),
                     });
                 }
-                // Reject zero-length TLVs uniformly. Encoder MUST omit empty
+                // Reject a zero-length known TLV. Encoder MUST omit empty
                 // TLVs per spec §7.5; a zero-length entry at the end of stream
-                // is treated as padding via the rollback path.
-                if bit_len == 0 {
+                // is treated as padding via the rollback path. An unknown tag
+                // of 0 bits is an unknown field like any other.
+                if bit_len == 0 && tag <= TLV_ORIGIN_PATH_OVERRIDES {
                     return Err(Error::EmptyTlvEntry { tag });
                 }
                 match tag {
@@ -271,7 +286,7 @@ impl TlvSection {
                         section.origin_path_overrides = Some(entry);
                     }
                     _ => {
-                        // Unknown — buffer and skip per D6 forward-compat.
+                        // Unknown — buffer it; `decode_payload_with_opts` decides.
                         let mut sub = BitWriter::new();
                         let mut remaining = bit_len;
                         while remaining > 0 {

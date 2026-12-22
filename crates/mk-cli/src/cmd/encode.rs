@@ -298,6 +298,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     }
 
     let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
+    crate::cmd::refuse_unread_md1_version(&from_md1)?;
     for card in group_md1_cards(&from_md1) {
         let decoded = decode_md1_card(&card)?;
         stubs.push(decoded.stub);
