@@ -21,3 +21,10 @@ debug = "line-tables-only"
 [profile.dev]
 opt-level = 2
 debug = "line-tables-only"
+
+# md-codec is a git pin (R48, crates/mk-cli/Cargo.toml), and its `derive`
+# feature does not build against crates.io miniscript. A git dependency does not
+# carry md's own patch, so this is the same rev md uses. It goes with the git
+# pin, once md-codec 0.50.0 and the miniscript it needs are on crates.io.
+[patch.crates-io]
+miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }

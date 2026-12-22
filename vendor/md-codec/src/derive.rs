@@ -81,8 +81,9 @@ impl Descriptor {
     /// - [`Error::MissingPubkey`] when any `@N` lacks an xpub.
     /// - [`Error::InvalidXpubBytes`] when an xpub's 33-byte pubkey field
     ///   doesn't parse as a valid secp256k1 point.
-    /// - [`Error::ChainIndexOutOfRange`] when `chain` is out of range for
-    ///   the use-site multipath.
+    /// - [`Error::ChainIndexOutOfRange`] when `chain` is out of
+    ///   range for the widest use-site multipath across all keys (shared check
+    ///   with [`crate::to_miniscript_descriptor`]).
     /// - [`Error::HardenedPublicDerivation`] when the use-site path
     ///   requires a hardened derivation step.
     /// - [`Error::MissingExplicitOrigin`] propagated from
@@ -105,38 +106,31 @@ impl Descriptor {
         if crate::to_miniscript::has_hardened_use_site(self) {
             return Err(Error::HardenedPublicDerivation);
         }
-        // Pre-flight: chain index in range. Bound by the MAX alt-count across
-        // the baseline use-site path AND every per-`@N` override (None →
-        // alt-count 1, i.e. only chain 0). The per-key path
-        // (use_site_to_derivation_path) is the real authority and STILL
-        // fail-closes per key; this coarse gate must not be narrower than the
-        // widest key, or a valid override change chain is rejected.
-        let baseline_alts = self
-            .use_site_path
-            .multipath
-            .as_ref()
-            .map(|a| a.len())
-            .unwrap_or(1);
-        let max_alts = self
-            .tlv
-            .use_site_path_overrides
-            .iter()
-            .flatten()
-            .map(|(_, p)| p.multipath.as_ref().map(|a| a.len()).unwrap_or(1))
-            .fold(baseline_alts, std::cmp::max);
-        if (chain as usize) >= max_alts {
-            return Err(Error::ChainIndexOutOfRange {
-                chain,
-                alt_count: max_alts,
-            });
-        }
+        // Pre-flight: chain index in range (shared with
+        // `to_miniscript_descriptor_with_network`).
+        crate::to_miniscript::check_chain_in_range(self, chain)?;
 
-        let desc = crate::to_miniscript::to_miniscript_descriptor(self, chain)?;
-        let definite =
-            desc.at_derivation_index(index)
-                .map_err(|e| Error::AddressDerivationFailed {
-                    detail: e.to_string(),
-                })?;
+        let desc =
+            crate::to_miniscript::to_miniscript_descriptor_with_network(self, chain, network)?;
+        // BOTH BRANCHES, to keep behaviour EXACTLY what `at_derivation_index`
+        // did before it was deprecated at the ff4732e pin.
+        //
+        // `derive_at_index` is the same function plus a `has_wildcard()` guard,
+        // so for the `<0;1>/*` shapes md1 normally carries it is identical. The
+        // difference is only at the edge: a descriptor with NO wildcard used to
+        // derive silently and would now be a `NoWildcard` error. Rather than
+        // assume md1 can never mint one, the wildcard-free case is routed to
+        // `into_definite`, which is what upstream's deprecation note prescribes
+        // for it. Guessing "that cannot happen" in address derivation is how a
+        // wallet stops showing an address it used to show.
+        let definite = if desc.has_wildcard() {
+            desc.derive_at_index(index)
+        } else {
+            desc.into_definite()
+        }
+        .map_err(|e| Error::AddressDerivationFailed {
+            detail: e.to_string(),
+        })?;
         let addr = definite
             .address(network)
             .map_err(|e| Error::AddressDerivationFailed {
@@ -152,7 +146,7 @@ mod tests {
     use crate::origin_path::{OriginPath, PathComponent, PathDecl, PathDeclPaths};
     use crate::tag::Tag;
     use crate::tlv::TlvSection;
-    use crate::tree::{Body, Node};
+    use crate::tree::{Body, InternalKey, Node};
     use crate::use_site_path::{Alternative, UseSitePath};
 
     // ─── xpub_from_tlv_bytes ─────────────────────────────────────────
@@ -354,6 +348,64 @@ mod tests {
         }
     }
 
+    /// `wpkh(@0/*)`: no multipath anywhere, so only chain 0 exists.
+    fn single_chain_wpkh_descriptor() -> Descriptor {
+        Descriptor {
+            n: 1,
+            path_decl: PathDecl {
+                n: 1,
+                paths: PathDeclPaths::Shared(bip84_origin()),
+            },
+            use_site_path: UseSitePath {
+                multipath: None,
+                wildcard_hardened: false,
+            },
+            tree: Node {
+                tag: Tag::Wpkh,
+                body: Body::KeyArg { index: 0 },
+            },
+            tlv: {
+                let mut t = TlvSection::new_empty();
+                t.pubkeys = Some(vec![(0u8, one_test_xpub_bytes())]);
+                t
+            },
+        }
+    }
+
+    #[test]
+    fn r4_to_miniscript_chain1_without_multipath_refused() {
+        let d = single_chain_wpkh_descriptor();
+        let e1 = crate::to_miniscript_descriptor_with_network(&d, 1, Network::Bitcoin).unwrap_err();
+        assert!(
+            matches!(
+                e1,
+                Error::ChainIndexOutOfRange {
+                    chain: 1,
+                    alt_count: 1
+                }
+            ),
+            "{e1:?}"
+        );
+        let e2 = crate::to_miniscript_descriptor(&d, 1).unwrap_err();
+        assert!(
+            matches!(
+                e2,
+                Error::ChainIndexOutOfRange {
+                    chain: 1,
+                    alt_count: 1
+                }
+            ),
+            "{e2:?}"
+        );
+        assert!(crate::to_miniscript_descriptor_with_network(&d, 0, Network::Bitcoin).is_ok());
+    }
+
+    #[test]
+    fn c6_to_miniscript_override_change_chain_still_renders() {
+        let d = none_baseline_override_change_descriptor();
+        assert!(crate::to_miniscript_descriptor_with_network(&d, 1, Network::Bitcoin).is_ok());
+    }
+
     #[test]
     fn derive_address_override_change_chain_derivable() {
         // Funds-availability (M3): a `None`-baseline + `Some(<0;1>)`-override
@@ -387,6 +439,63 @@ mod tests {
                 }
             ),
             "over-max chain must still reject with alt_count=2, got {err:?}"
+        );
+    }
+
+    /// `derive.rs:134` — the caller the brief singles out by name: "miss
+    /// this and every kind-1 address derivation returns `Err`, disabling
+    /// Task 8's address gate." Reverting that one call site back to the
+    /// network-less `to_miniscript_descriptor` turns BOTH assertions below
+    /// into `Err(Error::NetworkRequiredForUnspendable)` instead of `Ok`.
+    #[test]
+    fn derive_address_kind_1_liana_unspendable_internal_key_derives() {
+        let d = Descriptor {
+            n: 2,
+            path_decl: PathDecl {
+                n: 2,
+                paths: PathDeclPaths::Divergent(vec![bip84_origin(), bip84_origin()]),
+            },
+            use_site_path: UseSitePath::standard_multipath(),
+            tree: Node {
+                tag: Tag::Tr,
+                body: Body::Tr {
+                    internal_key: InternalKey::LianaUnspendable,
+                    tree: Some(Box::new(Node {
+                        tag: Tag::TapTree,
+                        body: Body::Children(vec![
+                            Node {
+                                tag: Tag::PkK,
+                                body: Body::KeyArg { index: 0 },
+                            },
+                            Node {
+                                tag: Tag::PkK,
+                                body: Body::KeyArg { index: 1 },
+                            },
+                        ]),
+                    })),
+                },
+            },
+            tlv: {
+                let mut t = TlvSection::new_empty();
+                t.pubkeys = Some(vec![
+                    (0u8, one_test_xpub_bytes()),
+                    (1u8, one_test_xpub_bytes()),
+                ]);
+                t
+            },
+        };
+        let receive = d.derive_address(0, 0, Network::Bitcoin);
+        assert!(
+            receive.is_ok(),
+            "chain 0 (receive) must derive: {receive:?}"
+        );
+        let change = d.derive_address(1, 0, Network::Bitcoin);
+        assert!(change.is_ok(), "chain 1 (change) must derive: {change:?}");
+        assert_ne!(
+            receive.unwrap(),
+            change.unwrap(),
+            "receive and change must be different addresses -- the internal \
+             key's own <0;1> split feeds the taproot output key"
         );
     }
 }

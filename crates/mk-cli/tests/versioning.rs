@@ -247,3 +247,75 @@ fn versioning_repair_complete_group_still_checked() {
     corrected.push(unread);
     repaired_but(&typed, &corrected, sentence).unwrap();
 }
+
+/// `@0` of an `md1` card that is a template only: it binds any key.
+const MD1: &str = "md1pqpm6j8pqqxqqn59f2l6ztspjm";
+
+/// `mk <verb>` with the BIP-84 test key and the `md1` strings: (code, stdout, stderr).
+fn mk_with_md1(verb: &str, extra: &[String], md1: &[String]) -> (i32, String, String) {
+    let mut args: Vec<String> = [
+        "--xpub",
+        "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf",
+        "--origin-fingerprint",
+        "73c5da0a",
+        "--origin-path",
+        "m/48'/0'/0'/2'",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    for s in md1 {
+        args.extend(["--from-md1".to_string(), s.clone()]);
+    }
+    args.extend_from_slice(extra);
+    mk(verb, &args)
+}
+
+/// The keyless `wpkh` card of md's `testdata/old-md1.txt`: made before the
+/// version rule, so its first five bits read as version 4.
+const OLD_MD1: &str = "md1yqpqqxzq2qwfv8urt848e";
+
+/// R48: `mk` reads an `md1` of the new version; one with an unknown field is
+/// refused with T3 (R37), an old one with T1. `encode` and `verify` are the
+/// verbs that take an `md1`.
+#[test]
+fn versioning_mk_reads_new_md1() {
+    let good = [MD1.to_string()];
+    let (code, out, err) = mk_with_md1("encode", &[], &good);
+    assert_eq!(code, 0, "{err}");
+    let card = printed(&out);
+    assert!(!card.is_empty(), "{out}");
+    let (code, _, err) = mk_with_md1("verify", &card, &good);
+    assert_eq!(code, 0, "{err}");
+
+    let old = [OLD_MD1.to_string()];
+    for (verb, extra) in [("encode", &[][..]), ("verify", &card[..])] {
+        let (code, out, err) = mk_with_md1(verb, extra, &old);
+        assert_eq!(code, 2, "{verb}: {err}");
+        assert_eq!(out, "", "{verb}");
+        assert_eq!(
+            err,
+            "error: md1 input rejected: md1 version 4 is not one this release reads (it reads 1)\n",
+            "{verb}"
+        );
+    }
+
+    for id in ["md1-field-4-single", "md1-field-4-set"] {
+        let line = VECTORS
+            .lines()
+            .find(|l| l.split('\t').next() == Some(id))
+            .unwrap();
+        let f: Vec<&str> = line.split('\t').collect();
+        let md1: Vec<String> = f[3].split(',').map(str::to_string).collect();
+        for (verb, extra) in [("encode", &[][..]), ("verify", &card[..])] {
+            let (code, out, err) = mk_with_md1(verb, extra, &md1);
+            assert_eq!(code, 2, "{id} {verb}: {err}");
+            assert_eq!(out, "", "{id} {verb}");
+            assert_eq!(
+                err,
+                format!("error: md1 input rejected: {}\n", f[4]),
+                "{id} {verb}"
+            );
+        }
+    }
+}

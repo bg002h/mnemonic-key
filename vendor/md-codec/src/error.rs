@@ -27,13 +27,30 @@ pub enum Error {
         available: usize,
     },
 
-    /// Wire-format version field doesn't match v0.30 (=4). Returned when a
-    /// payload or chunk-header is read with a version value outside the
-    /// accepted v0.30 set. Per SPEC v0.30 §2.4 + §2.5 + §11.1.
-    #[error("wire-format version mismatch: got {got}, expected 4")]
+    /// The version of a string or payload is not one this release reads.
+    #[error(
+        "md1 version {got} is not one this release reads (it reads {})",
+        crate::header::Header::VERSION
+    )]
     WireVersionMismatch {
         /// Version value parsed from the wire.
         got: u8,
+    },
+
+    /// The content of a chunk set has another version than its strings.
+    #[error("md1: the strings say version {outer} and their content says version {inner}")]
+    VersionDisagrees {
+        /// Version in the chunk headers.
+        outer: u8,
+        /// Version at the start of the joined content.
+        inner: u8,
+    },
+
+    /// A TLV field with a tag this release does not know.
+    #[error("md1 field 0x{tag:02x} is not one this release reads")]
+    UnknownTlv {
+        /// The 5-bit TLV tag.
+        tag: u8,
     },
 
     /// Header malformed in a way other than version mismatch — e.g., chunked-
@@ -110,6 +127,13 @@ pub enum Error {
         k: u8,
         /// Child count n.
         n: usize,
+    },
+
+    /// An unknown TLV entry whose tag is outside the reserved range 0x04..=0x1f.
+    #[error("unknown TLV tag 0x{tag:02x} is outside the reserved range 0x04..=0x1f")]
+    TlvUnknownTagOutOfRange {
+        /// The offending tag.
+        tag: u8,
     },
 
     /// TLV ordering violation: a TLV tag was followed by a smaller-or-equal tag.
@@ -251,14 +275,26 @@ pub enum Error {
         id: u32,
     },
 
-    /// Chunk header missing chunked-flag. Per SPEC v0.30 §2.2: bit 0 of the
-    /// first 5-bit symbol of a chunked payload is the chunked-flag (followed
-    /// by the 4-bit version field); it MUST be 1 in every chunk header.
-    #[error("chunk header chunked-flag missing; per SPEC §2.2 bit 0 of the first symbol must be 1")]
+    /// Chunk header without the chunk flag: the bit after the 5-bit version
+    /// MUST be 1 in every chunk header.
+    #[error("the chunk flag is not set in this md1 chunk header")]
     ChunkHeaderChunkedFlagMissing,
 
     /// Encoding requires more chunks than the spec maximum (64).
-    #[error("encoding requires {needed} chunks; max is 64 per spec §9.8")]
+    ///
+    /// A SECOND CEILING, independent of the composer's slot and path limits
+    /// (F-515). This one is a function of the encoded SIZE — the keys, their
+    /// origins and every lock operand — so a policy that passes every documented
+    /// composer limit can still land here, and it lands here at `encode`, after
+    /// the operator has chosen both the shape and the keys. The message names
+    /// the levers because "too big" alone leaves them guessing which of three
+    /// things to change.
+    #[error(
+        "encoding requires {needed} chunks; max is 64 per spec §9.8. \
+         This ceiling is on the encoded SIZE, not the slot count, so it is not \
+         implied by the composer's limits: reduce the number of keys, shorten \
+         their origin paths, or drop a spend path"
+    )]
     ChunkCountExceedsMax {
         /// Number of chunks needed.
         needed: usize,
@@ -356,6 +392,60 @@ pub enum Error {
         reserved_bits: u8,
     },
 
+    /// Two `@N` slots carry the SAME key AND the same use-site, so they
+    /// derive an identical child at every address index.
+    ///
+    /// The policy reads as k-of-n and is satisfiable by fewer parties than it
+    /// names: with one key seated twice, its holder can produce two of the
+    /// required signatures alone. Legal script, misleading wallet.
+    ///
+    /// The comparison is the 65-byte `chain code ‖ compressed pubkey` PLUS the
+    /// use-site. Not the fingerprint, which identifies a MASTER rather than a
+    /// key and would refuse the legitimate multi-account cosigner; not the
+    /// base58 xpub, which carries depth/parent metadata that differs between
+    /// two sources of the same key. And not the key alone: the same xpub at
+    /// two different multipath branches derives DIFFERENT children at every
+    /// index, which is a different wallet, not a duplicate. Measured —
+    /// `<0;1>` and `<2;3>` over one xpub give different addresses.
+    #[error(
+        "@{a} and @{b} carry the same key at the same use-site: this policy names \
+         {n} cosigners but one of them holds two of the seats"
+    )]
+    DuplicateKeySlots {
+        /// The lower placeholder index of the duplicated pair.
+        a: u8,
+        /// The higher placeholder index.
+        b: u8,
+        /// How many `@N` slots the policy declares.
+        n: u8,
+    },
+
+    /// Two `@N` slots declare the SAME master fingerprint and the SAME
+    /// origin path while carrying DIFFERENT xpubs. That is impossible:
+    /// BIP-32 is deterministic, so a `(fingerprint, path)` pair identifies
+    /// exactly one extended key.
+    ///
+    /// Detectable from the card alone — no seed, no network, no
+    /// derivation — which is why it is refused rather than warned about.
+    /// Nothing downstream can catch it: addresses derive from the xpubs a
+    /// card CARRIES, not from the origin it declares, so every address
+    /// check passes either way and the failure surfaces only when someone
+    /// asks a signer to find the key. See F-217.
+    #[error(
+        "@{a} and @{b} declare the same key origin ([{fingerprint}/{path}]) but different xpubs; \
+         one origin identifies exactly one key, so this card describes a wallet that cannot exist"
+    )]
+    OriginKeyContradiction {
+        /// The lower placeholder index of the conflicting pair.
+        a: u8,
+        /// The higher placeholder index of the conflicting pair.
+        b: u8,
+        /// The shared master fingerprint, hex.
+        fingerprint: String,
+        /// The shared origin path, rendered.
+        path: String,
+    },
+
     /// A `Pubkeys` TLV entry's 33-byte compressed-pubkey field (bytes
     /// 32..65 of the 65-byte xpub payload) failed to parse as a valid
     /// secp256k1 point. The 32-byte chain code prefix is unvalidated.
@@ -376,15 +466,16 @@ pub enum Error {
         idx: u8,
     },
 
-    /// `Descriptor::derive_address` was called with a `chain` index
-    /// outside the use-site multipath alt-count (or non-zero when no
-    /// multipath is present).
+    /// `Descriptor::derive_address` or `to_miniscript_descriptor` was called
+    /// with a `chain` index at or beyond the widest use-site multipath
+    /// alt-count across all keys (the baseline and every per-`@N` override;
+    /// a key with no multipath counts as 1).
     #[error("chain index {chain} out of range; use-site multipath alt-count is {alt_count}")]
     ChainIndexOutOfRange {
         /// The provided chain index.
         chain: u32,
-        /// The number of alternatives in the use-site multipath (`0` when
-        /// no multipath component is present).
+        /// The widest alt-count across all keys (`1` when no key has a
+        /// multipath component).
         alt_count: usize,
     },
 
@@ -408,6 +499,20 @@ pub enum Error {
         /// Free-form description of the underlying failure.
         detail: String,
     },
+
+    /// [`crate::to_miniscript::to_miniscript_descriptor`] /
+    /// [`crate::to_miniscript::to_miniscript_descriptor_multipath`] (the
+    /// network-less entry points) were called on a descriptor that carries a
+    /// wire-kind-1 (Liana unspendable) taproot internal key somewhere in its
+    /// tree. SPEC §2 step 5: the derived internal key's base58 prefix
+    /// (`xpub`/`tpub`) is network-dependent, and the network-less entry
+    /// points delegate to mainnet — silently rendering a mainnet xpub for a
+    /// testnet wallet is exactly the funds-safety defect this refusal
+    /// exists to prevent. Use the `_with_network` entry point instead.
+    #[error(
+        "a wire-kind-1 (Liana unspendable) internal key needs a network to render its derived xpub prefix; call the _with_network entry point instead of guessing mainnet"
+    )]
+    NetworkRequiredForUnspendable,
 
     /// Inside a `tr()` body, `is_nums = false` was paired with a `key_index`
     /// out of range (`key_index >= n`). Per SPEC v0.30 §7 + §11: the
@@ -453,6 +558,32 @@ pub enum Error {
         /// user-facing message; the field is retained for callers/tests that
         /// pin the code's `2t` parameter.
         bound: u8,
+    },
+
+    /// An `older()` value carrying bits that BIP-68 consensus IGNORES, so the
+    /// written number is not the delay that is enforced.
+    ///
+    /// BIP-68 reads only bit 31 (disable), bit 22 (units: blocks vs 512s) and
+    /// bits 0-15 (the value). Every other bit is discarded. `older(210000)`
+    /// therefore enforces `210000 & 0xFFFF` = 13392 blocks, and
+    /// `older(65536)` enforces ZERO — no timelock at all — while both
+    /// round-trip through this codec unchanged.
+    ///
+    /// Refused at encode because the artifact is engraved in metal: a plate
+    /// asserting a four-year lock the chain will release in three months is
+    /// a funds-safety defect, not a rendering one. A relative lock simply
+    /// cannot express a delay above 65535 blocks (or 65535 x 512s ~ 388 days);
+    /// use an absolute `after()` height instead.
+    #[error(
+        "older({written}) is not what consensus enforces: BIP-68 reads only the low 16 bits (and bit 22 for units), so this locks for {enforced} {units}, not {written}. A relative timelock cannot exceed 65535 {units} -- use an absolute after() height for longer delays"
+    )]
+    RelativeTimelockTruncated {
+        /// The value written in the descriptor.
+        written: u32,
+        /// What BIP-68 actually enforces.
+        enforced: u32,
+        /// "blocks" or "512-second units".
+        units: &'static str,
     },
 
     /// Encode-side cap (cycle-4 H6): a single codex32 string's data part
@@ -518,6 +649,73 @@ pub enum Error {
         /// Number of trailing pad bits inspected (1..=7).
         bits: usize,
     },
+
+    /// SPEC §6 row 1: a wire-kind-1 (Liana unspendable) `tr()` whose own
+    /// tap-script tree contains a `sortedmulti_a` leaf anywhere. Refused as
+    /// a belt against a port error: `MultiALeafScript` sorts the
+    /// *serialized derived* x-only keys when building the script, while §2's
+    /// recipe hashes the leaves' *account-level* 33-byte pubkeys in
+    /// unsorted, wire order — a port that feeds the already-sorted script
+    /// order into the recipe would silently diverge. `md encode` accepts a
+    /// `sortedmulti_a` leaf under any internal key, so this refusal is not
+    /// vacuous; cost is near-zero, since Liana itself emits `multi_a`, never
+    /// `sortedmulti_a`.
+    #[error(
+        "wire kind 1 (Liana unspendable internal key) with a sortedmulti_a leaf is refused: a \
+         correct implementation hashes the leaves' unsorted, wire-order pubkeys (SPEC §2), and a \
+         sortedmulti_a leaf is exactly the shape a sorting port error would silently diverge on"
+    )]
+    UnspendableWithSortedMultiA,
+
+    /// SPEC §6 row 2: a wire-kind-1 `tr()` whose use-site path is not the
+    /// canonical `<0;1>/*` form (`crate::use_site_path::UseSitePath::standard_multipath`).
+    /// Liana pairs multipath alternatives positionally (branch 0 = receive,
+    /// branch 1 = change); a use-site of e.g. `<2;3>` would have Liana
+    /// deriving from `0/i` while a use-site-following device derives from
+    /// `2/i` — two different wallets sharing one plate. Refusing is
+    /// narrower than reconciling the two conventions.
+    ///
+    /// F-638 (F-449 stage 2): `idx` names the placeholder when the divergence
+    /// is a per-key use-site OVERRIDE (`@idx` has its own path while the
+    /// shared use-site is canonical) -- otherwise the message would point
+    /// the operator at a shared field they can see is correct, with no
+    /// locator for the key that is wrong. `None` when the SHARED use-site
+    /// itself diverged. Message-only: the set of refused inputs is
+    /// unchanged.
+    #[error(
+        "wire kind 1 (Liana unspendable internal key) requires the canonical <0;1>/* use-site \
+         path{}; Liana pairs multipath alternatives positionally, so any other use-site derives a \
+         different wallet than the one this card's addresses would show",
+        use_site_locator(*.idx)
+    )]
+    UnspendableUseSiteNotCanonical {
+        /// The placeholder whose per-key override diverged, or `None` when
+        /// the shared use-site path did.
+        idx: Option<u8>,
+    },
+
+    /// SPEC §6 row 4: a wire-kind-1 internal key found on a `tr()` node that
+    /// is not the descriptor's own root (e.g. `wsh(tr(...))`). The internal
+    /// key of a `tr()` nested inside `sh`/`wsh` is not the descriptor's
+    /// internal key, so a "derived unspendable key" has no meaning there —
+    /// there is no wallet-level taproot output for it to describe.
+    #[error(
+        "wire kind 1 (Liana unspendable internal key) is only meaningful on the descriptor's \
+         root tr(); found nested under an outer wrapper, where it has no meaning"
+    )]
+    UnspendableNotRootTr,
+}
+
+/// `Error::UnspendableUseSiteNotCanonical`'s locator (F-638): empty for the
+/// shared use-site, a named placeholder for a per-key override.
+fn use_site_locator(idx: Option<u8>) -> String {
+    match idx {
+        None => String::new(),
+        Some(i) => format!(
+            " at every key, and @{i} carries its own different use-site path (the shared \
+             use-site is canonical; @{i}'s override is what diverged)"
+        ),
+    }
 }
 
 #[cfg(test)]

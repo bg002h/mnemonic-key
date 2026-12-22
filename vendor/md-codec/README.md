@@ -13,17 +13,11 @@ shared derivation path, and (in future versions) cosigner xpubs.
 > parses under BIP 388 + BIP 379; whether the policy is signable on a
 > particular hardware signer is a separate concern handled by your wallet
 > software and your signer's firmware. **You are responsible for ensuring
-> your policy is signable on your target signer.** Callers who want
-> opt-in signer-aware validation can either:
->
-> - call `bytecode::encode::validate_tap_leaf_subset_with_allowlist(ms, &allowlist, leaf_index)`
->   directly with their own operator allowlist, or
-> - depend on the sibling [`md-signer-compat`](../md-signer-compat/) crate
->   (v0.7.0+) for named hardware-signer subsets (`COLDCARD_TAP`, `LEDGER_TAP`)
->   plus a `validate_tap_tree(subset, tap_tree)` walker that threads
->   DFS-pre-order leaf indices through each per-leaf check.
->
-> See the BIP draft §"Signer compatibility (informational)" for the full framing.
+> your policy is signable on your target signer.** This crate ships no
+> signer-subset validator (there is no `md-signer-compat` crate in this
+> workspace); a caller that wants one checks the policy itself, above
+> md-codec. See the BIP draft §"Signer compatibility (informational)" for the
+> full framing.
 
 See the [BIP draft](../../bip/bip-mnemonic-descriptor.mediawiki) for
 the format specification and the
@@ -46,39 +40,45 @@ reference, network-selection notes, and feature flags.
 
 ## Quickstart
 
-Add to `Cargo.toml`:
+md-codec is ahead of crates.io: the newest published release there is
+0.42.0, so `md-codec = "0.49"` does not resolve. Depend on a release tag from
+git instead, and repeat this workspace's `miniscript` patch, because a
+dependency's `[patch.crates-io]` does not apply to your workspace and the
+default `derive` feature does not compile against crates.io miniscript
+(no `Descriptor::derive_at_index`, no `Terminal::SortedMulti`/`SortedMultiA`):
 
 ```toml
 [dependencies]
-md-codec = "0.32"
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.50.0" }
+
+[patch.crates-io]
+miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
 ```
 
-Encode a wallet policy and decode it back:
+Take the `miniscript` rev from this repository's root `Cargo.toml` at the tag
+you pin. The sibling consumers (mnemonic-toolkit, mnemonic-engrave,
+mnemonic-refugium) pin md-codec by git rev the same way.
+
+Decode an engraved md1 card and encode it back:
 
 ```rust
-use std::str::FromStr;
-use md_codec::{decode, encode, DecodeOptions, EncodeOptions, WalletPolicy};
+use md_codec::{decode_md1_string, descriptor_to_template, encode_md1_string};
 
-let policy = WalletPolicy::from_str("wsh(pk(@0/**))")?;
-let backup = encode(&policy, &EncodeOptions::default())?;
+// A single-string card: `wpkh(@0/<0;1>/*)` with origin m/84'/0'/0'.
+let card = "md1pqpm6jzzqqvqlqvrt6fr6t3wd";
+let descriptor = decode_md1_string(card)?;
+println!("template: {}", descriptor_to_template(&descriptor)?);
 
-// `backup.chunks` holds 1+ codex32-derived strings ready to engrave.
-println!("Policy ID: {}", backup.policy_id_words);
-for (i, chunk) in backup.chunks.iter().enumerate() {
-    println!("chunk {i}: {}", chunk.raw);
-}
-
-// Decode round-trip:
-let inputs: Vec<&str> = backup.chunks.iter().map(|c| c.raw.as_str()).collect();
-let result = decode(&inputs, &DecodeOptions::new())?;
-assert_eq!(result.policy.to_canonical_string(), policy.to_canonical_string());
-# Ok::<(), md_codec::Error>(())
+// Encoding is canonical: the decoded descriptor re-encodes to the same card.
+assert_eq!(encode_md1_string(&descriptor)?, card);
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-For the full module-level overview (pipeline diagram, type-state graph,
-two-PolicyId story, scope), see the [crate-level rustdoc][rustdoc-crate].
-
-[rustdoc-crate]: https://docs.rs/md-codec
+The crate-level rustdoc summarises the wire format and lists the modules;
+the normative format is the [BIP draft](../../bip/bip-mnemonic-descriptor.mediawiki).
+Build the rustdoc for this version locally with
+`cargo doc -p md-codec --no-deps --open` (docs.rs has only the crates.io
+releases).
 
 ## BCH error correction (v0.34.0+)
 
@@ -88,13 +88,16 @@ errors per chunk) before the standard decode pipeline. Use it when a
 backup card may have a small number of damaged characters:
 
 ```rust
-use md_codec::{decode_with_correction, CorrectionDetail};
+use md_codec::decode_with_correction;
 
-let inputs = vec!["md1q...", "md1q..."]; // possibly-corrupted chunks
+// The card above with one character damaged (`jzzq` engraved as `jz2q`).
+let inputs = ["md1pqpm6jz2qqvqlqvrt6fr6t3wd"];
 let (descriptor, corrections) = decode_with_correction(&inputs)?;
 for c in &corrections {
     println!("chunk {} pos {}: {:?} -> {:?}", c.chunk_index, c.position, c.was, c.now);
 }
+assert_eq!(corrections.len(), 1);
+assert_eq!(md_codec::encode_md1_string(&descriptor)?, "md1pqpm6jzzqqvqlqvrt6fr6t3wd");
 # Ok::<(), md_codec::Error>(())
 ```
 
@@ -111,12 +114,8 @@ the `t=4` correction capacity, the call returns
 `Error::TooManyErrors { chunk_index, bound: 8 }` and no partial
 result is emitted (the failing chunk's index is named for diagnostics).
 
-**v0.34.0 limitation — chunked-form only:** `decode_with_correction`
-integrates via `chunk::split` + `chunk::reassemble`, which require
-chunked-form md1 input. Non-chunked single-string md1 (the form
-emitted by plain `encode` for small payloads) is rejected; use the
-standard `decode` for read-only inspection. Tracked at
-`design/FOLLOWUPS.md` `md-codec-decode-with-correction-supports-non-chunked-md1`.
+A single non-chunked md1 string (the form plain `encode` emits for small payloads) is corrected the same way
+(md-codec v0.35.0+).
 
 ## Cargo features
 
@@ -127,13 +126,24 @@ standard `decode` for read-only inspection. Tracked at
 md-codec became library-only at v0.16.0; the original CLI features
 (`cli`, `cli-compiler`, `json`) moved to the sibling `md-cli` crate.
 The `derive` feature was added at v0.32.0 — pure-codec consumers who
-don't need address derivation can opt out with `default-features = false`:
+don't need address derivation can opt out with `default-features = false`.
+Without `derive`, md-codec does not depend on `miniscript`, so the
+`[patch.crates-io]` line above is not needed:
 
 ```toml
 [dependencies]
-md-codec = { version = "0.32", default-features = false }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.50.0", default-features = false }
 ```
+
+Without `derive`, `policy_shape` never reports `complete = true` and
+`skeleton` never returns a key: it returns `SkeletonError::KeysDoNotExpand`
+for a card whose keys do not expand (that check runs first), and
+`SkeletonError::NotMiniscript` otherwise. The miniscript type rule a
+summary depends on needs `miniscript`, so no policy gets a spend-path
+summary or a coordinator key in that build.
 
 ## License
 
-MIT License — see [`../../LICENSE`](../../LICENSE).
+Dual-licensed, at your option, under the MIT License or the Unlicense
+(SPDX `MIT OR Unlicense`) — see [`../../LICENSE`](../../LICENSE) and
+[`../../UNLICENSE`](../../UNLICENSE).

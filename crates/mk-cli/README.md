@@ -35,40 +35,6 @@ sign. `stub_only` means membership is unknown even if `ok` is true.
 A bare `--policy-id-stub` creates no entry. The field is absent without
 `--from-md1`. Treat a missing result as unknown.
 
-## Binding to an md1 card at wire version 8
-
-`mk encode --from-md1` and `--from-md1-set` decode the md1 card with md-codec
-0.42.0, the newest md-codec on crates.io, which reads md1 **wire version 4
-only**. A version-8 md1 card (a taproot policy with Liana's unspendable internal
-key, minted by `md compose --unspendable liana` and `md encode`) is refused:
-
-```text
-error: md1 input rejected: wire-format version mismatch: got 8, expected 4
-```
-
-To bind such a card, compute its stub with `md` and pass it with
-`--policy-id-stub`. The stub is the first 4 bytes of the card's identity, and
-which identity depends on the card's form (`docs/MK_CODEC_RUST_API.md`,
-"Cross-binding with md-codec"). `md inspect <md1 strings>` prints both:
-
-- `wallet-policy-mode: true` (a keyed card): the stub is
-  `wallet-policy-id-fingerprint` without its `0x`.
-- `wallet-policy-mode: false` (a keyless template): the stub is the first 8 hex
-  characters of `wallet-descriptor-template-id`. (The
-  `wallet-policy-id-fingerprint` line is **not** the stub here.)
-
-```sh
-md inspect md1crfd...   # wallet-policy-mode: false
-                        # wallet-descriptor-template-id: 8bf33586b29f...
-mk encode --xpub xpub6DXu... --origin-fingerprint 73c5da0a \
-  --origin-path "m/48'/0'/0'/2'" --policy-id-stub 8bf33586
-```
-
-`--policy-id-stub` is not checked against the policy: unlike `--from-md1`, it
-does not verify that the key is one of the card's cosigners or that its origin
-agrees. Check that yourself (`md inspect` lists the card's origins)
-before engraving.
-
 ## License
 
 Dual-licensed, at your option, under the MIT License or the Unlicense (SPDX

@@ -5,13 +5,22 @@
 //!
 //! [bip388]: https://github.com/bitcoin/bips/blob/master/bip-0388.mediawiki
 //!
-//! v0.30 wire format: bit-aligned payload, sparse per-`@N` TLV overrides,
-//! 5-bit single-payload header (4-bit version=4 + `divergent_paths` flag),
-//! 6-bit bytecode tag space, decoder auto-dispatch between single and chunked
-//! payloads via the first 5-bit symbol's bit 0, symbol-aligned codex32
-//! wrapping with HRP `"md"`. See `design/SPEC_v0_30_wire_format.md` for the
-//! normative spec.
+//! Wire format, version 1: bit-aligned payload, sparse per-`@N` TLV
+//! overrides, 7-bit single-payload header (5-bit version, chunk flag 0,
+//! `divergent_paths` flag), 6-bit bytecode tag space, symbol-aligned codex32
+//! wrapping with HRP `"md"`. The bit after the version tells a chunk from a
+//! single card. See `design/VERSIONS.md` for the version rule.
+//!
+//! The decoder reads version 1 and refuses every other version and every
+//! field it does not know.
+//!
+//! For **new wallet backups** enable `derive` and use
+//! `md_codec::authoring::{pack_account_key, encode_md1_string, split}`.
+//! The original low-level writers apply wire admission only and remain
+//! available without miniscript for compatibility with existing callers.
 
+#[cfg(feature = "derive")]
+pub mod authoring;
 pub mod bch;
 pub mod bch_decode;
 
@@ -20,19 +29,25 @@ pub mod canonical_origin;
 pub mod canonicalize;
 pub mod chunk;
 pub mod codex32;
+pub mod compose;
+pub mod coordinator;
 pub mod decode;
 pub mod derive;
+#[cfg(feature = "derive")]
+pub mod descriptor_route;
 pub mod encode;
 pub mod error;
 pub mod header;
 pub mod identity;
-mod nums;
+pub mod nums;
 pub mod origin_path;
 pub mod phrase;
+pub mod policy_shape;
 // The `@N`-template renderer is pure AST string-walking (no miniscript/derive
 // dependency); it sources the NUMS H-point from the ungated `nums` module, so
 // it is unconditional — available with or without the `derive` feature.
 pub mod render;
+pub mod skeleton;
 pub mod tag;
 pub mod test_vectors;
 pub mod tlv;
@@ -45,14 +60,14 @@ pub mod varint;
 
 pub use canonicalize::canonicalize_placeholder_indices;
 pub use chunk::{
-    ChunkHeader, CorrectionDetail, decode_with_correction, derive_chunk_set_id, reassemble,
-    reassemble_with_opts, split,
+    ChunkHeader, CorrectionDetail, correct_chunks, decode_with_correction, derive_chunk_set_id,
+    reassemble, reassemble_with_opts, split, split_unadmitted,
 };
 pub use decode::{
     DecodeOpts, decode_md1_string, decode_md1_string_with_opts, decode_payload,
     decode_payload_with_opts,
 };
-pub use encode::{Descriptor, encode_md1_string, encode_payload};
+pub use encode::{Descriptor, encode_md1_string, encode_payload, encode_payload_unadmitted};
 pub use error::Error;
 pub use header::Header;
 pub use identity::{
@@ -67,4 +82,8 @@ pub use tlv::TlvSection;
 #[cfg(feature = "derive")]
 pub use to_miniscript::{
     has_hardened_use_site, to_miniscript_descriptor, to_miniscript_descriptor_multipath,
+    to_miniscript_descriptor_multipath_with_network, to_miniscript_descriptor_with_network,
 };
+
+#[cfg(any(test, doctest))]
+mod readme_doctests;

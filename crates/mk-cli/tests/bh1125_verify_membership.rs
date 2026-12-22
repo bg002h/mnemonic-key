@@ -24,20 +24,20 @@ const X1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHq
 const X2: &str = "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR";
 const V2_84_MAIN: &str = "xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a";
 /// Keyless `wpkh` template, stub 559e64b2.
-const TPL: &str = "md1yqpqqxzq2qwfv8urt848e";
+const TPL: &str = "md1pqqgqpssfl2l33x0yhyr7";
 /// Keyed `wsh(multi(2,@0,@1))`, stub 38bd7cec: @0 `[73c5da0a/48'/0'/0'/2']X0`,
 /// @1 `[aabbccdd/48'/0'/0'/2']X1`. Complete key list.
 const A: [&str; 4] = [
-    "md1fj5r4pspq2tvyyy4qqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapguu6w2y2jygprc",
-    "md1fj5r4psf875x67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e2wnj3gvx34m0wnt",
-    "md1fj5r4pshsdlkvt6f6cthyl98xtqcj3lluycagp8vv3nmlgam2ug04zw29zsq0u7st858yuyz646z0r98kyg",
-    "md1fj5r4pslq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhaccqrfrshqj9459eg",
+    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
+    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
+    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
+    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
 ];
 /// Sparse keyed policy, stub 3a7f6520: @0 `[73c5da0a]X0`, @1 unkeyed.
 const SPARSE: [&str; 3] = [
-    "md1fmpkgpqpq2tvyyy4qqxppsg2z6zw0za5zs4gy4m5rru59s2su80aq5sat59s7xnghe",
-    "md1fmpkgpq09q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhs8mg2jx2us05u6",
-    "md1fmpkgpqkumapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jjqgknzrt66ggpxt",
+    "md1phfdfqsqypfdsssj5qqcyxppgtgfeutks2z4qjhwsv0jskp2rsalste8t7q4ug6lc9",
+    "md1phfdfqsxu5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7cflapwe20dhlce",
+    "md1phfdfqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72gmypvsn5w37vsc",
 ];
 
 const UNDECIDED: &str = "only its stub was compared";
@@ -211,10 +211,10 @@ fn stub_mismatch_unchanged() {
 
 /// Existing keyed-policy fixture with omitted origins in bh1119_keyed_policy.rs.
 const ELIDED: [&str; 4] = [
-    "md1fwlhkpspqggqpsgvzzshs3eutks264w7vm52uzfwaqcl9pvz58pmltjs9tjrg0g2z0agqv9emggu04pqgg",
-    "md1fwlhkpsw67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20urqdw3qtwekpkf7e",
-    "md1fwlhkpsh7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunhqpxvxsstm2usu6",
-    "md1fwlhkpscrmrwqjfp99zcyrd98kjcu8vgdtu6gt04upy3z0n8ek4aj5kk9satjt7uvlfas3hpkyv6wk",
+    "md1p6exgqcqyppqqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapgfl4qfc9rz7fun3ljt",
+    "md1p6exgqcymtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9flsgykya2c8r5dns9",
+    "md1p6exgqc2lmx9ayav9mj0jnn9svfgll7zvw5qnkxgeal5wa4wy86389z3gq870g9n6rjwcwymn7ze269dn3",
+    "md1p6exgqcwq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3sxfhltklhr5l70",
 ];
 
 // JSON readers must distinguish the scope of the check, without relying on stderr.

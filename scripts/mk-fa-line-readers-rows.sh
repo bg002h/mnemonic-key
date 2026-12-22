@@ -42,8 +42,8 @@ cd "$WORK"
 X0=xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf
 X1=xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk
 X84=xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a
-A=md1yqpqqxzq2qwfv8urt848e
-B=md1ypfdsssj5qqcyxppggah9rg9v9gjh4
+A=md1pqqgqpssfl2l33x0yhyr7
+B=md1pq2tvyyy4qqxppsg2l3zya7xsu4njw
 R0="[73c5da0a/48'/0'/0'/2']$X0"
 R1="[73c5da0a/48'/0'/1'/2']$X1"
 BOM=$'\xef\xbb\xbf'
@@ -71,10 +71,10 @@ put s_trailing_cr.txt "$A$LF$B$CR"
 put s_crlf.txt       "$A$CR$LF$B$CR$LF"
 put s_nel_comment.txt "# note$NEL$A$LF$B$LF"
 # A four-chunk keyed policy (from_md1_set.rs KEYED_POLICY_A) and a cosigner of it (V1).
-KA=(md1fj5r4pspq2tvyyy4qqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapguu6w2y2jygprc
-    md1fj5r4psf875x67p5s3wem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e2wnj3gvx34m0wnt
-    md1fj5r4pshsdlkvt6f6cthyl98xtqcj3lluycagp8vv3nmlgam2ug04zw29zsq0u7st858yuyz646z0r98kyg
-    md1fj5r4pslq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhaccqrfrshqj9459eg)
+KA=(md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu
+    md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k
+    md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77
+    md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4)
 put c_plain.txt "$(printf '%s\n' "${KA[@]}")$LF"
 put c_bom.txt   "$BOM$(printf '%s\n' "${KA[@]}")$LF"
 ENC_V1=(encode --xpub "$X0" --origin-fingerprint 73c5da0a --origin-path "m/48'/0'/0'/2'")

@@ -18,7 +18,10 @@ path = "src/main.rs"
 
 [dependencies]
 mk-codec = { path = "../mk-codec", version = "0.7.0" }
-# F-127 cycle: bumped to md-codec 0.42.0, the primary's current version.
+# A git pin (R48) until md-codec 0.50.0 is on crates.io, then the version alone.
+# The notes below are history.
+#
+# F-127 cycle: bumped to md-codec 0.42.0, then the primary's current version.
 #
 # At 0.34.0 this CLI could not read a CHUNKED md1 at all -- every chunk was
 # refused with "wire-format version mismatch: got 9, expected 4", because a
@@ -31,7 +34,7 @@ mk-codec = { path = "../mk-codec", version = "0.7.0" }
 # Earlier note, kept: the v0.4.1 cycle bumped from 0.32.1 to 0.34.0, and the
 # from_md1_derivation fixture was regenerated against 0.34.0's canonical
 # pkh_basic.phrase.txt.
-md-codec = { version = "0.42.0", default-features = false }
+md-codec = { version = "0.50.0", git = "https://github.com/bg002h/descriptor-mnemonic", rev = "f7d79b453b8c915e355913eb64b23a17eb447a9c", default-features = false }
 clap = { version = "4", features = ["derive"] }
 clap_mangen = "0.3"
 libc = "0.2"
@@ -70,7 +73,7 @@ mnemonic-io-lib = "0.1.3"
 
 [dev-dependencies]
 # Only the descriptor equivalence tests need address derivation.
-md-codec = { version = "0.42.0", default-features = false, features = ["derive"] }
+md-codec = { version = "0.50.0", git = "https://github.com/bg002h/descriptor-mnemonic", rev = "f7d79b453b8c915e355913eb64b23a17eb447a9c", default-features = false, features = ["derive"] }
 assert_cmd = "2"
 predicates = "3"
 tempfile = "3"
