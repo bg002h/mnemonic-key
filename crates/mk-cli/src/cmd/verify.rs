@@ -149,6 +149,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     // Decoded once: the stub feeds the comparison below, and the key list
     // feeds the membership and origin checks after it (mk#2).
     let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
+    crate::cmd::refuse_unread_md1_version(&from_md1)?;
     for md1 in group_md1_cards(&from_md1) {
         let policy = decode_md1_card(&md1)?;
         expected_stubs.push(policy.stub);

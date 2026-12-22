@@ -62,7 +62,7 @@ pub fn parse_derivation_path(s: &str) -> Result<DerivationPath> {
 /// single-string md1 rather than one chunk of a set.
 ///
 /// Reads the wire header directly instead of inferring from a failed decode:
-/// a chunk's first symbol carries `[version:4][chunked:1]`, and
+/// a chunk's header opens with `[version:5][chunked:1]`, and
 /// `ChunkHeader::read` refuses anything whose chunked-flag is clear. A string
 /// that is not a chunk therefore returns `None` here without being decoded,
 /// and a malformed string returns `None` too -- it is passed through to the
@@ -275,6 +275,29 @@ pub fn warn_corrections_applied(counts: &[(usize, usize)]) {
     );
 }
 
+pub fn refuse_unread_md1_version(values: &[String]) -> Result<()> {
+    // Every string's checksum, then every string's version, before the strings
+    // are grouped: a chunk of another version has no chunk header to group by
+    // (spec section 11: T1, whichever is first).
+    let Ok(unwrapped) = values
+        .iter()
+        .map(|s| md_codec::codex32::unwrap_string(s))
+        .collect::<std::result::Result<Vec<_>, _>>()
+    else {
+        return Ok(()); // the codec names the fault when the card is decoded
+    };
+    for (bytes, bits) in &unwrapped {
+        let mut r = md_codec::bitstream::BitReader::with_bit_limit(bytes, *bits);
+        let got = r.read_bits(5)? as u8;
+        if !md_codec::Header::is_supported_version(got) {
+            return Err(CliError::MdCodec(md_codec::Error::WireVersionMismatch {
+                got,
+            }));
+        }
+    }
+    Ok(())
+}
+
 /// Partition `--from-md1` values into CARDS, preserving first-appearance order.
 ///
 /// One `--from-md1` value is one md1 STRING, but one card may be several
@@ -377,17 +400,6 @@ pub struct KeyedSlot {
 /// -- so a short or doctored set is refused here rather than producing a stub
 /// from whatever chunks were present.
 pub fn decode_md1_card(card: &[&str]) -> Result<Md1Card> {
-    // Bug hunt 2026-11-25 mk#3: md-codec 0.42.0 truncated a non-ASCII character
-    // to a byte, so U+0171 read as `q` and a string the sibling `md` refused
-    // decoded as the card it aliases. The md-codec pinned now refuses it too;
-    // the check stays, with the same error.
-    for chunk in card {
-        if let Some(c) = chunk.chars().find(|c| !c.is_ascii()) {
-            return Err(CliError::MdCodec(md_codec::Error::Codex32DecodeError(
-                format!("character {c:?} not in codex32 alphabet"),
-            )));
-        }
-    }
     let descriptor = match card {
         [single] if md1_chunk_set_id(single).is_none() => md_codec::decode_md1_string(single)?,
         chunks => md_codec::reassemble(chunks)?,

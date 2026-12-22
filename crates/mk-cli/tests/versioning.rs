@@ -319,3 +319,53 @@ fn versioning_mk_reads_new_md1() {
         }
     }
 }
+
+/// Every order of the strings: six for a set of three.
+fn orders(strings: &[String]) -> Vec<Vec<String>> {
+    if strings.len() <= 1 {
+        return vec![strings.to_vec()];
+    }
+    let mut all = Vec::new();
+    for i in 0..strings.len() {
+        let mut rest = strings.to_vec();
+        let first = rest.remove(i);
+        for mut order in orders(&rest) {
+            order.insert(0, first.clone());
+            all.push(order);
+        }
+    }
+    all
+}
+
+/// Spec section 9 (R59) and section 11: `md1` strings of a set with versions 1
+/// and 2 give T1 for 2, whichever is first; a set whose content has another
+/// version names both numbers. Both are refused with exit 2 and no stdout.
+#[test]
+fn versioning_mk_md1_set_versions() {
+    let good = [MD1.to_string()];
+    let (code, out, err) = mk_with_md1("encode", &[], &good);
+    assert_eq!(code, 0, "{err}");
+    let card = printed(&out);
+    for id in ["md1-version-mixed", "md1-content-version-2"] {
+        let line = VECTORS
+            .lines()
+            .find(|l| l.split('\t').next() == Some(id))
+            .unwrap();
+        let f: Vec<&str> = line.split('\t').collect();
+        let md1: Vec<String> = f[3].split(',').map(str::to_string).collect();
+        let all = orders(&md1);
+        assert_eq!(all.len(), 6, "{id}");
+        for (n, order) in all.iter().enumerate() {
+            for (verb, extra) in [("encode", &[][..]), ("verify", &card[..])] {
+                let (code, out, err) = mk_with_md1(verb, extra, order);
+                assert_eq!(code, 2, "{id} {n} {verb}: {err}");
+                assert_eq!(out, "", "{id} {n} {verb}");
+                assert_eq!(
+                    err,
+                    format!("error: md1 input rejected: {}\n", f[4]),
+                    "{id} {n} {verb}"
+                );
+            }
+        }
+    }
+}

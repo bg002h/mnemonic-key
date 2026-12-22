@@ -255,10 +255,11 @@ fn mk_codec_class(e: &mk_codec::Error) -> u8 {
 
 /// The §3 class of an md-codec error (spec R13), as md itself classes it.
 /// Every variant is named, with no wildcard, so a new `md_codec::Error`
-/// fails to compile until it is placed. Two are reachable only through a
-/// bug (101): mk checks its md1 input is non-empty before reassembly
-/// (`ChunkSetEmpty`), and the codec never builds `Codex32EncodeError` on
-/// decode. Every other one is an md1 that is wrong (2).
+/// fails to compile until it is placed. Three are reachable only through a
+/// bug (101): mk calls no entry point that needs a network
+/// (`NetworkRequiredForUnspendable`), checks its md1 input is non-empty
+/// before reassembly (`ChunkSetEmpty`), and the codec never builds
+/// `Codex32EncodeError` on decode. Every other one is an md1 that is wrong (2).
 fn md_codec_class(e: &md_codec::Error) -> u8 {
     use md_codec::Error as E;
     match e {
