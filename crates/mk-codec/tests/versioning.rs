@@ -94,3 +94,24 @@ fn versioning_mk_bip_text() {
         assert!(BIP.contains(sentence), "{sentence}");
     }
 }
+
+/// R16: every string's version is read before any string's other fields.
+#[test]
+fn versioning_mk_every_version_before_any_field() {
+    use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
+    // Version 0, string type 2: a bad field in the first string.
+    let mut data = vec![0u8, 2];
+    data.extend(bytes_to_5bit(&[0u8; 8]));
+    let bad_type = encode_5bit_to_string(&data).unwrap();
+    let unread = VECTORS
+        .lines()
+        .find(|l| l.starts_with("mk1-version-2-set\t"))
+        .and_then(|l| l.split('\t').nth(3))
+        .and_then(|s| s.split(',').next())
+        .unwrap();
+    let err = mk_codec::decode(&[&bad_type, unread]).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "mk1 version 2 is not one this release reads (it reads 0)"
+    );
+}

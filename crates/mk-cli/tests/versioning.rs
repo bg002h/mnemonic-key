@@ -184,6 +184,11 @@ fn mk_repair_of_a_clean_unread_set_is_a_plain_refusal() {
         "{err}"
     );
     assert!(t6(&err).is_empty(), "{err}");
+    // R22: the usual beginning, as `mk decode` says it.
+    assert_eq!(
+        err.lines().next(),
+        mk("decode", &r.strings).2.lines().next()
+    );
 }
 
 /// A string-header type that is not 0 or 1 (T4). No vector row has one.
@@ -205,4 +210,40 @@ fn mk_repair_of_a_set_with_another_content_version_says_corrected_but() {
     let mut damaged = r.strings.clone();
     damaged[0] = damage(&damaged[0], 20);
     repaired_but(&damaged, &r.strings, r.sentence).unwrap();
+}
+
+/// One payload symbol changed and the checksum made again: what a wrong
+/// correction leaves behind.
+fn miscorrected(s: &str, at: usize) -> String {
+    let mut data = mk_codec::string_layer::decode_string(s)
+        .unwrap()
+        .data()
+        .to_vec();
+    data[at] ^= 1;
+    encode_5bit_to_string(&data).unwrap()
+}
+
+/// R29: one unread string in the batch does not turn off the check of the
+/// read set beside it.
+#[test]
+fn versioning_repair_complete_group_still_checked() {
+    let good = row("mk1-ok-set").strings;
+    let unread = row("mk1-version-2-set").strings[0].clone();
+    let sentence = "mk1 version 2 is not one this release reads (it reads 0)";
+
+    let mut bad = good.clone();
+    bad[0] = damage(&miscorrected(&good[0], 40), 20);
+    let (code, out, alone) = mk("repair", &bad);
+    assert_eq!((code, out.as_str()), (2, ""), "{alone}");
+    bad.push(damage(&unread, 20));
+    let (code, out, err) = mk("repair", &bad);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert_eq!(err, alone);
+
+    let mut typed = good.clone();
+    typed[0] = damage(&good[0], 20);
+    typed.push(damage(&unread, 20));
+    let mut corrected = good.clone();
+    corrected.push(unread);
+    repaired_but(&typed, &corrected, sentence).unwrap();
 }

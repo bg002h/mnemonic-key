@@ -379,6 +379,20 @@ mod tests {
         encode_5bit_to_string(&data_5bit).expect("synthetic singlestring encode")
     }
 
+    /// R12: the single-string writer path, which no card is short enough to
+    /// reach through [`encode`]. The expected string is built from the header
+    /// symbols of version 0, type 0, written out here.
+    #[test]
+    fn versioning_mk_single_string_unchanged() {
+        let bytecode = [0x04u8; 40];
+        let mut data_5bit = vec![0u8, 0];
+        data_5bit.extend(bytes_to_5bit(&bytecode));
+        assert_eq!(
+            encode_bytecode_stream(&bytecode, None).unwrap(),
+            [encode_5bit_to_string(&data_5bit).unwrap()]
+        );
+    }
+
     #[test]
     fn decode_rejects_singlestring_then_chunked() {
         // Forward direction: first string carries a `SingleString` header,
