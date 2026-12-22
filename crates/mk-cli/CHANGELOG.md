@@ -14,7 +14,7 @@ Next release: 0.21.0
 ### Changed
 
 - **One version rule**: an unread version is named (`mk1 version <N> is not one this release reads (it reads 0)`), and so are a content version that differs from the strings', an unread type and set reserved bits.
-- `mk repair`: a corrected string that the rule refuses is printed with one stderr line `repair: corrected, but ...` and exit 22, and the set is not put together; with nothing corrected the refusal is exit 2 with nothing on stdout.
+- `mk repair`: a corrected string that the rule refuses is printed with one stderr line `repair: corrected, but ...` and exit 22, and its set is not put together; a set among the strings that are read is still checked, and refused with nothing printed when it does not fit. With nothing corrected the refusal is exit 2 with nothing on stdout, in the codec's own words.
 
 ## [0.20.0] — 2026-12-14
 
