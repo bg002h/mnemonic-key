@@ -35,6 +35,8 @@ sign. `stub_only` means membership is unknown even if `ok` is true.
 A bare `--policy-id-stub` creates no entry. The field is absent without
 `--from-md1`. Treat a missing result as unknown.
 
+`--policy-id-stub` is not checked against the policy: unlike `--from-md1`, it does not verify that the key is one of the card's cosigners or that its origin agrees.
+
 ## License
 
 Dual-licensed, at your option, under the MIT License or the Unlicense (SPDX
