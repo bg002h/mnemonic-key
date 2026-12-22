@@ -1,0 +1,208 @@
+//! The one version rule for `mk1` (`SPEC_versioning_v0_1`, R16-R18, R26-R29,
+//! R59). Every string comes from the shared vector file, except the set of one
+//! type that the file has no row for.
+
+use std::process::Command;
+
+use assert_cmd::cargo::CommandCargoExt;
+use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
+
+const VECTORS: &str = include_str!("../../../testdata/version-rule.tsv");
+
+/// The exit status of a repair that used a correction and printed a string it
+/// does not read: 16 + 4 + 2.
+const REPAIRED_UNREAD: i32 = 22;
+
+struct Row {
+    id: &'static str,
+    result: &'static str,
+    strings: Vec<String>,
+    sentence: &'static str,
+    corrected: &'static str,
+}
+
+fn rows() -> Vec<Row> {
+    VECTORS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| {
+            let mut f = l.split('\t');
+            let id = f.next()?;
+            if f.next()? != "mk1" {
+                return None;
+            }
+            Some(Row {
+                id,
+                result: f.next()?,
+                strings: f.next()?.split(',').map(str::to_string).collect(),
+                sentence: f.next().unwrap_or(""),
+                corrected: f.next().unwrap_or(""),
+            })
+        })
+        .collect()
+}
+
+fn row(id: &str) -> Row {
+    rows().into_iter().find(|r| r.id == id).unwrap()
+}
+
+/// `mk <verb> <strings>`: (code, stdout, stderr).
+fn mk(verb: &str, strings: &[String]) -> (i32, String, String) {
+    let o = Command::cargo_bin("mk")
+        .unwrap()
+        .arg(verb)
+        .args(strings)
+        .output()
+        .unwrap();
+    (
+        o.status.code().unwrap(),
+        String::from_utf8_lossy(&o.stdout).into_owned(),
+        String::from_utf8_lossy(&o.stderr).into_owned(),
+    )
+}
+
+/// The strings `mk repair` printed, without its report lines.
+fn printed(stdout: &str) -> Vec<String> {
+    stdout
+        .lines()
+        .filter(|l| l.starts_with("mk1"))
+        .map(str::to_string)
+        .collect()
+}
+
+fn t6(stderr: &str) -> Vec<&str> {
+    stderr
+        .lines()
+        .filter(|l| l.contains("corrected, but"))
+        .collect()
+}
+
+fn codec_text(strings: &[String]) -> String {
+    let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
+    mk_codec::decode(&refs)
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default()
+}
+
+/// The codec says the sentence exactly; `mk decode` puts its usual beginning
+/// before it and nothing after it (R22), exit 2, nothing on stdout.
+fn refused(strings: &[String], sentence: &str) -> Result<(), String> {
+    let text = codec_text(strings);
+    if text != sentence {
+        return Err(format!("codec: {text}"));
+    }
+    let (code, out, err) = mk("decode", strings);
+    if code == 2 && out.is_empty() && err.lines().any(|l| l.ends_with(sentence)) {
+        Ok(())
+    } else {
+        Err(format!("mk decode: {code}: {}", err.trim()))
+    }
+}
+
+/// `mk repair` corrected a string that is then refused with `sentence`.
+fn repaired_but(damaged: &[String], corrected: &[String], sentence: &str) -> Result<(), String> {
+    let (code, out, err) = mk("repair", damaged);
+    let line = format!("mk: repair: corrected, but {sentence}");
+    let gone = ["correction UNVERIFIED", "is not an mk1 chunk"];
+    if code == REPAIRED_UNREAD
+        && printed(&out) == corrected
+        && t6(&err) == [line.as_str()]
+        && !gone.iter().any(|g| err.contains(g))
+    {
+        Ok(())
+    } else {
+        Err(format!("mk repair: {code}: {out}{}", err.trim()))
+    }
+}
+
+fn check(r: &Row) -> Result<(), String> {
+    match r.result {
+        "ok" => {
+            let (code, _, err) = mk("decode", &r.strings);
+            (code == 0).then_some(()).ok_or(err)
+        }
+        "version" | "mismatch" | "reserved" => refused(&r.strings, r.sentence),
+        "repair" => {
+            refused(&r.strings, r.sentence)?;
+            let corrected = [r.corrected.to_string()];
+            repaired_but(&r.strings, &corrected, r.sentence)?;
+            refused(&corrected, r.sentence)
+        }
+        other => Err(format!("unknown result {other}")),
+    }
+}
+
+#[test]
+fn versioning_mk_vectors() {
+    let rows = rows();
+    assert_eq!(rows.len(), 98);
+    let wrong: Vec<String> = rows
+        .iter()
+        .filter_map(|r| check(r).err().map(|e| format!("{}: {e}", r.id)))
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "{} wrong\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
+
+/// One data character changed.
+fn damage(s: &str, at: usize) -> String {
+    const ALPHABET: &str = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+    let mut c: Vec<char> = s.chars().collect();
+    let cur = ALPHABET.find(c[at]).unwrap();
+    c[at] = ALPHABET.as_bytes()[(cur + 7) % 32] as char;
+    c.into_iter().collect()
+}
+
+#[test]
+fn versioning_repair_unread_set() {
+    let r = row("mk1-version-1-set");
+    assert!(r.strings.len() > 1);
+    let mut damaged = r.strings.clone();
+    damaged[0] = damage(&damaged[0], 20);
+    repaired_but(
+        &damaged,
+        &r.strings,
+        "mk1 version 1 is not one this release reads (it reads 0)",
+    )
+    .unwrap();
+}
+
+/// A string that needed no correction: the plain refusal (R28). No plan row.
+#[test]
+fn mk_repair_of_a_clean_unread_set_is_a_plain_refusal() {
+    let r = row("mk1-version-1-set");
+    let (code, out, err) = mk("repair", &r.strings);
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(
+        err.lines()
+            .any(|l| l.ends_with("mk1 version 1 is not one this release reads (it reads 0)")),
+        "{err}"
+    );
+    assert!(t6(&err).is_empty(), "{err}");
+}
+
+/// A string-header type that is not 0 or 1 (T4). No vector row has one.
+#[test]
+fn mk_type_is_named() {
+    let mut data = vec![0u8, 2];
+    data.extend(bytes_to_5bit(&[0u8; 8]));
+    let s = vec![encode_5bit_to_string(&data).unwrap()];
+    let sentence = "mk1 type 2 is not one this release reads (it reads 0, 1)";
+    refused(&s, sentence).unwrap();
+    repaired_but(&[damage(&s[0], 8)], &s, sentence).unwrap();
+}
+
+/// A correction that ends in a content refusal of a whole chunk set (R26, T2):
+/// printed, where a set that does not reassemble is not. No plan row.
+#[test]
+fn mk_repair_of_a_set_with_another_content_version_says_corrected_but() {
+    let r = row("mk1-content-version-1");
+    let mut damaged = r.strings.clone();
+    damaged[0] = damage(&damaged[0], 20);
+    repaired_but(&damaged, &r.strings, r.sentence).unwrap();
+}

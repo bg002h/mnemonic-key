@@ -247,6 +247,7 @@ fn mk_codec_class(e: &mk_codec::Error) -> u8 {
         | E::CrossChunkHashMismatch
         | E::UnsupportedVersion(_)
         | E::ReservedBitsSet
+        | E::VersionDisagrees { .. }
         | E::InvalidPolicyIdStubCount
         | E::InvalidPathIndicator(_)
         | E::PathTooDeep(_)
@@ -343,6 +344,7 @@ pub(crate) fn mk_codec_error_kind(e: &mk_codec::Error) -> &'static str {
         mk_codec::Error::CrossChunkHashMismatch => "CrossChunkHashMismatch",
         mk_codec::Error::UnsupportedVersion(_) => "UnsupportedVersion",
         mk_codec::Error::ReservedBitsSet => "ReservedBitsSet",
+        mk_codec::Error::VersionDisagrees { .. } => "VersionDisagrees",
         mk_codec::Error::InvalidPolicyIdStubCount => "InvalidPolicyIdStubCount",
         mk_codec::Error::InvalidPathIndicator(_) => "InvalidPathIndicator",
         mk_codec::Error::PathTooDeep(_) => "PathTooDeep",

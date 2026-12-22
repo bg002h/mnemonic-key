@@ -83,7 +83,7 @@ fn repair_of_a_string_that_is_no_chunk_is_2_clean_and_22_corrected() {
         v["not_a_card"]["message"]
             .as_str()
             .unwrap()
-            .contains("not an mk1 chunk")
+            .contains("mk1 type 2 is not one this release reads (it reads 0, 1)")
     );
 }
 
