@@ -122,7 +122,14 @@ fn check(r: &Row) -> Result<(), String> {
             let (code, _, err) = mk("decode", &r.strings);
             (code == 0).then_some(()).ok_or(err)
         }
-        "version" | "mismatch" | "reserved" => refused(&r.strings, r.sentence),
+        "version" | "mismatch" | "kind" | "reserved" => refused(&r.strings, r.sentence),
+        // Refused with a text of before the version rule.
+        "any" => {
+            let (code, out, err) = mk("decode", &r.strings);
+            (code == 2 && out.is_empty() && !err.contains("is not one this release reads"))
+                .then_some(())
+                .ok_or(err)
+        }
         "repair" => {
             refused(&r.strings, r.sentence)?;
             let corrected = [r.corrected.to_string()];
@@ -136,7 +143,7 @@ fn check(r: &Row) -> Result<(), String> {
 #[test]
 fn versioning_mk_vectors() {
     let rows = rows();
-    assert_eq!(rows.len(), 98);
+    assert_eq!(rows.len(), 109);
     let wrong: Vec<String> = rows
         .iter()
         .filter_map(|r| check(r).err().map(|e| format!("{}: {e}", r.id)))
