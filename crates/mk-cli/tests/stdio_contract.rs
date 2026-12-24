@@ -40,6 +40,11 @@ fn row(id: &str) -> Out {
             (i == id).then_some(c)
         })
         .unwrap_or_else(|| panic!("no row {id}"));
+    run_cmd(cmd)
+}
+
+/// Run one command the way every row runs: the pins live here.
+fn run_cmd(cmd: &str) -> Out {
     let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_mk"));
     let dir = bin.parent().unwrap().to_path_buf();
     let path = format!(
@@ -64,6 +69,8 @@ fn row(id: &str) -> Out {
         // login shell can reset PATH and select an installed mk instead.
         .env("SHELL", "/bin/bash")
         .env_remove("BASH_ENV")
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -659,4 +666,43 @@ fn stdio_r77_leading_dash_tip_vectors_out() {
         r.stderr,
         tip_error(3, "--out", true, "mk vectors [OPTIONS]")
     );
+}
+
+/// stdio-pins-no-self-test: a row runs the build whatever the caller's shell
+/// carries. The test runs itself again with a fish `SHELL`, a `BASH_ENV`, an
+/// exported function and both displays set, and reads a row's environment.
+#[test]
+fn stdio_pins_no_self_test() {
+    const CHILD: &str = "MK_STDIO_PINS_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let r = run_cmd(
+            "echo \"$SHELL ${DISPLAY-unset} ${WAYLAND_DISPLAY-unset}\"; type -t mk; command -v mk",
+        );
+        assert_eq!(
+            r.stdout,
+            format!(
+                "/bin/bash unset unset\nfile\n{}\n",
+                env!("CARGO_BIN_EXE_mk")
+            )
+        );
+        assert_eq!(r.stderr, "");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let bash_env = dir.path().join("bash-env");
+    std::fs::write(&bash_env, "echo BASH_ENV-ran >&2\n").unwrap();
+    let o = Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "stdio_pins_no_self_test", "--nocapture"])
+        .env(CHILD, "1")
+        .env("SHELL", "/usr/bin/fish")
+        .env("BASH_ENV", &bash_env)
+        .env("BASH_FUNC_mk%%", "() {  echo shadow\n}")
+        .env("DISPLAY", ":9")
+        .env("WAYLAND_DISPLAY", "wayland-9")
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(o.status.success(), "{out}{err}");
+    assert!(out.contains("1 passed"), "{out}");
 }

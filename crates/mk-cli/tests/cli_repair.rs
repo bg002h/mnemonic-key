@@ -8,8 +8,7 @@
 //!   4. `repair_hrp_mismatch_exits_2` — NO Levenshtein suggestion (single-HRP)
 //!   5. `repair_long_code_happy_path` — 108-data-part chunk corruption
 //!   6. `repair_stdin_input_via_dash`
-//!   7. `repair_json_envelope_shape` — schema byte-match with toolkit's
-//!      `RepairJson` (cross-CLI parser reuse)
+//!   7. `repair_json_envelope_shape` — mk schema 1, with distinct indexes
 //!
 //! Test fixtures generated inline via `mk_codec::encode` for self-contained
 //! reproducibility (mirrors the `round_trip.rs` idiom).
@@ -124,7 +123,7 @@ fn repair_one_substitution_exits_16() {
         "expected `# Repair report` header; got {stdout:?}"
     );
     assert!(
-        stdout.contains("mk1 chunk 0: 1 correction at position 5"),
+        stdout.contains("mk1 chunk 1: 1 correction at position 5"),
         "expected per-chunk correction line at position 5; got {stdout:?}"
     );
     assert!(
@@ -409,8 +408,7 @@ fn decode_json_xpub(chunks: &[&String]) -> String {
 // ──────────────────────────────────────────────────────────────────────────
 // Cell 7: JSON envelope shape — `--json <bad>` emits a `RepairJson`-shaped
 // envelope (schema_version=1, kind=mk1, corrected_chunks, repairs).
-// Schema byte-matches `mnemonic-toolkit/src/cmd/repair.rs::RepairJson`
-// (D27 cross-CLI parser reuse).
+// A partial set can present chunk 1 at input index 0.
 // ──────────────────────────────────────────────────────────────────────────
 #[test]
 fn repair_json_envelope_shape() {
@@ -435,7 +433,7 @@ fn repair_json_envelope_shape() {
     let envelope: serde_json::Value =
         serde_json::from_str(stdout.trim()).expect("stdout parses as JSON");
 
-    // Schema mirror: byte-match with toolkit's `RepairJson` shape.
+    // The added input_index field retains schema version 1.
     assert_eq!(
         envelope["schema_version"],
         serde_json::Value::String("1".into()),
@@ -462,7 +460,8 @@ fn repair_json_envelope_shape() {
         .expect("repairs must be a JSON array");
     assert_eq!(repairs.len(), 1, "one corrupted input → one repair entry");
     let r0 = &repairs[0];
-    assert_eq!(r0["chunk_index"], serde_json::Value::from(0u32));
+    assert_eq!(r0["chunk_index"], serde_json::Value::from(1u32));
+    assert_eq!(r0["input_index"], serde_json::Value::from(0u32));
     assert_eq!(
         r0["original_chunk"],
         serde_json::Value::String(corrupted.clone())
@@ -539,6 +538,25 @@ fn repair_corrected_single_string_that_fails_decode_exits_22() {
     assert!(
         !stderr.contains("reassemble"),
         "no set-reassembly wording for a non-chunked string; got {stderr:?}"
+    );
+}
+
+/// The label of a single-string group counts from 1, as the report does.
+#[test]
+fn repair_single_string_group_label_is_one_based() {
+    use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
+    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    let mut d = StringLayerHeader::SingleString {
+        version: VERSION_V0_1,
+    }
+    .to_5bit_symbols();
+    d.extend(bytes_to_5bit(&[0x00; 10])); // version 0 content, not a card
+    let valid = encode_5bit_to_string(&d).unwrap();
+    let out = run_repair(&[&flip_at(&valid, 5)]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("(string 1 of the input, a single string, not chunked)"),
+        "{stderr:?}"
     );
 }
 

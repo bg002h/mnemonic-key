@@ -73,6 +73,11 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
+      - name: Check fuzz/Cargo.lock is current
+        # cargo-fuzz takes no --locked, so the lock is checked first: a stale
+        # fuzz/Cargo.lock fails here instead of floating in the build.
+        working-directory: fuzz
+        run: cargo +nightly-2026-04-27 fetch --locked
       - name: Build all fuzz targets
         working-directory: fuzz
         # Pin the gnu target: on the runner cargo-fuzz otherwise defaults to
@@ -112,6 +117,11 @@ jobs:
         uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
+      - name: Check fuzz/Cargo.lock is current
+        # cargo-fuzz takes no --locked, so the lock is checked first: a stale
+        # fuzz/Cargo.lock fails here instead of floating in the build.
+        working-directory: fuzz
+        run: cargo +nightly-2026-04-27 fetch --locked
       - name: Smoke-run ${{ matrix.target }}
         working-directory: fuzz
         # Pin the gnu target (see the build job's note re: musl/ASan).

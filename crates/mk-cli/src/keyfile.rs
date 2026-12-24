@@ -36,7 +36,7 @@
 
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 
-use crate::cmd::{parse_derivation_path, parse_fingerprint, parse_xpub_normalized};
+use crate::cmd::{parse_fingerprint, parse_xpub_normalized};
 use crate::error::{CliError, Result};
 
 /// One cosigner key: an xpub plus the origin it was derived at.
@@ -56,11 +56,11 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
         return Err(crate::slip132::private_key_refusal());
     }
     let usage = || {
-        CliError::Invalid(format!(
+        CliError::Invalid(
             "expected BIP-380 origin notation `[fingerprint/path]xpub`; this record \
-             ({} characters) does not have that shape (the record is not shown)",
-            s.chars().count()
-        ))
+             does not have that shape (the record is not shown)"
+                .into(),
+        )
     };
 
     let rest = s.strip_prefix('[').ok_or_else(usage)?;
@@ -105,11 +105,20 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
                 .into(),
         )
     })?;
-    let path = parse_derivation_path(&format!("m/{path_rest}")).map_err(|_| {
-        CliError::Invalid(
-            "the record's origin derivation path does not parse (the record is not shown)".into(),
-        )
-    })?;
+    let path = format!("m/{path_rest}")
+        .parse::<DerivationPath>()
+        .map_err(|e| {
+            // The parser's out-of-range reason quotes the number; the others
+            // are fixed text.
+            let reason = match e {
+                bitcoin::bip32::Error::InvalidChildNumber(_) => String::new(),
+                e => format!(": {e}"),
+            };
+            CliError::Invalid(format!(
+                "the record's origin derivation path does not parse (the record is not \
+                 shown){reason}"
+            ))
+        })?;
     let xpub = parse_xpub_normalized(xpub_str, Some(&path))?;
     Ok(KeyRecord {
         fingerprint,
@@ -222,12 +231,11 @@ pub(crate) enum LineOffence {
     Break(&'static str),
 }
 
-/// The one input-encoding rule of both line readers (B1,
-/// FIX_mk_fa_line_readers). The caller has already removed a leading BOM; CRLF is
-/// fine here (a CR before LF is not an offence). Scans from the
-/// start for the first bare CR, other line break or stray BOM and refuses it
-/// (exit 2, an invalid input) with `text(line, offence)`, where `line` is 1 plus the number of
-/// LF before it. Runs before any line is parsed, stripped or skipped.
+/// The input-encoding rule shared by both line readers (B1, FIX_mk_fa_line_readers).
+/// The caller has removed a leading BOM. CRLF is allowed. Before parsing,
+/// stripping or skipping any line, refuse the first bare CR, other line break
+/// or stray BOM (exit 2) with `text(line, offence)`. Line numbers start at one
+/// and advance with each LF.
 pub(crate) fn refuse_line_encoding(
     buf: &str,
     text: impl Fn(usize, &LineOffence) -> String,

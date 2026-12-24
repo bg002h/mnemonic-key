@@ -96,14 +96,16 @@ fn stderr(o: &Output) -> String {
     String::from_utf8(o.stderr.clone()).unwrap()
 }
 
-/// Extract rendered-address tokens (the trailing whitespace-delimited field
-/// of an index line, e.g. "  0  bc1q..."), skipping chain-header lines like
-/// "receive (m/0/i):" which don't end in a bech32 token.
-fn rendered_addresses<'a>(out: &'a str, hrp_prefix: &str) -> Vec<&'a str> {
-    out.lines()
-        .filter_map(|l| l.split_whitespace().last())
-        .filter(|tok| tok.starts_with(hrp_prefix))
-        .collect()
+/// Bind each published value to its chain and index, including the labels.
+fn assert_positions(out: &str, receive0: &str, receive1: &str, change0: &str) {
+    let lines: Vec<_> = out.lines().collect();
+    assert_eq!(lines.len(), 6, "{out}");
+    assert_eq!(lines[0], "receive (m/0/i):");
+    assert_eq!(lines[1], format!("  0  {receive0}"));
+    assert_eq!(lines[2], format!("  1  {receive1}"));
+    assert_eq!(lines[3], "change (m/1/i):");
+    assert_eq!(lines[4], format!("  0  {change0}"));
+    assert!(lines[5].starts_with("  1  "));
 }
 
 #[test]
@@ -120,19 +122,7 @@ fn bip84_published_vector_matches_verbatim() {
     let o = run_address(&card, &["--count", "2", "--chain", "both"]);
     assert_eq!(o.status.code(), Some(0), "stderr={}", stderr(&o));
     let out = stdout(&o);
-    let addrs = rendered_addresses(&out, "bc1q");
-    assert!(
-        addrs.contains(&BIP84_RECEIVE_0),
-        "missing published BIP-84 receive/0 {BIP84_RECEIVE_0}; rendered={addrs:?}"
-    );
-    assert!(
-        addrs.contains(&BIP84_RECEIVE_1),
-        "missing published BIP-84 receive/1 {BIP84_RECEIVE_1}; rendered={addrs:?}"
-    );
-    assert!(
-        addrs.contains(&BIP84_CHANGE_0),
-        "missing published BIP-84 change/0 {BIP84_CHANGE_0}; rendered={addrs:?}"
-    );
+    assert_positions(&out, BIP84_RECEIVE_0, BIP84_RECEIVE_1, BIP84_CHANGE_0);
 }
 
 #[test]
@@ -146,17 +136,41 @@ fn bip86_published_vector_matches_verbatim() {
     let o = run_address(&card, &["--count", "2", "--chain", "both"]);
     assert_eq!(o.status.code(), Some(0), "stderr={}", stderr(&o));
     let out = stdout(&o);
-    let addrs = rendered_addresses(&out, "bc1p");
-    assert!(
-        addrs.contains(&BIP86_RECEIVE_0),
-        "missing published BIP-86 receive/0 {BIP86_RECEIVE_0}; rendered={addrs:?}"
-    );
-    assert!(
-        addrs.contains(&BIP86_RECEIVE_1),
-        "missing published BIP-86 receive/1 {BIP86_RECEIVE_1}; rendered={addrs:?}"
-    );
-    assert!(
-        addrs.contains(&BIP86_CHANGE_0),
-        "missing published BIP-86 change/0 {BIP86_CHANGE_0}; rendered={addrs:?}"
-    );
+    assert_positions(&out, BIP86_RECEIVE_0, BIP86_RECEIVE_1, BIP86_CHANGE_0);
+}
+
+#[test]
+fn repair_text_can_be_piped_to_each_reader() {
+    let mut card = encode_card(BIP84_ACCOUNT_ZPUB, "m/84'/0'/0'");
+    let clean = card.join("\n");
+    let replacement = if card[0].as_bytes()[23] == b'q' {
+        "p"
+    } else {
+        "q"
+    };
+    card[0].replace_range(23..24, replacement);
+    let fixed = Command::cargo_bin("mk")
+        .unwrap()
+        .arg("repair")
+        .args(card)
+        .output()
+        .unwrap();
+    let report = stdout(&fixed);
+    assert!(report.starts_with("# Repair report"), "{report}");
+    for verb in ["repair", "verify", "derive", "decode", "inspect", "address"] {
+        let run = |input: String| {
+            let mut c = Command::cargo_bin("mk").unwrap();
+            c.arg(verb);
+            if verb == "derive" {
+                c.args(["--index", "0"]);
+            }
+            c.arg("-").write_stdin(input).output().unwrap()
+        };
+        let expected = run(clean.clone());
+        let actual = run(format!("  # copied from a printout\n{report}"));
+        assert!(expected.status.success(), "{verb} {}", stderr(&expected));
+        assert!(actual.status.success(), "{verb} {}", stderr(&actual));
+        assert_eq!(expected.stdout, actual.stdout, "{verb}");
+        assert!(!run(format!("{clean}#inline")).status.success(), "{verb}");
+    }
 }

@@ -3,8 +3,9 @@
 **The current changelogs are per crate:**
 [`crates/mk-codec/CHANGELOG.md`](crates/mk-codec/CHANGELOG.md) (from 0.5.0) and
 [`crates/mk-cli/CHANGELOG.md`](crates/mk-cli/CHANGELOG.md). This file is no
-longer updated. It is kept because it is the only record of mk-codec 0.1.0 to
-0.4.2. Its `[0.5.0]` entry is an earlier draft of the one in
+longer updated. It covers mk-codec 0.1.0 through 0.2.2, 0.4.1 and 0.4.2.
+For 0.3.0, 0.3.1 and 0.4.0 there is no entry. See `git tag --list` and
+`git log --oneline mk-codec-v0.4.2`. Its `[0.5.0]` entry is an earlier draft of the one in
 `crates/mk-codec/CHANGELOG.md`, which supersedes it (and dates the release
 2026-08-19, not 2026-08-14).
 

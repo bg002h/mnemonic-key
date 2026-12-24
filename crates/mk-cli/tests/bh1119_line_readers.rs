@@ -434,3 +434,29 @@ fn fa_control_md1_set_crlf_equals_lf() {
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(o.stdout, want);
 }
+
+/// mk-line-break-arms-untested: every character of the `Break` arms is refused
+/// by both readers, by name.
+#[test]
+fn fa_every_line_break_character_is_refused_by_both_readers() {
+    let d = td();
+    let d = d.path();
+    for (c, what) in [
+        ('\u{b}', "vertical tab (U+000B)"),
+        ('\u{c}', "form feed (U+000C)"),
+        ('\u{85}', "next-line character (U+0085)"),
+        ('\u{2028}', "line separator (U+2028)"),
+        ('\u{2029}', "paragraph separator (U+2029)"),
+    ] {
+        let o = keys(
+            d,
+            "--keys",
+            "k_break.txt",
+            &format!("{} # first{c}{}{LF}", r0(), r1()),
+            false,
+        );
+        refused(&o, &klb("--keys", "k_break.txt", 1, what));
+        let o = set(d, "s_break.txt", &format!("# note{c}{A}{LF}{B}{LF}"));
+        refused(&o, &slb("s_break.txt", 1, what));
+    }
+}

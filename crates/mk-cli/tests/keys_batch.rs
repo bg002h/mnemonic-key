@@ -656,3 +656,49 @@ fn origin_fingerprint_is_checked_where_the_xpub_proves_it() {
         "a crossed depth-0 record must be refused: {err}"
     );
 }
+
+/// mk60-keyfile-record-length: a malformed record is often a pasted phrase
+/// line, so the refusal gives no length of it.
+#[test]
+fn malformed_record_refusal_gives_no_length() {
+    let path = write_keyfile("abandon abandon abandon abandon about\n");
+    let out = mk()
+        .args(["encode", "--policy-id-stub", STUB, "--keys"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains("`[fingerprint/path]xpub`; this record does not have that shape (the record is not shown)"),
+        "{err}"
+    );
+    assert!(!err.contains("characters"), "{err}");
+}
+
+/// mk-bh1125-r2-n1-path-reason-dropped: a bad record path is refused with the
+/// parser's reason, and only with a reason that holds no input.
+#[test]
+fn bad_record_path_refusal_gives_a_data_free_reason() {
+    let (_, _, x) = KEYS[0];
+    let refusal = |path: &str| {
+        let file = write_keyfile(&format!("[73c5da0a/{path}]{x}\n"));
+        let out = mk()
+            .args(["encode", "--policy-id-stub", STUB, "--keys"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let head = "the record's origin derivation path does not parse (the record is not shown)";
+    let err = refusal("48'/zzsecret");
+    assert!(
+        err.ends_with(&format!("{head}: invalid child number format\n")),
+        "{err}"
+    );
+    assert!(!err.contains("zzsecret"), "{err}");
+    // The parser's out-of-range reason quotes the number, so it is left out.
+    let err = refusal("48'/4000000000");
+    assert!(err.ends_with(&format!("{head}\n")), "{err}");
+}

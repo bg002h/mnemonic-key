@@ -9,6 +9,17 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+Next release: 0.23.0
+
+- Read verbs skip a line of `--in` or stdin input whose first non-blank character is `#`, so `mk repair` text output can be read back.
+- `mk decode` and `mk encode --json` report `code_variant` `mixed` when the strings of one card do not all use one BCH code.
+- `mk derive` warns on stderr when the card path's coin type disagrees with its key.
+- `mk address --count 0` is refused (exit 64).
+- Correction notes and `mk repair` reports number a chunk by its header, not by its place in the input.
+- In `mk repair --json`, each repair now has a zero-based `input_index` for the supplied string. `chunk_index` is the zero-based index from the corrected header (0 for a single string), or `null` if that header cannot be read. The schema version remains 1. Text reports identify unreadable headers by one-based input position.
+- A `--keys` record that is not in `[fingerprint/path]xpub` form is refused without giving its length, and a record path that does not parse now says why (the record is not shown).
+- `--force-chunked` and `--force-long-code` given with `=value` get the same refusal as the bare flag, and no "similar argument" tip names a hidden flag.
+
 ## [0.22.0] — 2026-12-24
 
 Next release: 0.22.0
@@ -204,7 +215,7 @@ Next release: 0.18.0
 - `mk encode` refuses (exit 64 (1 since the exit-code change above)) a card whose origin path or master fingerprint contradicts the slot its keyed --from-md1 policy gives that key (complete or sparse key list; a slot that states no origin gives the template's standard origin, which the policy id commits to), and a policy that holds the key in two slots.
 - `mk encode --keys`/`--in` refuses (exit 64 (2 since the exit-code change above)) a repeated record, one key under two origins, and one origin with two keys, naming both lines.
 - `mk encode` refuses (exit 64 (2 since the exit-code change above)) a policy stub bound twice across --policy-id-stub, --from-md1 and --from-md1-set.
-- **A failed `mk encode --out` write no longer destroys the existing file** (bughunt-1119 bh-mk-I1). The card is written to a temporary file beside FILE and renamed over it (mnemonic-io-lib 0.1.3; the FIX document says 0.1.2), so a full disk or quota leaves the old file byte-identical, and FILE's directory must now be writable. The error is now `mk: cannot write the output: FILE: <error>`, saying whether FILE is unchanged, at exit 1 (32 since the exit-code change above) (was `error: --out FILE: <error>`, exit 64).
+- **A failed `mk encode --out` write no longer destroys the existing file** (bughunt-1119 bh-mk-I1). The card is written to a temporary file beside FILE and renamed over it (mnemonic-io-lib 0.1.3), so a full disk or quota leaves the old file byte-identical, and FILE's directory must now be writable. The error is now `mk: cannot write the output: FILE: <error>`, saying whether FILE is unchanged, at exit 1 (32 since the exit-code change above) (was `error: --out FILE: <error>`, exit 64).
 - **`mk encode` refuses an output that is one of its inputs** (bughunt-1119 bh-mk-I6). `--out` naming the `--in`, `--keys` or `--from-md1-set` file (the same path, a symlink or a hard link), or stdout redirected into one of them, exits 64 (8 since the exit-code change above) naming both, before anything is read or written; it used to replace or extend the input at exit 0.
 - **`mk encode --json --out FILE` writes both** (bughunt-1119 T7). The mk1 strings go to FILE and the JSON to stdout, as in md and ms; before, FILE held the JSON and stdout was empty. With `--json`, a stdout that is one of the inputs or the `--out` file is refused (exit 64 (8 since the exit-code change above)).
 

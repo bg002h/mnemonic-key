@@ -104,7 +104,7 @@ fn bughunt_mk_03_address_huge_count_is_usage_error() {
     for (flags, want) in [
         (
             vec!["--count", "2147483648"],
-            "error: --count 2147483648 too large (max 1000000)\n",
+            "error: --count 2147483648 must be in the range 1 to 1,000,000\n",
         ),
         (
             vec!["--range", "0,2147483647"],
@@ -112,7 +112,7 @@ fn bughunt_mk_03_address_huge_count_is_usage_error() {
         ),
         (
             vec!["--count", "1000001"],
-            "error: --count 1000001 too large (max 1000000)\n",
+            "error: --count 1000001 must be in the range 1 to 1,000,000\n",
         ),
         (
             vec!["--range", "0,1000000"],

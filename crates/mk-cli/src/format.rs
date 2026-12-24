@@ -46,7 +46,7 @@ pub fn strip_display_separators(s: &str) -> String {
 /// rule is two cosmetic options; the cost of getting it wrong is a plate.
 ///
 /// The shared display-grouping conformance corpus still carries `hyphen` and
-/// `comma` rows and is untouched by this: its consumer is the [`conformance`]
+/// `comma` rows and is untouched by this: its consumer is the `conformance`
 /// test below, which maps each keyword to a `char` itself and calls
 /// [`render_grouped`], which takes a `char` and has no keyword vocabulary at all.
 /// The narrowing is at the CLI's parser, one layer up.
@@ -115,7 +115,7 @@ mod tests {
         for retired in ["hyphen", "-", "comma", ","] {
             let e = parse_separator(retired).expect_err("must be refused");
             assert!(
-                e.0.contains("space"),
+                e.0.contains("Use `--separator space`"),
                 "refusal for {retired:?} must name `space`; got {e:?}"
             );
         }

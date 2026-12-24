@@ -112,7 +112,7 @@ fn declared_chunk_set_id(strings: &[String]) -> Option<u32> {
 /// same-named function and this crate links both.
 ///
 /// `canonical_payload_bytes`, not `encode_bytecode`: a decoded legacy card that
-/// fails the depth-0 key rules still has a canonical re-encode, and its
+/// fails the depth-0 and depth-1 key rules still has a canonical re-encode, and its
 /// chunk-set-id comparison must not silently vanish.
 fn derived_chunk_set_id(card: &mk_codec::KeyCard) -> Option<u32> {
     let bytecode = card.canonical_payload_bytes().ok()?;
@@ -217,6 +217,16 @@ pub fn warn_chunk_set_id_mismatch(comparison: Option<(u32, u32)>, card: &mk_code
 /// consumption is legible against the real ceiling, not just "it decoded".
 const BCH_CORRECTION_CEILING: usize = 4;
 
+/// Plate number from the corrected header, independent of input order.
+fn plate_index(header: &mk_codec::string_layer::StringLayerHeader) -> Option<usize> {
+    use mk_codec::string_layer::StringLayerHeader;
+    match header {
+        StringLayerHeader::Chunked { chunk_index, .. } => Some(*chunk_index as usize),
+        StringLayerHeader::SingleString { .. } => Some(0),
+        _ => None,
+    }
+}
+
 /// Per-chunk BCH correction counts for a decoded mk1 set (diagnostics
 /// followup `mk-decode-silent-correction-reporting`, `design/FOLLOWUPS.md`):
 /// `mk decode`/`mk verify` apply BCH error-correction silently today, so a
@@ -235,10 +245,15 @@ const BCH_CORRECTION_CEILING: usize = 4;
 pub fn correction_counts(strings: &[String]) -> Vec<(usize, usize)> {
     strings
         .iter()
-        .enumerate()
-        .filter_map(|(i, s)| {
+        .filter_map(|s| {
             let decoded = mk_codec::string_layer::decode_string(s).ok()?;
-            (decoded.corrections_applied > 0).then_some((i, decoded.corrections_applied))
+            if decoded.corrections_applied == 0 {
+                return None;
+            }
+            let (header, _) =
+                mk_codec::string_layer::StringLayerHeader::from_5bit_symbols(decoded.data())
+                    .ok()?;
+            Some((plate_index(&header)?, decoded.corrections_applied))
         })
         .collect()
 }
@@ -487,7 +502,7 @@ pub fn fmt_fingerprint(fp: &Fingerprint) -> String {
 /// D1). `--in` is read FIRST so a mixed invocation has one obvious order, and
 /// every channel goes through the same per-line strip: mstring display-grouping
 /// (SPEC §3.2) means a grouped card and an unbroken card must both re-ingest,
-/// which is exactly what a human transcribing from the engraving card produces.
+/// which is exactly what a human transcribing from a plate produces.
 pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<String>> {
     const EXPECTED: &str =
         "expected at least one mk1 string (positional, via --in FILE, or via stdin with '-')";
@@ -517,10 +532,7 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     let mut out = Vec::with_capacity(args.len());
     if let Some(path) = in_file {
         if path == "-" {
-            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
-            let mut buf = String::new();
-            std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
+            push_stdin(&mut out)?;
         } else {
             let buf = std::fs::read_to_string(path)
                 .map_err(|e| CliError::reading("the --in file", &e))?;
@@ -529,10 +541,7 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     }
     for a in args {
         if a == "-" {
-            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
-            let mut buf = String::new();
-            std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
+            push_stdin(&mut out)?;
         } else {
             out.push(crate::format::strip_display_separators(a));
         }
@@ -548,6 +557,14 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     Ok(out)
 }
 
+fn push_stdin(out: &mut Vec<String>) -> Result<()> {
+    crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
+    let mut buf = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
+    push_stripped_lines(out, crate::stdio_contract::strip_bom(&buf));
+    Ok(())
+}
+
 /// Push each non-empty line of `buf`, with display separators stripped.
 ///
 /// mstring display-grouping (SPEC §3.2): strip ALL whitespace + `-` + `,` so a
@@ -555,11 +572,30 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
 /// blank, or a run of separators --- contributes nothing rather than becoming an
 /// empty "string" the codec would then reject.
 fn push_stripped_lines(out: &mut Vec<String>, buf: &str) {
-    for line in buf.lines() {
+    for mut line in buf.lines() {
+        // Repair reports prefix each explanatory line with '#'. Inline
+        // markers are part of the supplied string and must not be stripped.
+        // A comment ends at any line break (bare CR included): what follows
+        // is input, and must not vanish with the comment.
+        while line.trim_start().starts_with('#') {
+            let breaks = ['\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'];
+            line = line.split_once(breaks).map_or("", |(_, rest)| rest);
+        }
         let s = crate::format::strip_display_separators(line);
         if !s.is_empty() {
             out.push(s);
         }
+    }
+}
+
+/// The variant of one card's strings: theirs if they agree, else `mixed`.
+pub fn set_code_variant(strings: &[String]) -> &'static str {
+    let mut variants = strings.iter().map(|s| classify_code_variant(s));
+    let first = variants.next().unwrap_or("regular");
+    if variants.all(|v| v == first) {
+        first
+    } else {
+        "mixed"
     }
 }
 

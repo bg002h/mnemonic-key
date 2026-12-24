@@ -39,11 +39,8 @@
 //! was applied — THE FUNDS FIX: a per-chunk BCH correction aliased to a
 //! DIFFERENT valid codeword — or `Invalid` when none was).
 //!
-//! Text output mirrors `mnemonic repair`'s text-form report shape (see
-//! `mnemonic-toolkit/src/cmd/repair.rs::emit_repair_text`). JSON output
-//! byte-matches the toolkit's standalone `RepairJson` schema (D27 — fields
-//! `schema_version`, `kind`, `corrected_chunks`, `repairs`) so cross-CLI
-//! parsers reuse the same struct.
+//! Repair details distinguish the corrected header index from the string's
+//! input position. The toolkit has its own JSON producer.
 //!
 //! ## Set-level re-verify (Cycle E, F4 funds fix)
 //!
@@ -74,23 +71,23 @@ pub struct RepairArgs {
     pub mk1_strings: Vec<String>,
 
     /// Read mk1 strings from FILE, one per line, instead of (or in addition to)
-    /// the positional arguments. Display separators are stripped, so a card
+    /// the positional arguments. Lines starting with `#` are skipped. Display separators are stripped, so a card
     /// transcribed in grouped form re-ingests. `-` reads stdin; a file named `-` is `./-`. SPEC §6b.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
 
     /// Emit a single JSON envelope on stdout instead of the text-form
-    /// report. Schema byte-matches `mnemonic repair --json`'s
-    /// `RepairJson` shape (cross-CLI parser reuse).
+    /// report. Each repair names its zero-based input_index and the corrected
+    /// header's chunk_index (null if the header was unreadable).
     #[arg(long)]
     pub json: bool,
 }
 
-/// Per-input repair report. Mirrors toolkit's `RepairDetail` shape so
-/// JSON output is byte-identical to `mnemonic repair --json`.
+/// Per-input repair report. Only input_index identifies a supplied string.
 #[derive(Debug, Clone)]
 struct RepairDetail {
-    chunk_index: usize,
+    chunk_index: Option<usize>,
+    input_index: usize,
     original_chunk: String,
     corrected_chunk: String,
     /// `(position, was, now)` — `position` is 0-indexed into the data-part
@@ -138,7 +135,11 @@ pub fn run(args: RepairArgs) -> Result<u8> {
             StringLayerHeader::from_5bit_symbols(decoded.data()).map(|(header, _consumed)| header),
         );
         reports.push(RepairDetail {
-            chunk_index: idx,
+            chunk_index: header_results[idx]
+                .as_ref()
+                .ok()
+                .and_then(super::plate_index),
+            input_index: idx,
             original_chunk: original.clone(),
             corrected_chunk: corrected_chunk.clone(),
             corrected_positions,
@@ -297,7 +298,10 @@ enum GroupKey {
 fn describe_group_key(key: GroupKey) -> String {
     match key {
         GroupKey::Chunked(csid) => format!("chunk_set_id 0x{csid:05x}"),
-        GroupKey::SingleString(idx) => format!("input {idx}, a single string, not chunked"),
+        GroupKey::SingleString(idx) => format!(
+            "string {} of the input, a single string, not chunked",
+            idx + 1
+        ),
     }
 }
 
@@ -453,7 +457,7 @@ fn classify_mk1_set(
     let touched: HashSet<usize> = reports
         .iter()
         .filter(|r| !r.corrected_positions.is_empty())
-        .map(|r| r.chunk_index)
+        .map(|r| r.input_index)
         .collect();
 
     let mut bits = Bits::empty();
@@ -718,7 +722,24 @@ fn emit_text(corrected_chunks: &[String], reports: &[RepairDetail]) -> Result<()
             }
             let n = r.corrected_positions.len();
             let plural = if n == 1 { "correction" } else { "corrections" };
-            let mut line = format!("#   mk1 chunk {}: {} {} at ", r.chunk_index, n, plural);
+            let label = match r.chunk_index {
+                // With several cards an index names more than one plate.
+                Some(index)
+                    if reports
+                        .iter()
+                        .filter(|o| o.chunk_index == r.chunk_index)
+                        .count()
+                        > 1 =>
+                {
+                    format!(
+                        "mk1 chunk {index} (string {} of the input)",
+                        r.input_index + 1
+                    )
+                }
+                Some(index) => format!("mk1 chunk {index}"),
+                None => format!("string {} of the input", r.input_index + 1),
+            };
+            let mut line = format!("#   {label}: {n} {plural} at ");
             for (i, (pos, was, now)) in r.corrected_positions.iter().enumerate() {
                 if i > 0 {
                     line.push_str(", ");
@@ -734,10 +755,7 @@ fn emit_text(corrected_chunks: &[String], reports: &[RepairDetail]) -> Result<()
     Ok(())
 }
 
-// JSON envelope — schema MUST byte-match toolkit's standalone `RepairJson`
-// at `mnemonic-toolkit/src/cmd/repair.rs:162-183` (D27 cross-CLI parser
-// reuse). Field order is part of the schema (serde preserves struct field
-// order in the default JSON serializer).
+// Schema 1. Preserve the field order in the serialized envelope.
 #[derive(Serialize)]
 struct RepairJson<'a> {
     schema_version: &'static str,
@@ -759,7 +777,8 @@ struct RepairJson<'a> {
 
 #[derive(Serialize)]
 struct RepairJsonDetail<'a> {
-    chunk_index: usize,
+    chunk_index: Option<usize>,
+    input_index: usize,
     original_chunk: &'a str,
     corrected_chunk: &'a str,
     corrected_positions: Vec<RepairJsonPosition>,
@@ -800,6 +819,7 @@ fn emit_json(
             .filter(|r| !r.corrected_positions.is_empty())
             .map(|r| RepairJsonDetail {
                 chunk_index: r.chunk_index,
+                input_index: r.input_index,
                 original_chunk: &r.original_chunk,
                 corrected_chunk: &r.corrected_chunk,
                 corrected_positions: r

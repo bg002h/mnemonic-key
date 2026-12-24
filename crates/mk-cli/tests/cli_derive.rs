@@ -147,3 +147,40 @@ fn out_of_range_index_is_usage_error_not_panic() {
     let o = run(&c, &["--index", "2147483648"]);
     assert_eq!(code(&o), 64, "{}", String::from_utf8_lossy(&o.stderr));
 }
+
+#[test]
+fn derive_warns_for_either_coin_type_mismatch_without_changing_output() {
+    for (net, coin) in [
+        (bitcoin::NetworkKind::Main, 1),
+        (bitcoin::NetworkKind::Test, 0),
+    ] {
+        let mut key = Xpub::from_str(V2_84_MAIN).unwrap();
+        key.network = net;
+        let path = format!("m/84'/{coin}'/0'");
+        let xpub = key.to_string();
+        let mismatch = card(&xpub, &path);
+        let encode = Command::cargo_bin("mk")
+            .unwrap()
+            .args([
+                "encode",
+                "--xpub",
+                &xpub,
+                "--origin-path",
+                &path,
+                "--privacy-preserving",
+                "--policy-id-stub",
+                "deadbeef",
+            ])
+            .output()
+            .unwrap();
+        assert!(!encode.status.success());
+        assert!(String::from_utf8_lossy(&encode.stderr).contains("network mismatch (coin type)"));
+        let o = run(&mismatch, &["--index", "0", "--json"]);
+        assert_eq!(code(&o), 0);
+        let _: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+        let e = String::from_utf8(o.stderr).unwrap();
+        assert!(e.contains("warning: network mismatch (coin type)"), "{e}");
+        assert!(e.contains("mk encode refuses this key with this path."));
+        assert!(!e.contains("--accept-coin-type-mismatch"));
+    }
+}

@@ -28,7 +28,7 @@ pub struct AddressArgs {
     pub mk1_strings: Vec<String>,
 
     /// Read mk1 strings from FILE, one per line, instead of (or in addition to)
-    /// the positional arguments. Display separators are stripped, so a card
+    /// the positional arguments. Lines starting with `#` are skipped. Display separators are stripped, so a card
     /// transcribed in grouped form re-ingests. `-` reads stdin; a file named `-` is `./-`. SPEC §6b.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
@@ -38,7 +38,7 @@ pub struct AddressArgs {
     #[arg(long, value_enum)]
     pub address_type: Option<AddressType>,
 
-    /// Number of addresses per chain, starting at index 0 (max 1000000). Conflicts with `--range`.
+    /// Number of addresses per chain, starting at index 0 (1 to 1,000,000). Conflicts with `--range`.
     #[arg(long, conflicts_with = "range")]
     pub count: Option<u32>,
 
@@ -254,9 +254,9 @@ fn resolve_indices(count: Option<u32>, range: Option<&str>) -> Result<Vec<u32>> 
                     "--count {c} exceeds the BIP-32 normal-index ceiling (max 2147483648)"
                 )));
             }
-            if c > 1_000_000 {
+            if !(1..=1_000_000).contains(&c) {
                 return Err(CliError::UsageError(format!(
-                    "--count {c} too large (max 1000000)"
+                    "--count {c} must be in the range 1 to 1,000,000"
                 )));
             }
             Ok((0..c).collect())

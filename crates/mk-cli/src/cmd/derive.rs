@@ -28,7 +28,7 @@ pub struct DeriveArgs {
     pub mk1_strings: Vec<String>,
 
     /// Read mk1 strings from FILE, one per line, instead of (or in addition to)
-    /// the positional arguments. Display separators are stripped, so a card
+    /// the positional arguments. Lines starting with `#` are skipped. Display separators are stripped, so a card
     /// transcribed in grouped form re-ingests. `-` reads stdin; a file named `-` is `./-`. SPEC §6b.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
@@ -78,6 +78,7 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
         return Err(fixed_key_refusal(&card.xpub, None, None));
     }
     let invalid = warn_if_invalid(&card);
+    super::coin_type::warn_derive(&card.origin_path, &card.xpub);
 
     let secp = secp_verify();
     let child = card

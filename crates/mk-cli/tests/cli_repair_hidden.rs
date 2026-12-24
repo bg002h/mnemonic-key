@@ -38,6 +38,11 @@ fn repair_is_absent_from_root_help() {
 
 #[test]
 fn repair_help_leads_with_the_pointer() {
+    let (_, short, _) = mk(&["repair", "-h"]);
+    assert_eq!(
+        short.lines().next(),
+        Some("Deprecated: use `mnemonic repair` (it takes the same mk1 strings).")
+    );
     let (code, out, _) = mk(&["repair", "--help"]);
     assert_eq!(code, Some(0));
     assert_eq!(

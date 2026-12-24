@@ -6,9 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 this crate follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 (pre-1.0: a minor bump may break).
 
-**This file starts at 0.5.0.** The notes for 0.1.0 … 0.4.2 are in the
-repository's root [`CHANGELOG.md`](../../CHANGELOG.md), which is no longer
-updated.
+**This file starts at 0.5.0.** The frozen root [changelog](../../CHANGELOG.md)
+covers 0.1.0 through 0.2.2, 0.4.1 and 0.4.2. For 0.3.0, 0.3.1 and 0.4.0
+there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 ## [Unreleased]
 

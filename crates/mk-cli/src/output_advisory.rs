@@ -27,7 +27,7 @@ pub enum OutputClass {
 pub fn emit_output_class_advisory<W: Write>(class: OutputClass, stderr: &mut W) {
     let line = match class {
         OutputClass::PrivateKeyMaterial => {
-            "warning: stdout carries private key material (can spend) \u{2014} redirect or encrypt (e.g. '> file.txt' or '| age -e ...')"
+            "warning: stdout carries private key material (can spend) \u{2014} encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')"
         }
         OutputClass::WatchOnly => {
             "note: stdout is watch-only \u{2014} public keys only, cannot spend"
@@ -35,4 +35,21 @@ pub fn emit_output_class_advisory<W: Write>(class: OutputClass, stderr: &mut W) 
         OutputClass::Template => "note: stdout is a keyless descriptor template (no keys)",
     };
     let _ = writeln!(stderr, "{line}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// mk-advisory-private-line-parity-daybreak: the line this copy emits is
+    /// the toolkit's (`secret_advisory.rs`), byte for byte.
+    #[test]
+    fn private_key_line_is_the_toolkit_line() {
+        let mut out = Vec::new();
+        emit_output_class_advisory(OutputClass::PrivateKeyMaterial, &mut out);
+        assert_eq!(
+            String::from_utf8(out).unwrap(),
+            "warning: stdout carries private key material (can spend) \u{2014} encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')\n"
+        );
+    }
 }

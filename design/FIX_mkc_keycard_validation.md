@@ -98,9 +98,9 @@ Order inside `validate` and mint: S1, S2, R1, S4, R2, R3, R4. The first failure 
 | T2 | `Display` of `MasterFingerprintMismatch { origin_fingerprint, key_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-0 key's own fingerprint {key_fingerprint}` |
 | T3 | payload of `InvalidPathComponent` for R1; `{n}` is the 1-based position, `{idx}` is the decimal `index` field | `component {n} index {idx} is out of the BIP 32 range 0..2^31` (Display: `invalid path component: ` + T3) |
 | T4 | mk-cli `UsageError` for R2 at mint | `xpub {xpub} is at depth 0 but carries parent fingerprint {pfp}; BIP 32 requires 00000000 for a master key, so the xpub is not a valid BIP 32 key and no card was minted.` |
-| T5 (RULED) | mk-cli `mk decode`, `mk inspect`, `mk address`, `mk derive` stderr line, `{e}` = T1, T2 or T7 | `warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it` |
+| T5 | mk-cli `mk decode`, `mk inspect`, `mk address`, `mk derive` stderr line, `{e}` = T1, T2 or T7 | `warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it` |
 | T6 | mk-cli `mk verify` | the existing codec-error path: text mode prints `error: {e}` on stderr; `--json` prints the error envelope on stdout with `kind` = variant name, `message` = T1, T2 or T7, `exit_code` 1, `details` null |
-| T7 (RULED) | `Display` of `OriginParentFingerprintMismatch { origin_fingerprint, parent_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-1 key's parent fingerprint {parent_fingerprint}; at depth 1 the parent is the master` |
+| T7 | `Display` of `OriginParentFingerprintMismatch { origin_fingerprint, parent_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-1 key's parent fingerprint {parent_fingerprint}; at depth 1 the parent is the master` |
 
 Fingerprints render as 8 lowercase hex digits, which is bitcoin 0.32's `Fingerprint` `Display`; mk-cli's
 `fmt_fingerprint` gives the same.
@@ -141,7 +141,7 @@ printed. Row C4 asserts the fields, not the bytes.
      the parent is the master). Refused at mint, reported by `KeyCard::validate`, still decoded."
    - Field doc comments, verbatim: `MasterParentFingerprintNonzero.parent_fingerprint`: ``/// `xpub.parent_fingerprint` as supplied (not 00000000).``; `MasterFingerprintMismatch.origin_fingerprint` and `OriginParentFingerprintMismatch.origin_fingerprint`: ``/// The card's `origin_fingerprint`.``; `MasterFingerprintMismatch.key_fingerprint`: ``/// The key's own fingerprint (`xpub.fingerprint()`).``; `OriginParentFingerprintMismatch.parent_fingerprint`: ``/// `xpub.parent_fingerprint` as supplied.``
    - `Fingerprint` is `bitcoin::bip32::Fingerprint`, imported the way `ChildNumber` is.
-   - In the unit test `parameterized_variants_render` (:208-250), add two cases: parent `01010101` renders as T1
+   - In the unit test `parameterized_variants_render` (:208-250), add three cases: parent `01010101` renders as T1
      with `01010101`, and origin `deadbeef`/key `751e76e8` renders as T2. Add a parameterized render case: origin
      `deadbeef`, parent `751e76e8`.
 2. `src/bytecode/encode.rs`: split today's body into three private functions:
@@ -159,14 +159,14 @@ printed. Row C4 asserts the fields, not the bytes.
    The `encode_bytecode` doc comment gains one sentence: "Refuses a card that fails `KeyCard::validate`."
 3. `src/key_card.rs`:
    - Add `pub fn validate(&self) -> Result<()>` (calls `validate_card`) with this doc: "Check this card against every
-     rule `encode` enforces (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the depth-0 key rules
+     rule `encode` enforces (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the depth-0 and depth-1 key rules
      a decoder does not reject. A card returned by `decode` can fail it: cards minted before mk-codec 0.6.0 may
-     carry an invalid depth-0 key. Readers report that (`mk verify` exits 1, `mk decode` warns) rather than refuse
+     violate either depth’s key rules. Readers report that (`mk verify` exits 1, `mk decode` warns) rather than refuse
      to read the card."
    - `canonical_payload_bytes` calls `encode_canonical_payload` instead of `encode_bytecode`. Its doc gains: "Unlike
-     `encode`, this does not apply the depth-0 key rules of [`KeyCard::validate`], so a decoded legacy card still
+     `encode`, this does not apply the depth-0 and depth-1 key rules of [`KeyCard::validate`], so a decoded legacy card still
      has a canonical identity."
-   - In the `new` doc's "Field invariants enforced at encode time" list (:68-83), add two bullets:
+   - In the `new` doc's "Field invariants enforced at encode time" list (:68-83), add three bullets:
      - "each `origin_path` component's index MUST be below 2^31 in either form; otherwise
        [`crate::Error::InvalidPathComponent`]"
      - "a depth-0 key MUST have parent fingerprint 00000000 and, when `origin_fingerprint` is present, carry its
@@ -217,7 +217,7 @@ printed. Row C4 asserts the fields, not the bytes.
      - `GENERATOR_FAMILY` is `mk-codec 0.6`; V19 is regenerated as a valid master; both corpus SHAs are re-pinned.
    - `### Compatibility`:
      - Decoders: unaffected. A card minted before 0.6.0 that breaks one of the three
-       key-origin rules still decodes, and \`KeyCard::validate\` reports it.
+       key-origin rules still decodes, and `KeyCard::validate` reports it.
      - "`mnemonic-toolkit`: its WIF cards (all-zero chain code, origin fingerprint 00000000) stay valid."
 
 ## 4. mk-cli changes (crates/mk-cli)
@@ -244,7 +244,7 @@ printed. Row C4 asserts the fields, not the bytes.
    &card), &card);`. The warning prints in text and `--json` mode alike. Stdout and exit codes are unchanged.
 5. `src/cmd/mod.rs:108`: `derived_chunk_set_id` uses `card.canonical_payload_bytes().ok()?` in place of
    `mk_codec::bytecode::encode_bytecode(card).ok()?`. Its doc comment gains: "`canonical_payload_bytes`, not
-   `encode_bytecode`: a decoded legacy card that fails the depth-0 key rules still has a canonical re-encode, and
+   `encode_bytecode`: a decoded legacy card that fails the depth-0 and depth-1 key rules still has a canonical re-encode, and
    its chunk-set-id comparison must not silently vanish."
 6. `CHANGELOG.md` (crates/mk-cli), under `## [Unreleased]`, `### Changed`:
    - `mk encode` refuses a depth-0 xpub whose parent fingerprint is not 00000000 (exit 64).
@@ -991,7 +991,7 @@ census agrees):
 
 Edited without being red:
 
-- `src/error.rs` `parameterized_variants_render`: two cases (section 3 item 1).
+- `src/error.rs` `parameterized_variants_render`: three cases (section 3 item 1).
 - `tests/error_coverage.rs`: mirror entries and exemptions (section 5.5).
 
 No mk-cli test changes. All 216 existing mk-cli tests passed on the prototype unedited.

@@ -240,3 +240,45 @@ fn verify_json_reports_corrected() {
     let v: serde_json::Value = serde_json::from_slice(&c.stdout).unwrap();
     assert_eq!(v["corrected"], false);
 }
+
+#[test]
+fn mixed_codes_are_reported_in_either_order() {
+    let mut chunks = generate_valid_mk1_chunks();
+    for _ in 0..2 {
+        let t = run("decode", &[], &chunks);
+        assert!(String::from_utf8_lossy(&t.stdout).contains("(mixed)"));
+        let j = run("decode", &["--json"], &chunks);
+        let output: serde_json::Value = serde_json::from_slice(&j.stdout).unwrap();
+        assert_eq!(output["code_variant"], "mixed");
+        chunks.reverse();
+    }
+}
+
+#[test]
+fn reversed_chunks_report_header_index() {
+    let (mut chunks, _) = damaged_and_clean_chunks();
+    chunks.reverse();
+    for verb in ["decode", "verify", "repair"] {
+        let out = run(verb, &[], &chunks);
+        let report = if verb == "repair" {
+            out.stdout
+        } else {
+            out.stderr
+        };
+        let text = String::from_utf8(report).unwrap();
+        assert!(text.contains("chunk 0: 2 correction"), "{text}");
+        assert!(text.contains("chunk 1: 1 correction"), "{text}");
+    }
+}
+
+#[test]
+fn repair_json_keeps_both_indexes() {
+    let (mut chunks, _) = damaged_and_clean_chunks();
+    chunks.reverse();
+    let output = run("repair", &["--json"], &chunks);
+    let j: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    for i in 0..2 {
+        assert_eq!(j["repairs"][i]["input_index"], i);
+        assert_eq!(j["repairs"][i]["chunk_index"], 1 - i);
+    }
+}
