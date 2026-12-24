@@ -217,7 +217,7 @@ printed. Row C4 asserts the fields, not the bytes.
      - `GENERATOR_FAMILY` is `mk-codec 0.6`; V19 is regenerated as a valid master; both corpus SHAs are re-pinned.
    - `### Compatibility`:
      - Decoders: unaffected. A card minted before 0.6.0 that breaks one of the three
-       key-origin rules still decodes, and \`KeyCard::validate\` reports it.
+       key-origin rules still decodes, and `KeyCard::validate` reports it.
      - "`mnemonic-toolkit`: its WIF cards (all-zero chain code, origin fingerprint 00000000) stay valid."
 
 ## 4. mk-cli changes (crates/mk-cli)
