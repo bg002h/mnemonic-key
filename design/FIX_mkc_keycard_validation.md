@@ -141,7 +141,7 @@ printed. Row C4 asserts the fields, not the bytes.
      the parent is the master). Refused at mint, reported by `KeyCard::validate`, still decoded."
    - Field doc comments, verbatim: `MasterParentFingerprintNonzero.parent_fingerprint`: ``/// `xpub.parent_fingerprint` as supplied (not 00000000).``; `MasterFingerprintMismatch.origin_fingerprint` and `OriginParentFingerprintMismatch.origin_fingerprint`: ``/// The card's `origin_fingerprint`.``; `MasterFingerprintMismatch.key_fingerprint`: ``/// The key's own fingerprint (`xpub.fingerprint()`).``; `OriginParentFingerprintMismatch.parent_fingerprint`: ``/// `xpub.parent_fingerprint` as supplied.``
    - `Fingerprint` is `bitcoin::bip32::Fingerprint`, imported the way `ChildNumber` is.
-   - In the unit test `parameterized_variants_render` (:208-250), add two cases: parent `01010101` renders as T1
+   - In the unit test `parameterized_variants_render` (:208-250), add three cases: parent `01010101` renders as T1
      with `01010101`, and origin `deadbeef`/key `751e76e8` renders as T2. Add a parameterized render case: origin
      `deadbeef`, parent `751e76e8`.
 2. `src/bytecode/encode.rs`: split today's body into three private functions:
@@ -166,7 +166,7 @@ printed. Row C4 asserts the fields, not the bytes.
    - `canonical_payload_bytes` calls `encode_canonical_payload` instead of `encode_bytecode`. Its doc gains: "Unlike
      `encode`, this does not apply the depth-0 and depth-1 key rules of [`KeyCard::validate`], so a decoded legacy card still
      has a canonical identity."
-   - In the `new` doc's "Field invariants enforced at encode time" list (:68-83), add two bullets:
+   - In the `new` doc's "Field invariants enforced at encode time" list (:68-83), add three bullets:
      - "each `origin_path` component's index MUST be below 2^31 in either form; otherwise
        [`crate::Error::InvalidPathComponent`]"
      - "a depth-0 key MUST have parent fingerprint 00000000 and, when `origin_fingerprint` is present, carry its
@@ -991,7 +991,7 @@ census agrees):
 
 Edited without being red:
 
-- `src/error.rs` `parameterized_variants_render`: two cases (section 3 item 1).
+- `src/error.rs` `parameterized_variants_render`: three cases (section 3 item 1).
 - `tests/error_coverage.rs`: mirror entries and exemptions (section 5.5).
 
 No mk-cli test changes. All 216 existing mk-cli tests passed on the prototype unedited.
