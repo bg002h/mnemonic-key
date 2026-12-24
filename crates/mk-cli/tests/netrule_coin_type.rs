@@ -72,44 +72,139 @@ fn encode<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
     a
 }
 
-/// S-KEY without the `error: ` prefix, for a key of `mk encode`.
-fn s_key(n: usize, path: &str, key_is_main: bool) -> String {
-    let (pc, c, kc, pfx, c2) = if key_is_main {
-        ("test-network", 1, "mainnet", "xpub", 0)
+/// S-KEY without the `error: ` prefix (SPEC section 2 with Amendment 3, C1).
+/// `key` is `<key>`; the last three are the row of C1's table.
+#[allow(clippy::too_many_arguments)]
+fn s_key_text(
+    who: &str,
+    key: &str,
+    path: &str,
+    key_is_main: bool,
+    net: &str,
+    again: &str,
+    remake_same: &str,
+    remake_new: &str,
+) -> String {
+    let (pc, c, kc, pfx, c2, path_net, pfx2) = if key_is_main {
+        (
+            "test-network",
+            1,
+            "mainnet",
+            "xpub",
+            0,
+            "a test network",
+            "a tpub",
+        )
     } else {
-        ("mainnet", 0, "test-network", "tpub", 1)
+        (
+            "mainnet",
+            0,
+            "test-network",
+            "tpub",
+            1,
+            "mainnet",
+            "an xpub",
+        )
     };
+    format!(
+        "network mismatch (coin type): {who}'s path {path} is a {pc} path (coin type {c}h), but \
+         {who} is a {kc} key ({pfx}). Nothing was written. If this wallet already exists, first \
+         look up the path of {key} in the wallet's own software or on its md1 card. If it shows \
+         another path, {again}. If it shows {path} and the wallet is on {net}, change neither key \
+         nor path (another path is another wallet): add --accept-coin-type-mismatch; the output \
+         is then for {net} and this warning is printed every time. If the wallet, old or new, is \
+         for {path_net}, export the key again at {path} with its signer set to {path_net} \
+         ({pfx2}){remake_same}. For a new wallet on {net}, export the key again from its signer \
+         at the {kc} path (coin type {c2}h), and {remake_new}."
+    )
+}
+
+const FP: &str = "the key with fingerprint 73c5da0a";
+const NO_FP: &str = "this key";
+
+/// S-KEY for a key of `mk encode`: typed key and path.
+fn s_key(n: usize, key: &str, path: &str, key_is_main: bool) -> String {
     let net = if key_is_main {
         "mainnet"
     } else {
         "a test network"
     };
-    format!(
-        "network mismatch (coin type): key @{n}'s path {path} is a {pc} path (coin type {c}h), \
-         but key @{n} is a {kc} key ({pfx}). Nothing was written. If this wallet already exists, \
-         change neither key nor path (another path is another wallet): add \
-         --accept-coin-type-mismatch; the output is then for {net} and this warning is printed \
-         every time. Only for a new wallet whose path is a mistake: export the key again from its \
-         signer at the {kc} path (coin type {c2}h)."
+    s_key_text(
+        &format!("key @{n}"),
+        key,
+        path,
+        key_is_main,
+        net,
+        "rerun with that path, without the flag",
+        ", and rerun with that key",
+        "rerun with that key and that path",
     )
 }
 
-/// S-KEY without the `error: ` prefix, for the card of `mk address`; `net` is
-/// the SPEC's `<net>`.
-fn s_key_card(path: &str, key_is_main: bool, net: &str) -> String {
-    let (pc, c, kc, pfx, c2) = if key_is_main {
-        ("test-network", 1, "mainnet", "xpub", 0)
-    } else {
-        ("mainnet", 0, "test-network", "tpub", 1)
-    };
-    format!(
-        "network mismatch (coin type): the mk1 card's path {path} is a {pc} path (coin type \
-         {c}h), but the mk1 card is a {kc} key ({pfx}). Nothing was written. If this wallet \
-         already exists, change neither key nor path (another path is another wallet): add \
-         --accept-coin-type-mismatch; the output is then for {net} and this warning is printed \
-         every time. Only for a new wallet whose path is a mistake: export the key again from its \
-         signer at the {kc} path (coin type {c2}h), and make the mk1 card again from that key."
+/// S-KEY for the card of `mk address`: one mk1 card. `net` is the SPEC's `<net>`.
+fn s_key_card(key: &str, path: &str, key_is_main: bool, net: &str) -> String {
+    s_key_text(
+        "the mk1 card",
+        key,
+        path,
+        key_is_main,
+        net,
+        "make the mk1 card again with that path",
+        ", and make the mk1 card again from that key",
+        "make the mk1 card again from that key, with that path",
     )
+}
+
+/// `mk encode` of a card without a fingerprint.
+fn encode_private<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut a = vec![
+        "encode",
+        "--xpub",
+        xpub,
+        "--origin-path",
+        path,
+        "--privacy-preserving",
+        "--policy-id-stub",
+        "00000000",
+    ];
+    a.extend_from_slice(extra);
+    a
+}
+
+/// `--json`: exit 8, nothing on stderr, and the message is exactly `want`.
+fn refused_json(args: &[&str], want: &str) {
+    let mut a = args.to_vec();
+    a.push("--json");
+    let o = mk(&a);
+    assert_eq!(o.code, Some(8), "{}", o.stderr);
+    assert_eq!(o.stderr, "");
+    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
+    assert_eq!(v["error"]["kind"], "Refused");
+    assert_eq!(v["error"]["exit_code"], 8);
+    assert_eq!(v["error"]["message"], want);
+}
+
+/// `mk address` on a card minted with the flag, with and without a fingerprint:
+/// refused with the card's own S-KEY, plain and with `--json`.
+fn address_refuses(
+    mint: &[&str],
+    key: &str,
+    path: &str,
+    key_is_main: bool,
+    net: &str,
+    network: &[&str],
+) -> Vec<String> {
+    let card = mk(mint);
+    assert_eq!(card.code, Some(0), "{}", card.stderr);
+    let mut args: Vec<String> = vec!["address".into()];
+    args.extend(card.stdout.lines().map(String::from));
+    args.extend(["--count", "1"].map(String::from));
+    args.extend(network.iter().map(|s| s.to_string()));
+    let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    let want = s_key_card(key, path, key_is_main, net);
+    refused(&mk(&a), std::slice::from_ref(&want));
+    refused_json(&a, &want);
+    args
 }
 
 /// A tpub card at a mainnet path: `--network` names `<net>`, regtest reads
@@ -131,7 +226,9 @@ fn netrule_address_names_the_given_network() {
         if let Some(n) = given {
             args.extend(["--network", n]);
         }
-        refused(&mk(&args), &[s_key_card("m/84h/0h/0h", false, net)]);
+        let want = s_key_card(FP, "m/84h/0h/0h", false, net);
+        refused(&mk(&args), std::slice::from_ref(&want));
+        refused_json(&args, &want);
         args.push(ACCEPT);
         let o = mk(&args);
         assert_eq!(o.code, Some(0), "{}", o.stderr);
@@ -144,6 +241,15 @@ fn netrule_address_names_the_given_network() {
                  test-network paths will not find coins sent here."
             )
         );
+    }
+
+    // A card without a fingerprint.
+    let mint = encode_private(&t, "m/84'/0'/0'", &[ACCEPT]);
+    for (network, net) in [
+        (&["--network", "regtest"][..], "regtest"),
+        (&[][..], "a test network"),
+    ] {
+        address_refuses(&mint, NO_FP, "m/84h/0h/0h", false, net, network);
     }
 }
 
@@ -171,7 +277,16 @@ fn lines_of(s: &str) -> Vec<&str> {
 #[test]
 fn r8d_3() {
     let o = mk(&encode(X, "m/84'/1'/0'", &[]));
-    refused(&o, &[s_key(0, "m/84h/1h/0h", true)]);
+    refused(&o, &[s_key(0, FP, "m/84h/1h/0h", true)]);
+    refused_json(
+        &encode(X, "m/84'/1'/0'", &[]),
+        &s_key(0, FP, "m/84h/1h/0h", true),
+    );
+    // Without a fingerprint.
+    let p = encode_private(X, "m/84'/1'/0'", &[]);
+    let want = s_key(0, NO_FP, "m/84h/1h/0h", true);
+    refused(&mk(&p), std::slice::from_ref(&want));
+    refused_json(&p, &want);
     let o = mk(&encode(X, "m/84'/1'/0'", &[ACCEPT]));
     assert_eq!(o.code, Some(0), "{}", o.stderr);
     assert_eq!(lines_of(&o.stdout), CARD_X_C1, "the card is today's");
@@ -183,7 +298,12 @@ fn r8d_3() {
 fn r8d_4() {
     let t = t();
     let o = mk(&encode(&t, "m/84'/0'/0'", &[]));
-    refused(&o, &[s_key(0, "m/84h/0h/0h", false)]);
+    refused(&o, &[s_key(0, FP, "m/84h/0h/0h", false)]);
+    // Without a fingerprint.
+    let p = encode_private(&t, "m/84'/0'/0'", &[]);
+    let want = s_key(0, NO_FP, "m/84h/0h/0h", false);
+    refused(&mk(&p), std::slice::from_ref(&want));
+    refused_json(&p, &want);
     let o = mk(&encode(&t, "m/84'/0'/0'", &[ACCEPT]));
     assert_eq!(o.code, Some(0), "{}", o.stderr);
     assert!(o.stdout.starts_with("mk1qp"), "{}", o.stdout);
@@ -218,7 +338,7 @@ fn r8d_8() {
     let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
     assert_eq!(v["error"]["kind"], "Refused");
     assert_eq!(v["error"]["exit_code"], 8);
-    assert_eq!(v["error"]["message"], s_key(0, "m/84h/0h/0h", false));
+    assert_eq!(v["error"]["message"], s_key(0, FP, "m/84h/0h/0h", false));
     assert_eq!(o.stderr, "");
 
     // With the flag, stdout is the object of today and S-OK goes to stderr.
@@ -235,14 +355,12 @@ fn r8d_10() {
     args.extend(CARD_X_C1);
     args.extend(["--address-type", "p2wpkh", "--count", "1"]);
     let o = mk(&args);
-    refused(&o, &[s_key_card("m/84h/1h/0h", true, "mainnet")]);
-    let mut j = args.clone();
-    j.push("--json");
-    let o = mk(&j);
-    assert_eq!(o.code, Some(8), "{}", o.stderr);
-    let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
-    assert_eq!(v["error"]["kind"], "Refused");
-
+    let want = s_key_card(FP, "m/84h/1h/0h", true, "mainnet");
+    refused(&o, std::slice::from_ref(&want));
+    refused_json(&args, &want);
+    // A card without a fingerprint.
+    let mint = encode_private(X, "m/84'/1'/0'", &[ACCEPT]);
+    address_refuses(&mint, NO_FP, "m/84h/1h/0h", true, "mainnet", &[]);
     args.push(ACCEPT);
     let o = mk(&args);
     assert_eq!(o.code, Some(0), "{}", o.stderr);
@@ -301,8 +419,13 @@ fn netrule_batch_mints_nothing() {
     refused(
         &o,
         &[
-            s_key(1, "m/48h/1h/0h/2h", true),
-            s_key(2, "m/48h/0h/0h/2h", false),
+            s_key(1, FP, "m/48h/1h/0h/2h", true),
+            s_key(
+                2,
+                "the key with fingerprint deadbeef",
+                "m/48h/0h/0h/2h",
+                false,
+            ),
         ],
     );
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "old\n");
@@ -320,8 +443,13 @@ fn netrule_batch_mints_nothing() {
         v["error"]["message"],
         format!(
             "{}\n{}",
-            s_key(1, "m/48h/1h/0h/2h", true),
-            s_key(2, "m/48h/0h/0h/2h", false)
+            s_key(1, FP, "m/48h/1h/0h/2h", true),
+            s_key(
+                2,
+                "the key with fingerprint deadbeef",
+                "m/48h/0h/0h/2h",
+                false
+            )
         )
     );
     assert_eq!(std::fs::read_to_string(&out).unwrap(), "old\n");

@@ -123,6 +123,7 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     crate::cmd::coin_type::check(
         [(
             crate::cmd::coin_type::Who::Card,
+            card.origin_fingerprint,
             &card.origin_path,
             &card.xpub,
         )],

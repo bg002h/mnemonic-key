@@ -551,10 +551,14 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // The network rule, after every other check and before the first output:
     // one mismatched key mints no card at all.
     crate::cmd::coin_type::check(
-        minted
-            .iter()
-            .enumerate()
-            .map(|(i, c)| (crate::cmd::coin_type::Who::Key(i), &c.path, &c.xpub)),
+        minted.iter().enumerate().map(|(i, c)| {
+            (
+                crate::cmd::coin_type::Who::Key(i),
+                c.fingerprint,
+                &c.path,
+                &c.xpub,
+            )
+        }),
         None,
         args.accept_coin_type_mismatch,
         args.json,

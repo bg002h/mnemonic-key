@@ -162,12 +162,12 @@ else
   row fe_i2_elided_origin_path_contradicts_policy 1 = - "=error: $(tpathstd "$X0" 0 38bd7cec "$M0" "$M9")" -- encode --xpub "$X0" --origin-path "$M9" --origin-fingerprint 73c5da0a --from-md1-set elided.md1
   row fe_i2_elided_origin_signet_card 1 = - "=error: $(tpathstd "$X0" 0 38bd7cec "$M0" "m/48'/1'/0'/2'")" -- encode --xpub "$X0" --origin-path "m/48'/1'/0'/2'" --origin-fingerprint 73c5da0a --from-md1-set elided.md1
   row fe_i2_elided_origin_master_card 1 = - "=error: $(tpathstd "$X0D0" 0 38bd7cec "$M0" m)" -- encode --xpub "$X0D0" --origin-path "m" --privacy-preserving --from-md1-set elided.md1
-  row fe_keys_identical_record_twice 2 = - "=error: $(trec twice.txt 2 1)" -- encode --keys twice.txt --policy-id-stub deadbeef
-  row fe_keys_identical_record_h_spelling 2 = - "=error: $(trec twice_h.txt 3 1)" -- encode --keys twice_h.txt --policy-id-stub deadbeef
-  row fe_keys_identical_record_non_adjacent 2 = - "=error: $(trec rep13.txt 3 1)" -- encode --keys rep13.txt --policy-id-stub deadbeef
-  row fe_keys_one_key_two_origins 2 = - "=error: $(tkey2 twoorigins.txt 2 1 "[73c5da0a/$P0]")" -- encode --keys twoorigins.txt --policy-id-stub deadbeef
-  row fe_keys_one_origin_two_keys 2 = - "=error: $(torigin2 twokeys.txt 3 "[73c5da0a/$P0]" 1)" -- encode --keys twokeys.txt --policy-id-stub deadbeef
-  row fe_keys_one_origin_two_masters 2 = - "=error: $(torigin2 twomasters.txt 2 "[3442193e/]" 1)" -- encode --keys twomasters.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_twice 2 = - "=error: $(trec "--keys file" 2 1)" -- encode --keys twice.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_h_spelling 2 = - "=error: $(trec "--keys file" 3 1)" -- encode --keys twice_h.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_non_adjacent 2 = - "=error: $(trec "--keys file" 3 1)" -- encode --keys rep13.txt --policy-id-stub deadbeef
+  row fe_keys_one_key_two_origins 2 = - "=error: $(tkey2 "--keys file" 2 1 "[73c5da0a/$P0]")" -- encode --keys twoorigins.txt --policy-id-stub deadbeef
+  row fe_keys_one_origin_two_keys 2 = - "=error: $(torigin2 "--keys file" 3 "[73c5da0a/$P0]" 1)" -- encode --keys twokeys.txt --policy-id-stub deadbeef
+  row fe_keys_one_origin_two_masters 2 = - "=error: $(torigin2 "--keys file" 2 "[3442193e/]" 1)" -- encode --keys twomasters.txt --policy-id-stub deadbeef
   row fe_stub_repeated_policy_id_stub 2 = - "=error: $(tstub deadbeef)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub deadbeef
   row fe_stub_repeated_non_adjacent 2 = - "=error: $(tstub deadbeef)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub 11111111 --policy-id-stub deadbeef
   row fe_stub_repeated_non_adjacent_tail 2 = - "=error: $(tstub 11111111)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub 11111111 --policy-id-stub 11111111
