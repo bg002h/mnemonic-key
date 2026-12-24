@@ -251,3 +251,14 @@ fn multisig_advisory_prints_the_md_address_route() {
     assert_eq!(last, "md address <MD1>... --from-mk1-file FILE", "{err}");
     assert!(!err.contains("mnemonic verify-bundle"), "{err}");
 }
+
+#[test]
+fn count_zero_and_above_limit_have_same_usage_error() {
+    let c = card(V2_84_MAIN, "m/84'/0'/0'");
+    for count in ["0", "1000001"] {
+        let o = run(&c, &["--count", count]);
+        assert_eq!(code(&o), 64, "{}", stderr(&o));
+        assert!(o.stdout.is_empty());
+        assert!(stderr(&o).contains("1 to 1,000,000"), "{}", stderr(&o));
+    }
+}
