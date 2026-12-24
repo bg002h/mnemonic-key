@@ -115,7 +115,7 @@ mod tests {
         for retired in ["hyphen", "-", "comma", ","] {
             let e = parse_separator(retired).expect_err("must be refused");
             assert!(
-                e.0.contains("space"),
+                e.0.contains("Use `--separator space`"),
                 "refusal for {retired:?} must name `space`; got {e:?}"
             );
         }
