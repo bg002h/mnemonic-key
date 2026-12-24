@@ -135,7 +135,7 @@ fn leading_dash_tip_has_path(sub: &clap::Command, flag: &str) -> bool {
 /// §6j J10 (FIX_stdio_contract D14): the remedy for a value that begins with
 /// `-` after a value option. `pos` is the rejected token's position; the token
 /// before it must be exactly the long name (`--x`, no `=`) of a value-taking
-/// option of the subcommand at argv[1]. Prints a declared flag name only.
+/// option of the subcommand at `argv[1]`. Prints a declared flag name only.
 /// ` or ./VALUE` only where the option's value is a path. An mk positional is an
 /// mk1 string, not a path, so a positional gets no remedy.
 fn leading_dash_tip(cmd: &clap::Command, argv: &[String], pos: Option<usize>) -> Option<String> {

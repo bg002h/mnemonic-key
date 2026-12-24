@@ -6,7 +6,7 @@
 //! the output instead. A reader that closed the pipe (`mk … | head -3`,
 //! `ErrorKind::BrokenPipe`) only stops it: the exit code is the verb's own.
 //! Any other stdout error (a full disk, `> /dev/full`) is kept, and `main`
-//! prints "mk: cannot write the output: <error>" and adds 32 (IO) to the
+//! prints `mk: cannot write the output: <error>` and adds 32 (IO) to the
 //! verb's code (exit-code spec R8; crash sweep F1, grade-mk-crash-sweep-1). A stderr write error is ignored.
 //! `tests/output_errors.rs` pins both cases and that no other file of the
 //! crate names stdout.
