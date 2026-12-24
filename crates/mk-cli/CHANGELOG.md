@@ -17,6 +17,8 @@ Next release: 0.23.0
 - `mk address --count 0` is refused (exit 64).
 - Correction notes and `mk repair` reports number a chunk by its header, not by its place in the input.
 - In `mk repair --json`, each repair now has a zero-based `input_index` for the supplied string. `chunk_index` is the zero-based index from the corrected header (0 for a single string), or `null` if that header cannot be read. The schema version remains 1. Text reports identify unreadable headers by one-based input position.
+- A `--keys` record that is not in `[fingerprint/path]xpub` form is refused without giving its length, and a record path that does not parse now says why (the record is not shown).
+- `--force-chunked` and `--force-long-code` given with `=value` get the same refusal as the bare flag, and no "similar argument" tip names a hidden flag.
 
 ## [0.22.0] — 2026-12-24
 
