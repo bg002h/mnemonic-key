@@ -98,9 +98,9 @@ Order inside `validate` and mint: S1, S2, R1, S4, R2, R3, R4. The first failure 
 | T2 | `Display` of `MasterFingerprintMismatch { origin_fingerprint, key_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-0 key's own fingerprint {key_fingerprint}` |
 | T3 | payload of `InvalidPathComponent` for R1; `{n}` is the 1-based position, `{idx}` is the decimal `index` field | `component {n} index {idx} is out of the BIP 32 range 0..2^31` (Display: `invalid path component: ` + T3) |
 | T4 | mk-cli `UsageError` for R2 at mint | `xpub {xpub} is at depth 0 but carries parent fingerprint {pfp}; BIP 32 requires 00000000 for a master key, so the xpub is not a valid BIP 32 key and no card was minted.` |
-| T5 (RULED) | mk-cli `mk decode`, `mk inspect`, `mk address`, `mk derive` stderr line, `{e}` = T1, T2 or T7 | `warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it` |
+| T5 | mk-cli `mk decode`, `mk inspect`, `mk address`, `mk derive` stderr line, `{e}` = T1, T2 or T7 | `warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it` |
 | T6 | mk-cli `mk verify` | the existing codec-error path: text mode prints `error: {e}` on stderr; `--json` prints the error envelope on stdout with `kind` = variant name, `message` = T1, T2 or T7, `exit_code` 1, `details` null |
-| T7 (RULED) | `Display` of `OriginParentFingerprintMismatch { origin_fingerprint, parent_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-1 key's parent fingerprint {parent_fingerprint}; at depth 1 the parent is the master` |
+| T7 | `Display` of `OriginParentFingerprintMismatch { origin_fingerprint, parent_fingerprint }` | `origin fingerprint {origin_fingerprint} is not the depth-1 key's parent fingerprint {parent_fingerprint}; at depth 1 the parent is the master` |
 
 Fingerprints render as 8 lowercase hex digits, which is bitcoin 0.32's `Fingerprint` `Display`; mk-cli's
 `fmt_fingerprint` gives the same.
