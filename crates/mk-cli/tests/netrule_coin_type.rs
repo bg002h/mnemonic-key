@@ -135,7 +135,7 @@ fn s_key(n: usize, key: &str, path: &str, key_is_main: bool) -> String {
         path,
         key_is_main,
         net,
-        "rerun with that path, without the flag",
+        "rerun with the key and the path it shows, without the flag",
         ", and rerun with that key",
         "rerun with that key and that path",
     )
@@ -149,7 +149,7 @@ fn s_key_card(key: &str, path: &str, key_is_main: bool, net: &str) -> String {
         path,
         key_is_main,
         net,
-        "make the mk1 card again with that path",
+        "make the mk1 card again with the key and the path it shows",
         ", and make the mk1 card again from that key",
         "make the mk1 card again from that key, with that path",
     )
@@ -164,6 +164,23 @@ fn encode_private<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'
         "--origin-path",
         path,
         "--privacy-preserving",
+        "--policy-id-stub",
+        "00000000",
+    ];
+    a.extend_from_slice(extra);
+    a
+}
+
+/// `mk encode` of a card whose fingerprint is 00000000.
+fn encode_zero_fp<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+    let mut a = vec![
+        "encode",
+        "--xpub",
+        xpub,
+        "--origin-path",
+        path,
+        "--origin-fingerprint",
+        "00000000",
         "--policy-id-stub",
         "00000000",
     ];
@@ -287,6 +304,10 @@ fn r8d_3() {
     let want = s_key(0, NO_FP, "m/84h/1h/0h", true);
     refused(&mk(&p), std::slice::from_ref(&want));
     refused_json(&p, &want);
+    // A fingerprint of 00000000 is not known (Amendment 5, D4).
+    let z = encode_zero_fp(X, "m/84'/1'/0'", &[]);
+    refused(&mk(&z), std::slice::from_ref(&want));
+    refused_json(&z, &want);
     let o = mk(&encode(X, "m/84'/1'/0'", &[ACCEPT]));
     assert_eq!(o.code, Some(0), "{}", o.stderr);
     assert_eq!(lines_of(&o.stdout), CARD_X_C1, "the card is today's");
@@ -360,6 +381,9 @@ fn r8d_10() {
     refused_json(&args, &want);
     // A card without a fingerprint.
     let mint = encode_private(X, "m/84'/1'/0'", &[ACCEPT]);
+    address_refuses(&mint, NO_FP, "m/84h/1h/0h", true, "mainnet", &[]);
+    // A fingerprint of 00000000 is not known (Amendment 5, D4).
+    let mint = encode_zero_fp(X, "m/84'/1'/0'", &[ACCEPT]);
     address_refuses(&mint, NO_FP, "m/84h/1h/0h", true, "mainnet", &[]);
     args.push(ACCEPT);
     let o = mk(&args);
