@@ -36,7 +36,7 @@
 
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 
-use crate::cmd::{parse_derivation_path, parse_fingerprint, parse_xpub_normalized};
+use crate::cmd::{parse_fingerprint, parse_xpub_normalized};
 use crate::error::{CliError, Result};
 
 /// One cosigner key: an xpub plus the origin it was derived at.
@@ -105,11 +105,20 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
                 .into(),
         )
     })?;
-    let path = parse_derivation_path(&format!("m/{path_rest}")).map_err(|_| {
-        CliError::Invalid(
-            "the record's origin derivation path does not parse (the record is not shown)".into(),
-        )
-    })?;
+    let path = format!("m/{path_rest}")
+        .parse::<DerivationPath>()
+        .map_err(|e| {
+            // The parser's out-of-range reason quotes the number; the others
+            // are fixed text.
+            let reason = match e {
+                bitcoin::bip32::Error::InvalidChildNumber(_) => String::new(),
+                e => format!(": {e}"),
+            };
+            CliError::Invalid(format!(
+                "the record's origin derivation path does not parse (the record is not \
+                 shown){reason}"
+            ))
+        })?;
     let xpub = parse_xpub_normalized(xpub_str, Some(&path))?;
     Ok(KeyRecord {
         fingerprint,
