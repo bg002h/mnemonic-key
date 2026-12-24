@@ -222,12 +222,11 @@ pub(crate) enum LineOffence {
     Break(&'static str),
 }
 
-/// The one input-encoding rule of both line readers (B1,
-/// FIX_mk_fa_line_readers). The caller has already removed a leading BOM; CRLF is
-/// fine here (a CR before LF is not an offence). Scans from the
-/// start for the first bare CR, other line break or stray BOM and refuses it
-/// (exit 2, an invalid input) with `text(line, offence)`, where `line` is 1 plus the number of
-/// LF before it. Runs before any line is parsed, stripped or skipped.
+/// The input-encoding rule shared by both line readers (B1, FIX_mk_fa_line_readers).
+/// The caller has removed a leading BOM. CRLF is allowed. Before parsing,
+/// stripping or skipping any line, refuse the first bare CR, other line break
+/// or stray BOM (exit 2) with `text(line, offence)`. Line numbers start at one
+/// and advance with each LF.
 pub(crate) fn refuse_line_encoding(
     buf: &str,
     text: impl Fn(usize, &LineOffence) -> String,
