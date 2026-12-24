@@ -102,7 +102,7 @@ pub struct EncodeArgs {
     pub force_chunked: bool,
 
     /// Hidden and refused (exit 64): mk-codec picks the regular or long BCH
-    /// code from the card's size and cannot be forced. Kept in the parser
+    /// code from each string's length and cannot be forced. Kept in the parser
     /// only so the refusal can name the flag (dead-code sweep mk-1).
     #[arg(long, hide = true)]
     pub force_long_code: bool,
@@ -154,7 +154,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     if args.force_long_code {
         return Err(CliError::UsageError(
             "--force-long-code has no effect: mk encode picks the regular or long BCH code \
-             from the card's size; drop the flag"
+             from each string's length; drop the flag"
                 .into(),
         ));
     }

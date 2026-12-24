@@ -15,7 +15,7 @@ use serde_json::Value;
 const TPUB: &str = "tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPyuQ8YQY19QjtrzkfkZSXwqCcb7XArtid1iLq8Vy55Ydfm4giZh6X";
 const STUB: &str = "deadbeef";
 const MSG_FC: &str = "--force-chunked has no effect: mk encode picks single-string or chunked output from the card's size; drop the flag";
-const MSG_FLC: &str = "--force-long-code has no effect: mk encode picks the regular or long BCH code from the card's size; drop the flag";
+const MSG_FLC: &str = "--force-long-code has no effect: mk encode picks the regular or long BCH code from each string's length; drop the flag";
 const MISSING: &str = "/nonexistent/mk-dc-mk1/missing.txt";
 
 fn mk(args: &[&str]) -> (Option<i32>, String, String) {
