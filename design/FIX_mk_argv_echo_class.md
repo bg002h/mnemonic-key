@@ -15,13 +15,14 @@ Q1 mk sites, Q2 mk rows, Q3 mk rows, Patches). Its logs are `/scratch/cache/arch
 
 A phrase or card typed in the wrong slot reached clap, which printed it back (`error: unrecognized subcommand '<T>'`,
 `unexpected argument '<T>'`, `invalid value '<T>'`), or mk-codec's HRP check, a value check or a file reader, which
-printed it as an HRP, a value or a path. Sites at `b0a4fbe` (one per patch hunk, `L/sites-mk.txt`):
-`crates/mk-cli/src/main.rs:98-109` (clap call); `src/error.rs:100` (`CliError::Codec(InvalidHrp)` printed the text
-before the last `1`, a whole phrase when it has none); `src/cmd/mod.rs:21,34,48,479` (`--policy-id-stub`,
-`--origin-fingerprint`, `--origin-path` parsers, the `--in` reader); `src/keyfile.rs:147,196` (`--keys`/`--in` record
-reader); `src/cmd/encode.rs:245,534,628,651,769,800,819` (`--from-md1-set` reader, `--out` write error, same-file
-refusals, `--chunk-set-id`); `src/cmd/address.rs:244` (`--range`); `src/cmd/derive.rs:126` (`--path`);
-`src/format.rs:53,111` (`--separator` parser and its unit test); `src/out.rs:151` (the `eprint!` macro now used).
+printed it as an HRP, a value or a path. The lines at `b0a4fbe` that
+print (not the patch's hunk starts): `crates/mk-cli/src/main.rs:114` (`e.print()` of clap's error); `src/error.rs:106`
+(`CliError::Codec(InvalidHrp)` printed the text before the last `1`, a whole phrase when it has none);
+`src/cmd/mod.rs:25,28,38,51,483` (`--policy-id-stub`, `--origin-fingerprint`, `--origin-path` parsers, the `--in`
+reader); `src/keyfile.rs:150,169-207` (`--keys`/`--in` record reader); `src/cmd/encode.rs:775-803` (`--from-md1-set`
+reader), `:537,543` (`--out` write error), `:631,637,644,654,661` (same-file refusals), `:822,825`
+(`--chunk-set-id`); `src/cmd/address.rs:249,253,257` (`--range`); `src/cmd/derive.rs:130,133,139` (`--path`);
+`src/format.rs:64,70` (`--separator` parser); `src/out.rs:154-157` (the `eprint!` macro now used).
 
 RED (architect, `L/mk-red-noecho.log`, the new `tests/no_argv_echo.rs` on base): 3 run, 0 passed, 3 failed:
 `phrase_shaped_arguments_are_never_printed_back_in_any_slot` 125 of 168 rows; `no_argument_mk_rejects_is_printed_back`
@@ -86,7 +87,7 @@ Verbatim from `L/wording-rows.md:11-15`:
 - **MKE-W1** (mk clap parse error; as MSE-W1 with `mk`; same source and status): > "error: unrecognized subcommand at position 1 (not echoed)" / "error: invalid value for '--separator <SEPARATOR>' at position 3 (not echoed): invalid separator; expected `space` (or the literal \" \") -- display grouping is whitespace-only".
 - **MKE-W2** (mk file named by its flag): > "error: io error: the --in file: <io error>" / "mk: cannot write the output: the --out file: <io error>. It is unchanged." (or ". Nothing was written.") / "the --out file is the same file as the --keys file, so writing the card would replace the input mk is reading. Write to a new name." / "the --out file and standard output are the same file (the same path, a symlink or a hard link), …" / record errors "--keys file:<line>: …", "--in <stdin>:<line>: …" / repeatable "--from-md1-set file <k>:<line>: …" (k counts the flag's uses from 1; a single use says "file").
 - **MKE-W3** (mk value parser reason; as MSE-W3): > "invalid separator; expected `space` (or the literal \" \") -- display grouping is whitespace-only".
-- **MKE-W4** (mk rejected value, never echoed): > "invalid HRP (not echoed); an mk1 string starts with mk1" / "--range value (not echoed); want `A,B`" / "--range start (not echoed): <reason>" / "--path invalid derivation path (not echoed): <reason>" / "--origin-fingerprint: invalid hex (not echoed): <reason>" / "--origin-path: invalid derivation path (not echoed): <reason>" / "--policy-id-stub: invalid hex (not echoed): <reason>" / "--chunk-set-id: invalid hex (not echoed): <reason>" / "--chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0xfffff)".
+- **MKE-W4** (mk rejected value, never echoed): > "invalid HRP (not echoed); an mk1 string starts with mk1" / "--range value (not echoed); want `A,B`" / "--range start (not echoed): <reason>" / "--path invalid derivation path (not echoed): <reason>" / "--origin-fingerprint: invalid hex (not echoed): <reason>" / "--origin-path: invalid derivation path (not echoed): <reason>" / "--policy-id-stub: invalid hex (not echoed): <reason>" / "--chunk-set-id: invalid hex (not echoed): <reason>" / "--chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0xfffff)" / "--range end (not echoed): <reason>" / "--policy-id-stub: expected 4 bytes (8 hex chars), got <n> bytes" / "--path has no steps: derive needs at least one step (e.g. m/0/5); the card's own key is shown by `mk decode`".
 
 (The rows quote MKE-W1's "as MSE-W1": the ms rows land with the ms FIX; the mk rows reference them by id.)
 
@@ -107,6 +108,11 @@ nothing is open, but a reader of these docs meets a superseded text):
   T-ORIGIN2 begin `<source>:<j>:`): now `<flag> file:<j>:` or `<flag> <stdin>:<j>:`.
 - `design/FIX_mk_fd_derive_guards.md:107-109` (`--path {s:?} has no steps`, printed `--path "" has no steps`): now
   `--path has no steps`.
+- `design/FIX_mk_fd_derive_guards.md:173` (row (d), `--path invalid derivation path "/": ...`): now `--path invalid
+  derivation path (not echoed): ...`.
+- `design/FIX_bughunt_mk.md:53` (`invalid HRP: <hrp>`): now `invalid HRP (not echoed); an mk1 string starts with mk1`.
+- `design/FIX_mk_deadcode_g3.md:254` (`unexpected argument '--force-bogus' found`, with a tip naming
+  `--force-long-code`): now `unexpected argument at position 2 (not echoed)`, and no tip names a hidden flag.
 These docs are records and are not edited by this FIX.
 
 ## 6. Toolkit manual lockstep (builder opens the tk PR)
