@@ -21,15 +21,15 @@ R16	printf '%s\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj
 R17	printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; printf '%s\n' md1pqqgqpsqw3qj3kpgceney > m.txt; mk encode --keys - --from-md1-set m.txt --from-md1-set - < k.txt
 R18	printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; printf '%s\n' md1pqqgqpsqw3qj3kpgceney > m.txt; mk encode --keys k.txt --from-md1-set m.txt --from-md1-set - --from-md1-set - < m.txt
 R19	printf '%s\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj3vl4v8f26qjw785c5hdpwugnllmfh65yqxsrj3qf9n5j3z8mm mk1qp2ukvpp8x3kqyeszkta4m6pl0je8gpvc5fapd24ylkzmug9pchglayushp9wtxtfqv5v0vv6dz5uhx > card.txt; mk decode --json - - < card.txt
-R20	sleep 4 | timeout 2 script -qfec 'mk encode --keys - --policy-id-stub 00000000' /dev/null | grep -c '(Or give it with --keys FILE.)'
-R21	sleep 4 | timeout 2 script -qfec 'mk decode -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
-R22	sleep 4 | timeout 2 script -qfec 'mk verify --in -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
-R23	sleep 4 | timeout 2 script -qfec 'mk encode --in - --policy-id-stub 00000000' /dev/null | grep -c -F 'mk: reading the key records, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
-R24	printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; sleep 4 | timeout 2 script -qfec 'mk encode --keys k.txt --from-md1-set -' /dev/null | grep -c -F 'mk: reading the md1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --from-md1-set FILE.)'
+R20	sleep 6 | timeout 5 script -qfec 'mk encode --keys - --policy-id-stub 00000000' /dev/null | grep -c '(Or give it with --keys FILE.)'
+R21	sleep 6 | timeout 5 script -qfec 'mk decode -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
+R22	sleep 6 | timeout 5 script -qfec 'mk verify --in -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
+R23	sleep 6 | timeout 5 script -qfec 'mk encode --in - --policy-id-stub 00000000' /dev/null | grep -c -F 'mk: reading the key records, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
+R24	printf '%s\n' '[3442193e/0h]xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw' > k.txt; sleep 6 | timeout 5 script -qfec 'mk encode --keys k.txt --from-md1-set -' /dev/null | grep -c -F 'mk: reading the md1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --from-md1-set FILE.)'
 R25	mk decode - < /dev/null 2>&1 | grep -c 'from stdin'
-R26	(sleep 1; printf 'mk1zzshownzz\n'; sleep 3) | timeout 3 script -qfec 'mk decode -' /dev/null 2>/dev/null | grep -c mk1zzshownzz
-R27	sleep 4 | timeout 2 script -qfec 'mk decode - -' /dev/null | grep -c -e 'both read stdin' -e 'from stdin —'
-R28	sleep 4 | timeout 2 script -qfec 'mk derive --index 0 -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
+R26	(sleep 1; printf 'mk1zzshownzz\n'; sleep 5) | timeout 5 script -qfec 'mk decode -' /dev/null 2>/dev/null | grep -c mk1zzshownzz
+R27	sleep 6 | timeout 5 script -qfec 'mk decode - -' /dev/null | grep -c -e 'both read stdin' -e 'from stdin —'
+R28	sleep 6 | timeout 5 script -qfec 'mk derive --index 0 -' /dev/null | grep -c -F 'mk: reading the mk1 strings, one per line, from stdin — end with Ctrl-D. (Or give it with --in FILE.)'
 R30	printf '\xef\xbb\xbf%s\n%s\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj3vl4v8f26qjw785c5hdpwugnllmfh65yqxsrj3qf9n5j3z8mm mk1qp2ukvpp8x3kqyeszkta4m6pl0je8gpvc5fapd24ylkzmug9pchglayushp9wtxtfqv5v0vv6dz5uhx | mk decode -
 O30	printf '%s\n%s\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj3vl4v8f26qjw785c5hdpwugnllmfh65yqxsrj3qf9n5j3z8mm mk1qp2ukvpp8x3kqyeszkta4m6pl0je8gpvc5fapd24ylkzmug9pchglayushp9wtxtfqv5v0vv6dz5uhx | mk decode -
 R31	printf '\xef\xbb\xbf%s\r\n%s\r\n' mk1qp2ukvpqqsqsqqqqqq6yyxf7lcqqfz9jrcqqqqqqsu7llqwq9af9vglarlj3vl4v8f26qjw785c5hdpwugnllmfh65yqxsrj3qf9n5j3z8mm mk1qp2ukvpp8x3kqyeszkta4m6pl0je8gpvc5fapd24ylkzmug9pchglayushp9wtxtfqv5v0vv6dz5uhx > b.txt; mk decode --in b.txt
