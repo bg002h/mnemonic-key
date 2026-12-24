@@ -16,7 +16,7 @@ use mk_codec::string_layer::bch::ALPHABET;
 /// mnemonic-toolkit's secret_advisory.rs + ms-cli's advisory.rs.
 const WATCH_ONLY_LINE: &str = "note: stdout is watch-only \u{2014} public keys only, cannot spend";
 
-const PRIVATE_KEY_LINE: &str = "warning: stdout carries private key material (can spend) \u{2014} redirect or encrypt (e.g. '> file.txt' or '| age -e ...')";
+const PRIVATE_KEY_LINE: &str = "warning: stdout carries private key material (can spend) \u{2014} encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')";
 const TEMPLATE_LINE: &str = "note: stdout is a keyless descriptor template (no keys)";
 
 /// Single-sig depth-3 account xpub (m/84'/0'/0'), lifted from cli_address.rs corpus.
@@ -46,7 +46,7 @@ fn mk1_fixture() -> Vec<String> {
 fn byte_parity_advisory_lines() {
     assert_eq!(
         PRIVATE_KEY_LINE,
-        "warning: stdout carries private key material (can spend) \u{2014} redirect or encrypt (e.g. '> file.txt' or '| age -e ...')"
+        "warning: stdout carries private key material (can spend) \u{2014} encrypt it (e.g. '| age -e ...') or write it owner-only (e.g. 'umask 077; set -o noclobber' first, then '> file.txt')"
     );
     assert_eq!(
         WATCH_ONLY_LINE,
