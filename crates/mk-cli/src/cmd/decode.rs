@@ -48,10 +48,9 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
     // independently deletable (mutation gate: delete this one line).
     warn_corrections_applied(&correction_counts(&strings));
     let invalid = warn_if_invalid(&card);
-    let variant = strings
-        .first()
-        .map(|s| classify_code_variant(s))
-        .unwrap_or("regular");
+    let mut variants = strings.iter().map(|s| classify_code_variant(s));
+    let first = variants.next().unwrap_or("regular");
+    let variant = if variants.all(|v| v == first) {first} else {"mixed"};
 
     if args.json {
         emit_json(&card, strings.len(), variant)?;
