@@ -91,6 +91,10 @@ pub struct EncodeArgs {
     #[arg(long)]
     pub privacy_preserving: bool,
 
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time
+    #[arg(long)]
+    pub accept_coin_type_mismatch: bool,
+
     /// Hidden and refused (exit 64): mk-codec picks single-string or chunked
     /// output from the card's size and cannot be forced. Kept in the parser
     /// only so the refusal can name the flag (dead-code sweep mk-1).
@@ -539,9 +543,22 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
         minted.push(MintedCard {
             fingerprint: fp,
             path,
+            xpub,
             strings,
         });
     }
+
+    // The network rule, after every other check and before the first output:
+    // one mismatched key mints no card at all.
+    crate::cmd::coin_type::check(
+        minted
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (crate::cmd::coin_type::Who::Key(i), &c.path, &c.xpub)),
+        None,
+        args.accept_coin_type_mismatch,
+        args.json,
+    )?;
 
     // Each mk1 string is printed ONCE, on stdout (Brian 2026-11-22, reversing
     // D4): there is no stderr engraving card. `--group-size` groups stdout on
@@ -993,6 +1010,7 @@ fn card_json(card: &MintedCard) -> serde_json::Value {
 pub struct MintedCard {
     pub fingerprint: Option<Fingerprint2>,
     pub path: DerivationPath2,
+    pub xpub: Xpub2,
     pub strings: Vec<String>,
 }
 

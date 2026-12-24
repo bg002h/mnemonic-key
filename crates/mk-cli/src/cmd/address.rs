@@ -55,6 +55,10 @@ pub struct AddressArgs {
     #[arg(long, value_enum)]
     pub network: Option<CliNetwork>,
 
+    /// Go on when an origin path's coin type (0h or 1h) disagrees with its key or the network; the output is for the run's network, every path is kept as written, and a warning is printed each time
+    #[arg(long)]
+    pub accept_coin_type_mismatch: bool,
+
     /// Emit a structured JSON object on stdout instead of multi-line text.
     #[arg(long)]
     pub json: bool,
@@ -113,6 +117,19 @@ pub fn run(args: AddressArgs) -> Result<u8> {
             card.xpub.depth
         );
     }
+
+    // The network rule: the card's own path against its key, after every other
+    // check (the `--network` refusal above first) and before the first output.
+    crate::cmd::coin_type::check(
+        [(
+            crate::cmd::coin_type::Who::Card,
+            &card.origin_path,
+            &card.xpub,
+        )],
+        args.network.map(|n| n.label()),
+        args.accept_coin_type_mismatch,
+        args.json,
+    )?;
 
     let secp = secp_verify();
 
