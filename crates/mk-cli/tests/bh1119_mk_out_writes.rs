@@ -610,3 +610,41 @@ fn separate_stdout_name_can_write_a_card() {
     assert_eq!(e.read("F"), before);
     assert_eq!(e.text("keys"), KEYS);
 }
+
+/// mk-outw-first-input-row (R2): with one file given as two inputs and as
+/// `--out`, the first in the order `--in`, `--keys`, `--from-md1-set` is named.
+#[test]
+fn i6_out_names_the_first_matching_input() {
+    let e = Env::fresh();
+    let o = e.run(
+        &[
+            "encode",
+            "--in",
+            "keys",
+            "--from-md1-set",
+            "keys",
+            "--out",
+            "keys",
+        ],
+        Out::Pipe,
+        None,
+        false,
+    );
+    assert_eq!(code(&o), Some(8));
+    assert_eq!(err(&o), x1("keys", "the --in file"));
+    assert_eq!(e.text("keys"), KEYS);
+}
+
+/// mk-outw-other-state-row (R3): an `--out` that is neither a regular file nor
+/// absent gets the failure line with no state sentence.
+#[test]
+fn i1_failed_write_onto_a_directory_names_no_state() {
+    let e = Env::fresh();
+    std::fs::create_dir(e.p("d")).unwrap();
+    let o = e.enc(&["--out", "d"], Out::Pipe, false);
+    assert_eq!(code(&o), Some(32), "{}", err(&o));
+    assert_eq!(
+        err(&o),
+        "mk: cannot write the output: the --out file: Is a directory (os error 21)"
+    );
+}
