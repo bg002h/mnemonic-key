@@ -9,6 +9,18 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.22.0] — 2026-12-24
+
+Next release: 0.22.0
+
+### Changed
+
+- **A path's coin type must agree with its key's network.** `mk encode` (each key against its origin path) and `mk address` (the card's path against its key) refuse, exit 8, when the coin type (`0h` mainnet, `1h` test network; after 44h, 48h, 49h, 84h, 86h, 87h, 352h or 270028h) is of the other network than the xpub or tpub. No card is written or changed. The refusal says to look the path up first, and names the way out for a mistyped path, for a wallet on the key's network, for a wallet on the path's network and for a new wallet. The new flag `--accept-coin-type-mismatch` goes on and prints one warning per key; cards and addresses are otherwise unchanged. A script that mints or reads such a card needs the flag.
+
+### Fixed
+
+- **`mk encode --out` refuses a FIFO other users could have opened** (mnemonic-io-lib 0.1.7, was 0.1.3): a FIFO another user owns, one of your own whose mode gives group or other any bit (`use a new FIFO made with mkfifo -m 600`), or a character device neither you nor root owns, exit 32.
+
 ## [0.21.0] — 2026-12-23
 
 Next release: 0.21.0
