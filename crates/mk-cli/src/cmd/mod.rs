@@ -2,6 +2,7 @@
 //! the foundation modules + the `mk-codec` and `md-codec` libraries.
 
 pub mod address;
+pub mod coin_type;
 pub mod decode;
 pub mod derive;
 pub mod derive_support;

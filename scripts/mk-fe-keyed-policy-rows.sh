@@ -162,12 +162,12 @@ else
   row fe_i2_elided_origin_path_contradicts_policy 1 = - "=error: $(tpathstd "$X0" 0 38bd7cec "$M0" "$M9")" -- encode --xpub "$X0" --origin-path "$M9" --origin-fingerprint 73c5da0a --from-md1-set elided.md1
   row fe_i2_elided_origin_signet_card 1 = - "=error: $(tpathstd "$X0" 0 38bd7cec "$M0" "m/48'/1'/0'/2'")" -- encode --xpub "$X0" --origin-path "m/48'/1'/0'/2'" --origin-fingerprint 73c5da0a --from-md1-set elided.md1
   row fe_i2_elided_origin_master_card 1 = - "=error: $(tpathstd "$X0D0" 0 38bd7cec "$M0" m)" -- encode --xpub "$X0D0" --origin-path "m" --privacy-preserving --from-md1-set elided.md1
-  row fe_keys_identical_record_twice 2 = - "=error: $(trec twice.txt 2 1)" -- encode --keys twice.txt --policy-id-stub deadbeef
-  row fe_keys_identical_record_h_spelling 2 = - "=error: $(trec twice_h.txt 3 1)" -- encode --keys twice_h.txt --policy-id-stub deadbeef
-  row fe_keys_identical_record_non_adjacent 2 = - "=error: $(trec rep13.txt 3 1)" -- encode --keys rep13.txt --policy-id-stub deadbeef
-  row fe_keys_one_key_two_origins 2 = - "=error: $(tkey2 twoorigins.txt 2 1 "[73c5da0a/$P0]")" -- encode --keys twoorigins.txt --policy-id-stub deadbeef
-  row fe_keys_one_origin_two_keys 2 = - "=error: $(torigin2 twokeys.txt 3 "[73c5da0a/$P0]" 1)" -- encode --keys twokeys.txt --policy-id-stub deadbeef
-  row fe_keys_one_origin_two_masters 2 = - "=error: $(torigin2 twomasters.txt 2 "[3442193e/]" 1)" -- encode --keys twomasters.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_twice 2 = - "=error: $(trec "--keys file" 2 1)" -- encode --keys twice.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_h_spelling 2 = - "=error: $(trec "--keys file" 3 1)" -- encode --keys twice_h.txt --policy-id-stub deadbeef
+  row fe_keys_identical_record_non_adjacent 2 = - "=error: $(trec "--keys file" 3 1)" -- encode --keys rep13.txt --policy-id-stub deadbeef
+  row fe_keys_one_key_two_origins 2 = - "=error: $(tkey2 "--keys file" 2 1 "[73c5da0a/$P0]")" -- encode --keys twoorigins.txt --policy-id-stub deadbeef
+  row fe_keys_one_origin_two_keys 2 = - "=error: $(torigin2 "--keys file" 3 "[73c5da0a/$P0]" 1)" -- encode --keys twokeys.txt --policy-id-stub deadbeef
+  row fe_keys_one_origin_two_masters 2 = - "=error: $(torigin2 "--keys file" 2 "[3442193e/]" 1)" -- encode --keys twomasters.txt --policy-id-stub deadbeef
   row fe_stub_repeated_policy_id_stub 2 = - "=error: $(tstub deadbeef)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub deadbeef
   row fe_stub_repeated_non_adjacent 2 = - "=error: $(tstub deadbeef)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub 11111111 --policy-id-stub deadbeef
   row fe_stub_repeated_non_adjacent_tail 2 = - "=error: $(tstub 11111111)" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --policy-id-stub 11111111 --policy-id-stub 11111111
@@ -187,5 +187,8 @@ row fe_control_both_cosigners_mint 0 mk1 - "card 2 of 2" -- encode --keys cosign
 row fe_control_two_distinct_stubs_mint 0 mk1 - - -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --from-md1 "$TPL"
 row fe_control_chunk_set_given_twice_unchanged "$MD1_RC" = - "chunk set incomplete: got 8 chunks, expected 4" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --from-md1-set a.md1 --from-md1-set a.md1
 row fe_control_md_default_elided_origin_mints 0 mk1 - "policy 38bd7cec has 2 cosigner(s); 1 of them carded here, 1 not carded" -- encode --xpub "$X0" --origin-path "$M0" --origin-fingerprint 73c5da0a --from-md1-set elided.md1
-row fe_control_signet_card_against_path_md1_mints 0 mk1 - "policy 00912ee3 has 2 cosigner(s); 1 of them carded here, 1 not carded" -- encode --xpub "$X0" --origin-path "m/48'/1'/0'/2'" --origin-fingerprint 73c5da0a --from-md1-set signet.md1
+# X0 is an xpub at a coin-type-1 path: since the network rule it needs the flag
+# (the base commit of red mode has no such flag).
+ACCEPT=--accept-coin-type-mismatch; [ "$MODE" = red ] && ACCEPT=
+row fe_control_signet_card_against_path_md1_mints 0 mk1 - "policy 00912ee3 has 2 cosigner(s); 1 of them carded here, 1 not carded" -- encode --xpub "$X0" --origin-path "m/48'/1'/0'/2'" --origin-fingerprint 73c5da0a --from-md1-set signet.md1 ${ACCEPT:+"$ACCEPT"}
 [ $FAIL = 0 ] && echo "ALL ROWS MATCH $MODE" || { echo "ROWS DIFFER FROM $MODE"; exit 1; }
