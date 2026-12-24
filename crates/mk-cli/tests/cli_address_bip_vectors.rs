@@ -138,3 +138,39 @@ fn bip86_published_vector_matches_verbatim() {
     let out = stdout(&o);
     assert_positions(&out, BIP86_RECEIVE_0, BIP86_RECEIVE_1, BIP86_CHANGE_0);
 }
+
+#[test]
+fn repair_text_can_be_piped_to_each_reader() {
+    let mut card = encode_card(BIP84_ACCOUNT_ZPUB, "m/84'/0'/0'");
+    let clean = card.join("\n");
+    let replacement = if card[0].as_bytes()[23] == b'q' {
+        "p"
+    } else {
+        "q"
+    };
+    card[0].replace_range(23..24, replacement);
+    let fixed = Command::cargo_bin("mk")
+        .unwrap()
+        .arg("repair")
+        .args(card)
+        .output()
+        .unwrap();
+    let report = stdout(&fixed);
+    assert!(report.starts_with("# Repair report"), "{report}");
+    for verb in ["repair", "verify", "derive", "decode", "inspect", "address"] {
+        let run = |input: String| {
+            let mut c = Command::cargo_bin("mk").unwrap();
+            c.arg(verb);
+            if verb == "derive" {
+                c.args(["--index", "0"]);
+            }
+            c.arg("-").write_stdin(input).output().unwrap()
+        };
+        let expected = run(clean.clone());
+        let actual = run(format!("  # copied from a printout\n{report}"));
+        assert!(expected.status.success(), "{verb} {}", stderr(&expected));
+        assert!(actual.status.success(), "{verb} {}", stderr(&actual));
+        assert_eq!(expected.stdout, actual.stdout, "{verb}");
+        assert!(!run(format!("{clean}#inline")).status.success(), "{verb}");
+    }
+}

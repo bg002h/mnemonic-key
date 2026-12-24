@@ -517,10 +517,7 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     let mut out = Vec::with_capacity(args.len());
     if let Some(path) = in_file {
         if path == "-" {
-            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
-            let mut buf = String::new();
-            std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
+            push_stdin(&mut out)?;
         } else {
             let buf = std::fs::read_to_string(path)
                 .map_err(|e| CliError::reading("the --in file", &e))?;
@@ -529,10 +526,7 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     }
     for a in args {
         if a == "-" {
-            crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
-            let mut buf = String::new();
-            std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
-            push_stripped_lines(&mut out, crate::stdio_contract::strip_bom(&buf));
+            push_stdin(&mut out)?;
         } else {
             out.push(crate::format::strip_display_separators(a));
         }
@@ -548,6 +542,14 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
     Ok(out)
 }
 
+fn push_stdin(out: &mut Vec<String>) -> Result<()> {
+    crate::stdio_contract::stdin_hint("the mk1 strings, one per line,", "--in");
+    let mut buf = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut buf)?;
+    push_stripped_lines(out, crate::stdio_contract::strip_bom(&buf));
+    Ok(())
+}
+
 /// Push each non-empty line of `buf`, with display separators stripped.
 ///
 /// mstring display-grouping (SPEC §3.2): strip ALL whitespace + `-` + `,` so a
@@ -556,6 +558,9 @@ pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<St
 /// empty "string" the codec would then reject.
 fn push_stripped_lines(out: &mut Vec<String>, buf: &str) {
     for line in buf.lines() {
+        // Repair reports prefix each explanatory line with '#'. Inline
+        // markers are part of the supplied string and must not be stripped.
+        if line.trim_start().starts_with('#') {continue;}
         let s = crate::format::strip_display_separators(line);
         if !s.is_empty() {
             out.push(s);
