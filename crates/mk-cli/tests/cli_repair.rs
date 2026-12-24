@@ -8,8 +8,7 @@
 //!   4. `repair_hrp_mismatch_exits_2` — NO Levenshtein suggestion (single-HRP)
 //!   5. `repair_long_code_happy_path` — 108-data-part chunk corruption
 //!   6. `repair_stdin_input_via_dash`
-//!   7. `repair_json_envelope_shape` — schema byte-match with toolkit's
-//!      `RepairJson` (cross-CLI parser reuse)
+//!   7. `repair_json_envelope_shape` — mk schema 1, with distinct indexes
 //!
 //! Test fixtures generated inline via `mk_codec::encode` for self-contained
 //! reproducibility (mirrors the `round_trip.rs` idiom).
@@ -409,8 +408,7 @@ fn decode_json_xpub(chunks: &[&String]) -> String {
 // ──────────────────────────────────────────────────────────────────────────
 // Cell 7: JSON envelope shape — `--json <bad>` emits a `RepairJson`-shaped
 // envelope (schema_version=1, kind=mk1, corrected_chunks, repairs).
-// Schema byte-matches `mnemonic-toolkit/src/cmd/repair.rs::RepairJson`
-// (D27 cross-CLI parser reuse).
+// A partial set can present chunk 1 at input index 0.
 // ──────────────────────────────────────────────────────────────────────────
 #[test]
 fn repair_json_envelope_shape() {
@@ -435,7 +433,7 @@ fn repair_json_envelope_shape() {
     let envelope: serde_json::Value =
         serde_json::from_str(stdout.trim()).expect("stdout parses as JSON");
 
-    // Schema mirror: byte-match with toolkit's `RepairJson` shape.
+    // The added input_index field retains schema version 1.
     assert_eq!(
         envelope["schema_version"],
         serde_json::Value::String("1".into()),
