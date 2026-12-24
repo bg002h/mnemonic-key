@@ -376,3 +376,17 @@ fn versioning_mk_md1_set_versions() {
         }
     }
 }
+
+#[test]
+fn unread_header_has_position_but_no_chunk_index() {
+    let mut damaged = row("mk1-version-1-set").strings;
+    damaged[0] = damage(&damaged[0], 20);
+    let (_, text, _) = mk("repair", &damaged);
+    assert!(text.contains("string 1 of the input"), "{text}");
+    damaged.insert(0, "--json".into());
+    let (_, body, _) = mk("repair", &damaged);
+    let j: serde_json::Value = serde_json::from_str(&body).unwrap();
+    let r = &j["repairs"][0];
+    assert_eq!(r["input_index"], 0);
+    assert_eq!(r.get("chunk_index"), Some(&serde_json::Value::Null));
+}

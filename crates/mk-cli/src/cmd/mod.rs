@@ -217,6 +217,16 @@ pub fn warn_chunk_set_id_mismatch(comparison: Option<(u32, u32)>, card: &mk_code
 /// consumption is legible against the real ceiling, not just "it decoded".
 const BCH_CORRECTION_CEILING: usize = 4;
 
+/// Plate number from the corrected header, independent of input order.
+fn plate_index(header: &mk_codec::string_layer::StringLayerHeader) -> Option<usize> {
+    use mk_codec::string_layer::StringLayerHeader;
+    match header {
+        StringLayerHeader::Chunked { chunk_index, .. } => Some(*chunk_index as usize),
+        StringLayerHeader::SingleString { .. } => Some(0),
+        _ => None,
+    }
+}
+
 /// Per-chunk BCH correction counts for a decoded mk1 set (diagnostics
 /// followup `mk-decode-silent-correction-reporting`, `design/FOLLOWUPS.md`):
 /// `mk decode`/`mk verify` apply BCH error-correction silently today, so a
@@ -235,10 +245,15 @@ const BCH_CORRECTION_CEILING: usize = 4;
 pub fn correction_counts(strings: &[String]) -> Vec<(usize, usize)> {
     strings
         .iter()
-        .enumerate()
-        .filter_map(|(i, s)| {
+        .filter_map(|s| {
             let decoded = mk_codec::string_layer::decode_string(s).ok()?;
-            (decoded.corrections_applied > 0).then_some((i, decoded.corrections_applied))
+            if decoded.corrections_applied == 0 {
+                return None;
+            }
+            let (header, _) =
+                mk_codec::string_layer::StringLayerHeader::from_5bit_symbols(decoded.data())
+                    .ok()?;
+            Some((plate_index(&header)?, decoded.corrections_applied))
         })
         .collect()
 }
@@ -560,7 +575,9 @@ fn push_stripped_lines(out: &mut Vec<String>, buf: &str) {
     for line in buf.lines() {
         // Repair reports prefix each explanatory line with '#'. Inline
         // markers are part of the supplied string and must not be stripped.
-        if line.trim_start().starts_with('#') {continue;}
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
         let s = crate::format::strip_display_separators(line);
         if !s.is_empty() {
             out.push(s);

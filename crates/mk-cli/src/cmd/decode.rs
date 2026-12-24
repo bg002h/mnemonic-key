@@ -50,7 +50,11 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
     let invalid = warn_if_invalid(&card);
     let mut variants = strings.iter().map(|s| classify_code_variant(s));
     let first = variants.next().unwrap_or("regular");
-    let variant = if variants.all(|v| v == first) {first} else {"mixed"};
+    let variant = if variants.all(|v| v == first) {
+        first
+    } else {
+        "mixed"
+    };
 
     if args.json {
         emit_json(&card, strings.len(), variant)?;

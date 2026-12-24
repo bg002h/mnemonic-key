@@ -204,13 +204,9 @@ fn mint_pin_equal_to_derived_id_is_silent() {
 // (r4 L2-I1/I2) -- plus the `repair --json` byte-match regression (D27).
 // ============================================================================
 
-/// Pre-P2 golden `mk repair --json` output for the pinned-mismatch row's
-/// chunk 0 (untouched) + a damaged chunk 1 (one substitution at data-part
-/// position 20, 'g'->'f', correcting back to 'g'), captured LIVE against
-/// the pre-P2 binary this session. Proves the envelope stays byte-for-byte
-/// unchanged (D27 cross-CLI contract with `mnemonic repair --json`), not
-/// merely schema-compatible.
-const PRE_P2_REPAIR_JSON: &str = "{\"schema_version\":\"1\",\"kind\":\"mk1\",\"corrected_chunks\":[\"mk1qpzg69pqqsqsqrrhvket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawhtfl552clzu3rgv\",\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\"],\"repairs\":[{\"chunk_index\":1,\"original_chunk\":\"mk1qpzg69ppjd334aa2pecffwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_chunk\":\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_positions\":[{\"position\":20,\"was\":\"f\",\"now\":\"g\"}]}]}";
+/// Pinned mismatch, one substitution in chunk 1. The input happens
+/// to be in header order. A reversed set is tested separately.
+const EXPECTED_REPAIR_JSON: &str = "{\"schema_version\":\"1\",\"kind\":\"mk1\",\"corrected_chunks\":[\"mk1qpzg69pqqsqsqrrhvket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawhtfl552clzu3rgv\",\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\"],\"repairs\":[{\"chunk_index\":1,\"input_index\":1,\"original_chunk\":\"mk1qpzg69ppjd334aa2pecffwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_chunk\":\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_positions\":[{\"position\":20,\"was\":\"f\",\"now\":\"g\"}]}]}";
 
 #[test]
 fn repair_blessed_damaged_pinned_card_warns_with_mint_time_clause() {
@@ -277,8 +273,8 @@ fn repair_json_byte_unchanged_no_chunk_set_id_field() {
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert_eq!(
         stdout.trim_end(),
-        PRE_P2_REPAIR_JSON,
-        "repair --json must stay byte-identical to pre-P2 (D27 cross-CLI contract) -- the \
+        EXPECTED_REPAIR_JSON,
+        "repair --json must stay byte-identical to the fixture -- the \
          mismatch warning belongs on stderr, never in this envelope"
     );
     assert!(
