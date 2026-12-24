@@ -71,7 +71,7 @@ pub struct RepairArgs {
     pub mk1_strings: Vec<String>,
 
     /// Read mk1 strings from FILE, one per line, instead of (or in addition to)
-    /// the positional arguments. Display separators are stripped, so a card
+    /// the positional arguments. Lines starting with `#` are skipped. Display separators are stripped, so a card
     /// transcribed in grouped form re-ingests. `-` reads stdin; a file named `-` is `./-`. SPEC §6b.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
@@ -298,7 +298,10 @@ enum GroupKey {
 fn describe_group_key(key: GroupKey) -> String {
     match key {
         GroupKey::Chunked(csid) => format!("chunk_set_id 0x{csid:05x}"),
-        GroupKey::SingleString(idx) => format!("input {idx}, a single string, not chunked"),
+        GroupKey::SingleString(idx) => format!(
+            "string {} of the input, a single string, not chunked",
+            idx + 1
+        ),
     }
 }
 
@@ -720,6 +723,19 @@ fn emit_text(corrected_chunks: &[String], reports: &[RepairDetail]) -> Result<()
             let n = r.corrected_positions.len();
             let plural = if n == 1 { "correction" } else { "corrections" };
             let label = match r.chunk_index {
+                // With several cards an index names more than one plate.
+                Some(index)
+                    if reports
+                        .iter()
+                        .filter(|o| o.chunk_index == r.chunk_index)
+                        .count()
+                        > 1 =>
+                {
+                    format!(
+                        "mk1 chunk {index} (string {} of the input)",
+                        r.input_index + 1
+                    )
+                }
                 Some(index) => format!("mk1 chunk {index}"),
                 None => format!("string {} of the input", r.input_index + 1),
             };

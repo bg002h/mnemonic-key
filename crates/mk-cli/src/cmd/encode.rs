@@ -11,9 +11,9 @@ use mk_codec::string_layer::header::MAX_CHUNK_SET_ID;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, classify_code_variant, decode_md1_card, fmt_fingerprint, fmt_stub,
-    group_md1_cards, parse_derivation_path, parse_fingerprint, parse_stub_hex,
-    parse_xpub_normalized,
+    chunk_set_id_comparison, decode_md1_card, fmt_fingerprint, fmt_stub, group_md1_cards,
+    parse_derivation_path, parse_fingerprint, parse_stub_hex, parse_xpub_normalized,
+    set_code_variant,
 };
 use crate::error::{CliError, Result};
 
@@ -996,11 +996,7 @@ fn json_batch(minted: &[MintedCard]) -> Result<String> {
 /// cosigner. Naming each card lets a consumer JOIN on identity instead of
 /// counting (R2/I + R3/I, 2026-08-21).
 fn card_json(card: &MintedCard) -> serde_json::Value {
-    let variant = card
-        .strings
-        .first()
-        .map(|s| classify_code_variant(s))
-        .unwrap_or("regular");
+    let variant = set_code_variant(&card.strings);
     json!({
         "mk1_strings": card.strings,
         "chunk_count": card.strings.len(),

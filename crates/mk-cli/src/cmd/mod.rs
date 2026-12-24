@@ -112,7 +112,7 @@ fn declared_chunk_set_id(strings: &[String]) -> Option<u32> {
 /// same-named function and this crate links both.
 ///
 /// `canonical_payload_bytes`, not `encode_bytecode`: a decoded legacy card that
-/// fails the depth-0 key rules still has a canonical re-encode, and its
+/// fails the depth-0 and depth-1 key rules still has a canonical re-encode, and its
 /// chunk-set-id comparison must not silently vanish.
 fn derived_chunk_set_id(card: &mk_codec::KeyCard) -> Option<u32> {
     let bytecode = card.canonical_payload_bytes().ok()?;
@@ -572,16 +572,30 @@ fn push_stdin(out: &mut Vec<String>) -> Result<()> {
 /// blank, or a run of separators --- contributes nothing rather than becoming an
 /// empty "string" the codec would then reject.
 fn push_stripped_lines(out: &mut Vec<String>, buf: &str) {
-    for line in buf.lines() {
+    for mut line in buf.lines() {
         // Repair reports prefix each explanatory line with '#'. Inline
         // markers are part of the supplied string and must not be stripped.
-        if line.trim_start().starts_with('#') {
-            continue;
+        // A comment ends at any line break (bare CR included): what follows
+        // is input, and must not vanish with the comment.
+        while line.trim_start().starts_with('#') {
+            let breaks = ['\r', '\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'];
+            line = line.split_once(breaks).map_or("", |(_, rest)| rest);
         }
         let s = crate::format::strip_display_separators(line);
         if !s.is_empty() {
             out.push(s);
         }
+    }
+}
+
+/// The variant of one card's strings: theirs if they agree, else `mixed`.
+pub fn set_code_variant(strings: &[String]) -> &'static str {
+    let mut variants = strings.iter().map(|s| classify_code_variant(s));
+    let first = variants.next().unwrap_or("regular");
+    if variants.all(|v| v == first) {
+        first
+    } else {
+        "mixed"
     }
 }
 

@@ -15,9 +15,8 @@ cargo install --path crates/mk-cli   # from the workspace root
 mk --help
 ```
 
-**Check the source before installing.** At the time of writing, crates.io
-offered mk-cli 0.12.1. A plain `cargo install mk-cli` can silently install
-an older release. The [constellation installer](https://github.com/bg002h/mnemonic-toolkit)
+**Do not `cargo install mk-cli` from crates.io:** at the time of writing the
+newest release there is 0.12.1, and cargo installs it without a warning. The [constellation installer](https://github.com/bg002h/mnemonic-toolkit)
 installs the current release binary instead.
 
 ## What `mk verify --from-md1` checks

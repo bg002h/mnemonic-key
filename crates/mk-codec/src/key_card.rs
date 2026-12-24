@@ -105,9 +105,10 @@ impl KeyCard {
 
     /// Check this card against every rule `encode` enforces
     /// (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the
-    /// depth-0 key rules a decoder does not reject. A card returned by
+    /// depth-0 and depth-1 key rules
+    /// a decoder does not reject. A card returned by
     /// `decode` can fail it: cards minted before mk-codec 0.6.0 may carry an
-    /// invalid depth-0 key. Readers report that (`mk verify` exits 1,
+    /// key that breaks either depth's rules. Readers report that (`mk verify` exits 1,
     /// `mk decode` warns) rather than refuse to read the card.
     pub fn validate(&self) -> Result<()> {
         crate::bytecode::encode::validate_card(self)
@@ -133,7 +134,7 @@ impl KeyCard {
     /// [`crate::Error::InvalidPolicyIdStubCount`],
     /// [`crate::Error::XpubOriginPathMismatch`]).
     ///
-    /// Unlike `encode`, this does not apply the depth-0 key rules of
+    /// Unlike `encode`, this does not apply the depth-0 and depth-1 key rules of
     /// [`KeyCard::validate`], so a decoded legacy card still has a canonical
     /// identity.
     pub fn canonical_payload_bytes(&self) -> Result<Vec<u8>> {

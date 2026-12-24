@@ -9,6 +9,13 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+Next release: 0.23.0
+
+- Read verbs skip a line of `--in` or stdin input whose first non-blank character is `#`, so `mk repair` text output can be read back.
+- `mk decode` and `mk encode --json` report `code_variant` `mixed` when the strings of one card do not all use one BCH code.
+- `mk derive` warns on stderr when the card path's coin type disagrees with its key.
+- `mk address --count 0` is refused (exit 64).
+- Correction notes and `mk repair` reports number a chunk by its header, not by its place in the input.
 - In `mk repair --json`, each repair now has a zero-based `input_index` for the supplied string. `chunk_index` is the zero-based index from the corrected header (0 for a single string), or `null` if that header cannot be read. The schema version remains 1. Text reports identify unreadable headers by one-based input position.
 
 ## [0.22.0] — 2026-12-24

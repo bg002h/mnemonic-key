@@ -541,6 +541,25 @@ fn repair_corrected_single_string_that_fails_decode_exits_22() {
     );
 }
 
+/// The label of a single-string group counts from 1, as the report does.
+#[test]
+fn repair_single_string_group_label_is_one_based() {
+    use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
+    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    let mut d = StringLayerHeader::SingleString {
+        version: VERSION_V0_1,
+    }
+    .to_5bit_symbols();
+    d.extend(bytes_to_5bit(&[0x00; 10])); // version 0 content, not a card
+    let valid = encode_5bit_to_string(&d).unwrap();
+    let out = run_repair(&[&flip_at(&valid, 5)]);
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("(string 1 of the input, a single string, not chunked)"),
+        "{stderr:?}"
+    );
+}
+
 // ──────────────────────────────────────────────────────────────────────────
 // Final review I-1: a group that is not a complete set and not a short set
 // of distinct chunks (a duplicate, over-full, out-of-range or disagreeing

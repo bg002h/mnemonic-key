@@ -45,7 +45,7 @@ vectors_roundtrip() {
 }
 
 step pin-0.1.3 bash -c 'cargo search mnemonic-io-lib --limit 1 | grep -q "^mnemonic-io-lib = \"0.1.3\""'
-counted nextest-workspace '(^| )([1-9][0-9]*) tests run: \2 passed(, [0-9]+ skipped)?$' cargo nextest run --locked --workspace --build-jobs 6 -j 6 --no-fail-fast
+counted nextest-workspace '(^| )([1-9][0-9]*) tests run: \2 passed( \([^)]*\))?(, [0-9]+ skipped)?$' cargo nextest run --locked --workspace --build-jobs 6 -j 6 --no-fail-fast
 step codec-gen-vectors-nextest cargo nextest run --locked -p mk-codec --features gen-vectors --build-jobs 6 -j 6 --no-fail-fast
 step codec-gen-vectors-clippy cargo clippy --locked -p mk-codec --features gen-vectors --all-targets -- -D warnings
 step doc-tests cargo test --locked --workspace --doc

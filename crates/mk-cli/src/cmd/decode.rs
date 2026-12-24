@@ -12,8 +12,8 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, classify_code_variant, correction_counts, fmt_fingerprint, fmt_stub,
-    read_mk1_strings, warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, fmt_fingerprint, fmt_stub, read_mk1_strings,
+    set_code_variant, warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
 };
 use crate::error::{CliError, Result};
 
@@ -24,7 +24,7 @@ pub struct DecodeArgs {
     pub mk1_strings: Vec<String>,
 
     /// Read mk1 strings from FILE, one per line, instead of (or in addition to)
-    /// the positional arguments. Display separators are stripped, so a card
+    /// the positional arguments. Lines starting with `#` are skipped. Display separators are stripped, so a card
     /// transcribed in grouped form re-ingests. `-` reads stdin; a file named `-` is `./-`. SPEC §6b.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
@@ -48,13 +48,7 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
     // independently deletable (mutation gate: delete this one line).
     warn_corrections_applied(&correction_counts(&strings));
     let invalid = warn_if_invalid(&card);
-    let mut variants = strings.iter().map(|s| classify_code_variant(s));
-    let first = variants.next().unwrap_or("regular");
-    let variant = if variants.all(|v| v == first) {
-        first
-    } else {
-        "mixed"
-    };
+    let variant = set_code_variant(&strings);
 
     if args.json {
         emit_json(&card, strings.len(), variant)?;

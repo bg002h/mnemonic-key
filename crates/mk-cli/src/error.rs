@@ -71,7 +71,7 @@ pub enum CliError {
     /// toolkit's `RepairError::SetReassemblyMismatch`.
     SetReassemblyMismatch {
         /// Human-readable identifier of the failing group (e.g.
-        /// `"chunk_set_id 0x12345"` or `"input 2, a single string, not chunked"`), so a
+        /// `"chunk_set_id 0x12345"` or `"string 3 of the input, a single string, not chunked"`), so a
         /// batch invocation containing multiple groups tells the user WHICH
         /// one failed and lets them re-run the good group alone.
         group: String,
