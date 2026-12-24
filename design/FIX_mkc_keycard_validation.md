@@ -159,12 +159,12 @@ printed. Row C4 asserts the fields, not the bytes.
    The `encode_bytecode` doc comment gains one sentence: "Refuses a card that fails `KeyCard::validate`."
 3. `src/key_card.rs`:
    - Add `pub fn validate(&self) -> Result<()>` (calls `validate_card`) with this doc: "Check this card against every
-     rule `encode` enforces (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the depth-0 key rules
+     rule `encode` enforces (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the depth-0 and depth-1 key rules
      a decoder does not reject. A card returned by `decode` can fail it: cards minted before mk-codec 0.6.0 may
-     carry an invalid depth-0 key. Readers report that (`mk verify` exits 1, `mk decode` warns) rather than refuse
+     violate either depth’s key rules. Readers report that (`mk verify` exits 1, `mk decode` warns) rather than refuse
      to read the card."
    - `canonical_payload_bytes` calls `encode_canonical_payload` instead of `encode_bytecode`. Its doc gains: "Unlike
-     `encode`, this does not apply the depth-0 key rules of [`KeyCard::validate`], so a decoded legacy card still
+     `encode`, this does not apply the depth-0 and depth-1 key rules of [`KeyCard::validate`], so a decoded legacy card still
      has a canonical identity."
    - In the `new` doc's "Field invariants enforced at encode time" list (:68-83), add two bullets:
      - "each `origin_path` component's index MUST be below 2^31 in either form; otherwise
@@ -244,7 +244,7 @@ printed. Row C4 asserts the fields, not the bytes.
    &card), &card);`. The warning prints in text and `--json` mode alike. Stdout and exit codes are unchanged.
 5. `src/cmd/mod.rs:108`: `derived_chunk_set_id` uses `card.canonical_payload_bytes().ok()?` in place of
    `mk_codec::bytecode::encode_bytecode(card).ok()?`. Its doc comment gains: "`canonical_payload_bytes`, not
-   `encode_bytecode`: a decoded legacy card that fails the depth-0 key rules still has a canonical re-encode, and
+   `encode_bytecode`: a decoded legacy card that fails the depth-0 and depth-1 key rules still has a canonical re-encode, and
    its chunk-set-id comparison must not silently vanish."
 6. `CHANGELOG.md` (crates/mk-cli), under `## [Unreleased]`, `### Changed`:
    - `mk encode` refuses a depth-0 xpub whose parent fingerprint is not 00000000 (exit 64).
