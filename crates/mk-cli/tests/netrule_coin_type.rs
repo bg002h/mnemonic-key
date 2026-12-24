@@ -109,7 +109,7 @@ fn s_key_text(
     format!(
         "network mismatch (coin type): {who}'s path {path} is a {pc} path (coin type {c}h), but \
          {who} is a {kc} key ({pfx}). Nothing was written. If this wallet already exists, first \
-         look up the path of {key} in the wallet's own software or on its md1 card. If it shows \
+         look up the path of {key} in the wallet's own software. If it shows \
          another path, {again}. If it shows {path} and the wallet is on {net}, change neither key \
          nor path (another path is another wallet): add --accept-coin-type-mismatch; the output \
          is then for {net} and this warning is printed every time. If the wallet, old or new, is \

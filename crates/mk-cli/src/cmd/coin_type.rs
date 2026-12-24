@@ -119,9 +119,9 @@ fn texts(
     let refusal = format!(
         "network mismatch (coin type): {who_name}'s path {path} is a {path_class} path (coin \
          type {c}h), but {who_name} is a {key_class} key ({pfx}). Nothing was written. If this \
-         wallet already exists, first look up the path of {key} in the wallet's own software or \
-         on its md1 card. If it shows another path, {again}. If it shows {path} and the wallet \
-         is on {net}, change neither key nor path (another path is another wallet): add \
+         wallet already exists, first look up the path of {key} in the wallet's own software. \
+         If it shows another path, {again}. If it shows {path} and the wallet is on {net}, change \
+         neither key nor path (another path is another wallet): add \
          --accept-coin-type-mismatch; the output is then for {net} and this warning is printed \
          every time. If the wallet, old or new, is for {path_net}, export the key again at \
          {path} with its signer set to {path_net} ({pfx2}){remake_same}. For a new wallet on \
