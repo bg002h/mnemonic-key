@@ -618,7 +618,12 @@ fn fe_control_signet_card_against_path_md1_mints() {
         X0,
         MSIG,
         "73c5da0a",
-        &["--from-md1-set", "signet.md1"],
+        // X0 is an xpub at a coin-type-1 path: the network rule needs the flag.
+        &[
+            "--from-md1-set",
+            "signet.md1",
+            "--accept-coin-type-mismatch",
+        ],
     ));
     mints(&o);
     assert!(
