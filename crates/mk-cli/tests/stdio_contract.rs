@@ -40,6 +40,11 @@ fn row(id: &str) -> Out {
             (i == id).then_some(c)
         })
         .unwrap_or_else(|| panic!("no row {id}"));
+    run_cmd(cmd)
+}
+
+/// Run one command the way every row runs: the pins live here.
+fn run_cmd(cmd: &str) -> Out {
     let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_mk"));
     let dir = bin.parent().unwrap().to_path_buf();
     let path = format!(
@@ -658,5 +663,115 @@ fn stdio_r77_leading_dash_tip_vectors_out() {
     assert_eq!(
         r.stderr,
         tip_error(3, "--out", true, "mk vectors [OPTIONS]")
+    );
+}
+
+// ---- the harness pins themselves ----
+
+/// The shared runner over one row, started the way a hostile shell would
+/// start it: a relative BIN_DIR, a fish SHELL, a DISPLAY, and a BASH_ENV that
+/// locks an exported function named `mk`. A decoy `mk` sits first on PATH, as
+/// an installed one would.
+#[cfg(target_os = "linux")]
+fn run_rows(bash_env: bool) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let bin = std::path::PathBuf::from(env!("CARGO_BIN_EXE_mk"));
+    let dir = bin.parent().unwrap();
+    let d = tempfile::tempdir().unwrap();
+    let decoy = d.path().join("decoy");
+    std::fs::create_dir(&decoy).unwrap();
+    std::fs::write(decoy.join("mk"), "#!/bin/sh\necho decoy\n").unwrap();
+    std::fs::set_permissions(decoy.join("mk"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let rows = d.path().join("rows.tsv");
+    std::fs::write(
+        &rows,
+        "P1\tmk --version; printf '%s|%s|%s\\n' \"$SHELL\" \"${DISPLAY-unset}\" \"${BASH_ENV-unset}\"\n",
+    )
+    .unwrap();
+    let locked = d.path().join("bashenv");
+    std::fs::write(
+        &locked,
+        "mk() { echo shadow; }\nexport -f mk\nreadonly -f mk\n",
+    )
+    .unwrap();
+    let out = d.path().join("out.txt");
+    let mut run = Command::new("bash");
+    run.arg(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../design/FIX_stdio_contract.run-rows.sh"
+    ))
+    .arg(&rows)
+    .arg(dir.file_name().unwrap())
+    .arg(&out)
+    .current_dir(dir.parent().unwrap())
+    .env(
+        "PATH",
+        format!(
+            "{}:{}",
+            decoy.display(),
+            std::env::var("PATH").unwrap_or_default()
+        ),
+    )
+    .env("ROWTMP", d.path().join("rowtmp"))
+    .env("SHELL", "/usr/bin/fish")
+    .env("DISPLAY", ":9")
+    .env_remove("BASH_ENV");
+    if bash_env {
+        run.env("BASH_ENV", &locked);
+    }
+    let o = run.output().unwrap();
+    assert!(o.status.success(), "{o:?}");
+    std::fs::read_to_string(&out).unwrap()
+}
+
+#[cfg(target_os = "linux")]
+fn pinned_row_output() -> String {
+    format!(
+        "exit=0\n--- stdout\nmk {}\n/bin/bash|unset|unset\n",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn stdio_runner_relative_bindir() {
+    let got = run_rows(false);
+    assert!(got.contains(&pinned_row_output()), "{got}");
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn stdio_runner_bash_env_preamble() {
+    let got = run_rows(true);
+    assert!(got.contains(&pinned_row_output()), "{got}");
+}
+
+/// The fixture's own pins, checked under the environment they guard against:
+/// a fish SHELL, a BASH_ENV and an exported function set in the test's own
+/// process (a child running only this test, so no other test sees them).
+#[test]
+fn stdio_pins_no_self_test() {
+    const CHILD: &str = "STDIO_PINS_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let d = tempfile::tempdir().unwrap();
+        let rc = d.path().join("bashenv");
+        std::fs::write(&rc, "echo bash-env-ran\n").unwrap();
+        let o = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "stdio_pins_no_self_test"])
+            .env(CHILD, "1")
+            .env("SHELL", "/usr/bin/fish")
+            .env("BASH_ENV", &rc)
+            .env("BASH_FUNC_mk%%", "() {  echo shadow\n}")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&o.stdout);
+        assert!(o.status.success() && text.contains("1 passed"), "{o:?}");
+        return;
+    }
+    let r = run_cmd("mk --version; printf '%s|%s\\n' \"$SHELL\" \"${BASH_ENV-unset}\"");
+    let want = format!("mk {}\n/bin/bash|unset\n", env!("CARGO_PKG_VERSION"));
+    assert_eq!(
+        (r.code, r.stdout.as_str(), r.stderr.as_str()),
+        (0, want.as_str(), "")
     );
 }

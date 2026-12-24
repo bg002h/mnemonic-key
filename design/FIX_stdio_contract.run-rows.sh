@@ -6,8 +6,13 @@
 # A row that needs a terminal makes one itself with script(1) (util-linux) under timeout; the runner gives none.
 # Every row's stdin is /dev/null and the rows file is read on fd 3: on fd 0 (the ms runner's form) two rows after
 # a pty row went missing in a measured run (2026-12-09); copied from descriptor-mnemonic md#99. Does not cover: timing under heavy load (pty rows sleep 1-6 s).
+# A caller's BASH_ENV has already run here, and may have locked a function or aliased a command: start over
+# without it, and stop if a function still cannot be removed.
+[ -n "${BASH_ENV+set}" ] && \exec /usr/bin/env -u BASH_ENV /bin/bash "$0" "$@"
 rows=$1 bindir=$2 out=$3
-unset -f $(compgen -A function)  # an exported function named like the binary would shadow it
+unset -f $(compgen -A function) || exit 2  # an exported function named like the binary would shadow it
+# Absolute, because each row runs after `cd`: a relative BIN_DIR would name nothing there.
+[ -n "$bindir" ] && bindir=$(cd -- "$bindir" && pwd) || exit 2
 : > "$out"
 while IFS=$'\t' read -r -u 3 id cmd; do
   [ -z "$id" ] && continue
