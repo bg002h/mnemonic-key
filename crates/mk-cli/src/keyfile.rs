@@ -56,11 +56,11 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
         return Err(crate::slip132::private_key_refusal());
     }
     let usage = || {
-        CliError::Invalid(format!(
+        CliError::Invalid(
             "expected BIP-380 origin notation `[fingerprint/path]xpub`; this record \
-             ({} characters) does not have that shape (the record is not shown)",
-            s.chars().count()
-        ))
+             does not have that shape (the record is not shown)"
+                .into(),
+        )
     };
 
     let rest = s.strip_prefix('[').ok_or_else(usage)?;

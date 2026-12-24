@@ -656,3 +656,22 @@ fn origin_fingerprint_is_checked_where_the_xpub_proves_it() {
         "a crossed depth-0 record must be refused: {err}"
     );
 }
+
+/// mk60-keyfile-record-length: a malformed record is often a pasted phrase
+/// line, so the refusal gives no length of it.
+#[test]
+fn malformed_record_refusal_gives_no_length() {
+    let path = write_keyfile("abandon abandon abandon abandon about\n");
+    let out = mk()
+        .args(["encode", "--policy-id-stub", STUB, "--keys"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains("`[fingerprint/path]xpub`; this record does not have that shape (the record is not shown)"),
+        "{err}"
+    );
+    assert!(!err.contains("characters"), "{err}");
+}
