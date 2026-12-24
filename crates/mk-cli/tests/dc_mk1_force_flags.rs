@@ -143,3 +143,40 @@ fn gui_schema_lists_neither_force_flag() {
         );
     }
 }
+
+/// mk-clap-tip-hidden-flag: clap's "similar argument" tip never names a hidden
+/// flag.
+#[test]
+fn mistyped_flag_tip_names_no_hidden_flag() {
+    for typed in ["--force-bogus", "--force-chunkd"] {
+        let (code, _, err) = encode(&[typed]);
+        assert_eq!(code, Some(64), "{typed}: {err:?}");
+        assert!(err.contains("unexpected argument"), "{typed}: {err:?}");
+        for flag in ["--force-chunked", "--force-long-code"] {
+            assert!(!err.contains(flag), "{typed}: {err:?}");
+        }
+    }
+    // A declared, visible flag is still suggested.
+    let (_, _, err) = encode(&["--privacy-preservin"]);
+    assert!(err.contains("'--privacy-preserving'"), "{err:?}");
+}
+
+/// rv-dc-mk-clap-usage-hidden-flag: a value given to a hidden flag gets the
+/// same refusal as the bare flag, and the value is not echoed.
+#[test]
+fn force_flags_with_a_value_get_the_refusal() {
+    for (flag, msg) in [("--force-chunked", MSG_FC), ("--force-long-code", MSG_FLC)] {
+        for value in ["true", "zzsecret", ""] {
+            assert_refused(&[&format!("{flag}={value}")], msg);
+        }
+    }
+}
+
+/// The hidden flags are not value options to the holder: a dashed token after
+/// one gets no "write it as FLAG=VALUE" tip.
+#[test]
+fn force_flag_followed_by_a_dashed_token_gets_no_value_tip() {
+    let (code, _, err) = encode(&["--force-chunked", "-zz"]);
+    assert_eq!(code, Some(64), "{err:?}");
+    assert!(!err.contains("=VALUE"), "{err:?}");
+}

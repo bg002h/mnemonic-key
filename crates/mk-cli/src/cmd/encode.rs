@@ -98,14 +98,14 @@ pub struct EncodeArgs {
     /// Hidden and refused (exit 64): mk-codec picks single-string or chunked
     /// output from the card's size and cannot be forced. Kept in the parser
     /// only so the refusal can name the flag (dead-code sweep mk-1).
-    #[arg(long, hide = true)]
-    pub force_chunked: bool,
+    #[arg(long, hide = true, num_args = 0..=1, require_equals = true, default_missing_value = "")]
+    pub force_chunked: Option<String>,
 
     /// Hidden and refused (exit 64): mk-codec picks the regular or long BCH
     /// code from each string's length and cannot be forced. Kept in the parser
     /// only so the refusal can name the flag (dead-code sweep mk-1).
-    #[arg(long, hide = true)]
-    pub force_long_code: bool,
+    #[arg(long, hide = true, num_args = 0..=1, require_equals = true, default_missing_value = "")]
+    pub force_long_code: Option<String>,
 
     /// Pin the 20-bit `chunk_set_id` (hex, `0x` prefix optional) instead of
     /// deriving it from the payload. Chunked output only — single-string
@@ -144,14 +144,14 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     if args.out_file.as_deref() == Some("-") {
         args.out_file = None;
     }
-    if args.force_chunked {
+    if args.force_chunked.is_some() {
         return Err(CliError::UsageError(
             "--force-chunked has no effect: mk encode picks single-string or chunked output \
              from the card's size; drop the flag"
                 .into(),
         ));
     }
-    if args.force_long_code {
+    if args.force_long_code.is_some() {
         return Err(CliError::UsageError(
             "--force-long-code has no effect: mk encode picks the regular or long BCH code \
              from each string's length; drop the flag"

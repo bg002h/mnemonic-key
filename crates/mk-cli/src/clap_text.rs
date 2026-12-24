@@ -113,12 +113,21 @@ fn argv_position(
     })
 }
 
+/// Whether `name` (`--x`) is a hidden flag of any command: clap may suggest
+/// one for a mistyped flag, and a hidden flag is refused.
+fn hidden_long(cmd: &clap::Command, name: &str) -> bool {
+    name.strip_prefix("--").is_some_and(|long| {
+        cmd.get_arguments()
+            .any(|a| a.is_hide_set() && a.get_long() == Some(long))
+    }) || cmd.get_subcommands().any(|s| hidden_long(s, name))
+}
+
 /// The value-taking option of `sub` whose long name is `flag` (`--x`, exactly).
 /// mk declares no short options.
 fn value_option<'a>(sub: &'a clap::Command, flag: &str) -> Option<&'a clap::Arg> {
     let long = flag.strip_prefix("--")?;
     sub.get_arguments()
-        .find(|a| a.get_action().takes_values() && a.get_long() == Some(long))
+        .find(|a| !a.is_hide_set() && a.get_action().takes_values() && a.get_long() == Some(long))
 }
 
 /// Whether `flag` of `sub` is a path option: its value name is `FILE`, `DIR` or
@@ -289,7 +298,8 @@ pub(crate) fn clap_error_text(cmd: &clap::Command, e: &clap::Error, argv: &[Stri
         (K::SuggestedArg, "argument"),
         (K::SuggestedValue, "value"),
     ] {
-        let v = list(k);
+        let mut v = list(k);
+        v.retain(|x| !hidden_long(cmd, x));
         if !v.is_empty() {
             let q: Vec<String> = v.iter().map(|x| format!("'{x}'")).collect();
             let (a, b, n) = if v.len() == 1 {
