@@ -124,7 +124,7 @@ fn repair_one_substitution_exits_16() {
         "expected `# Repair report` header; got {stdout:?}"
     );
     assert!(
-        stdout.contains("mk1 chunk 0: 1 correction at position 5"),
+        stdout.contains("mk1 chunk 1: 1 correction at position 5"),
         "expected per-chunk correction line at position 5; got {stdout:?}"
     );
     assert!(
@@ -462,7 +462,8 @@ fn repair_json_envelope_shape() {
         .expect("repairs must be a JSON array");
     assert_eq!(repairs.len(), 1, "one corrupted input → one repair entry");
     let r0 = &repairs[0];
-    assert_eq!(r0["chunk_index"], serde_json::Value::from(0u32));
+    assert_eq!(r0["chunk_index"], serde_json::Value::from(1u32));
+    assert_eq!(r0["input_index"], serde_json::Value::from(0u32));
     assert_eq!(
         r0["original_chunk"],
         serde_json::Value::String(corrupted.clone())
