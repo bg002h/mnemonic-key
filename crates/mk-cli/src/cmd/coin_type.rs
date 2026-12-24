@@ -6,7 +6,7 @@
 //! this check. The key's class is its version: xpub = mainnet, tpub = test
 //! network. A disagreement is the *soft* mismatch: refused (8) unless
 //! `--accept-coin-type-mismatch`, which adds one warning per key and changes
-//! nothing else.
+//! nothing else. Derive only warns, as it reports child keys.
 
 use bitcoin::NetworkKind;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
@@ -74,6 +74,30 @@ fn output_net(coin: u32) -> &'static str {
     }
 }
 
+fn mismatch(path: &DerivationPath, xpub: &Xpub) -> Option<(u32, u32, &'static str)> {
+    let c = coin_type(path)?;
+    let (c2, pfx) = match xpub.network {
+        NetworkKind::Main => (0, "xpub"),
+        NetworkKind::Test => (1, "tpub"),
+    };
+    if c == c2 {
+        return None;
+    }
+    Some((c, c2, pfx))
+}
+
+/// Derivation is descriptive. Preserve the output and warn about the parent.
+pub(crate) fn warn_derive(path: &DerivationPath, xpub: &Xpub) {
+    if let Some((coin, key, prefix)) = mismatch(path, xpub) {
+        eprintln!(
+            "warning: network mismatch (coin type): the mk1 card's path {} is a {} path (coin type {coin}h), but the mk1 card is a {} key ({prefix}). mk encode refuses this key with this path.",
+            h_path(path),
+            class(coin),
+            class(key)
+        );
+    }
+}
+
 /// S-KEY (without the `error: ` prefix) and S-OK for one mismatched key.
 /// `network` is the name given with `--network`, if the verb took one.
 fn texts(
@@ -83,14 +107,7 @@ fn texts(
     xpub: &Xpub,
     network: Option<&str>,
 ) -> Option<(String, String)> {
-    let c = coin_type(path)?;
-    let (c2, pfx) = match xpub.network {
-        NetworkKind::Main => (0, "xpub"),
-        NetworkKind::Test => (1, "tpub"),
-    };
-    if c == c2 {
-        return None;
-    }
+    let (c, c2, pfx) = mismatch(path, xpub)?;
     let (who_name, path) = (who.name(), h_path(path));
     let (path_class, key_class) = (class(c), class(c2));
     let net = network.unwrap_or_else(|| output_net(c2));

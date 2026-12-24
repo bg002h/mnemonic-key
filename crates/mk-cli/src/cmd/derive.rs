@@ -78,6 +78,7 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
         return Err(fixed_key_refusal(&card.xpub, None, None));
     }
     let invalid = warn_if_invalid(&card);
+    super::coin_type::warn_derive(&card.origin_path, &card.xpub);
 
     let secp = secp_verify();
     let child = card
