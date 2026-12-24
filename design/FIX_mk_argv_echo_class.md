@@ -181,7 +181,7 @@ still fails on base at E1. The builder runs RED with the final file and pastes i
 
 ## 10. Gate (builder, final head, each run once to a file, then grep)
 
-Every job of `.github/workflows/ci.yml` that runs on a PR: `fmt` (`cargo +1.95.0 fmt --check --all`;
+The jobs in `.github/workflows/ci.yml` run on pushes to `main` or `ci/**` and on manual dispatch. There is no pull request trigger. Run `fmt` (`cargo +1.95.0 fmt --check --all`;
 `bash ci/docs-only.test.sh`; `bash ci/code-docs-check.test.sh`; `bash ci/code-docs-check.sh`; `cd design && sha256sum
 -c display-grouping-vectors.tsv.sha256`); `build` (`cargo build --workspace`; `cargo nextest run --locked --workspace
 --no-fail-fast`; `cargo nextest run --locked -p mk-codec --features gen-vectors --no-fail-fast`; `cargo clippy --locked
