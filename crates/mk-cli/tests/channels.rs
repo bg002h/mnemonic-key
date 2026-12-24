@@ -194,8 +194,7 @@ fn out_overwrites_and_truncates() {
     }
 }
 
-/// `--out` suppresses stdout and NOTHING else: the stderr engraving card and
-/// its advisory are unchanged.
+/// Writing to a file suppresses stdout and leaves stderr unchanged.
 #[test]
 fn out_does_not_suppress_the_card() {
     let d = tmpdir();
@@ -399,7 +398,7 @@ fn in_on_the_reading_verbs_equals_the_positional_run() {
 }
 
 /// `--in` accepts a GROUPED card, because that is what a human transcribing
-/// from the engraving card writes down.
+/// from a plate writes down.
 #[test]
 fn in_accepts_a_grouped_card() {
     let d = tmpdir();

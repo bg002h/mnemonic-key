@@ -487,7 +487,7 @@ pub fn fmt_fingerprint(fp: &Fingerprint) -> String {
 /// D1). `--in` is read FIRST so a mixed invocation has one obvious order, and
 /// every channel goes through the same per-line strip: mstring display-grouping
 /// (SPEC §3.2) means a grouped card and an unbroken card must both re-ingest,
-/// which is exactly what a human transcribing from the engraving card produces.
+/// which is exactly what a human transcribing from a plate produces.
 pub fn read_mk1_strings(args: &[String], in_file: Option<&str>) -> Result<Vec<String>> {
     const EXPECTED: &str =
         "expected at least one mk1 string (positional, via --in FILE, or via stdin with '-')";
