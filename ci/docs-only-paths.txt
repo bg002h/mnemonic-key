@@ -16,6 +16,8 @@
 - ^design/display-grouping-vectors\.tsv
 # read by crates/mk-cli/tests/stdio_contract.rs (include_str!): the row commands the tests run
 - ^design/FIX_stdio_contract\.rows\.tsv$
+# run by crates/mk-cli/tests/stdio_runner.rs
+- ^design/FIX_stdio_contract\.run-rows\.sh$
 # Shares its name with crates/mk-cli/CHANGELOG.md, which
 # crates/mk-cli/tests/version_is_honest.rs reads (ci/code-docs-check.sh).
 - ^CHANGELOG\.md$
