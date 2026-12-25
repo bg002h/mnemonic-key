@@ -9,6 +9,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+Next release: 0.24.0
+
 **Breaking: `mk1` is at version 1. This release refuses the cards of earlier ones (`mk1 version 0 is not one this release reads (it reads 1)`) and earlier ones refuse its cards. Make a card again from its key.**
 
 ### Changed
