@@ -5,7 +5,7 @@
 //! Run with:
 //!     cd fuzz && cargo +nightly-2026-04-27 test --test gen_corpus
 //!
-//! It (1) builds a fixed catalog of valid `KeyCard`s from real xpub/path/stub
+//! It (1) builds a fixed catalog of valid `KeyCard`s from real xpub/path/tie
 //! fixtures via the public structural API, (2) encodes each with a FIXED
 //! `chunk_set_id` so the emitted mk1 strings are byte-identical every run, (3)
 //! writes seed files into the cargo-fuzz default `corpus/<target>/` layout, and
@@ -45,7 +45,7 @@ use mk_codec::{KeyCard, decode, encode_with_chunk_set_id};
 use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 
 // ---------------------------------------------------------------------------
-// Fixtures — real (xpub, path, stubs, fp) tuples lifted from the canonical
+// Fixtures — real (xpub, path, ties, fp) tuples lifted from the canonical
 // vector corpus (crates/mk-codec/src/test_vectors/v0.1.json). Building the
 // KeyCard from these fixtures and re-encoding here (rather than hardcoding the
 // mk1 STRINGS) means the encoder is the single source of truth: if the wire
@@ -53,20 +53,20 @@ use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 // round trip, so the corpus self-heals instead of rotting.
 // ---------------------------------------------------------------------------
 
-/// `(name, stub_hexes, fingerprint_hex_or_none, path, xpub)`.
+/// `(name, tie_hexes, fingerprint_hex_or_none, path, xpub)`.
 struct Fixture {
     name: &'static str,
-    stubs: &'static [&'static str],
+    ties: &'static [&'static str],
     fp: Option<&'static str>,
     path: &'static str,
     xpub: &'static str,
 }
 
 const FIXTURES: &[Fixture] = &[
-    // V1_bip48_mainnet_1_stub_with_fp (2 chunks): standard-path encode mode.
+    // V1_bip48_mainnet_1_tie_with_fp (2 chunks): standard-path encode mode.
     Fixture {
-        name: "bip48_mainnet_1stub_fp",
-        stubs: &["11223344"],
+        name: "bip48_mainnet_1tie_fp",
+        ties: &["11223344"],
         fp: Some("aabbccdd"),
         path: "m/48'/0'/0'/2'",
         xpub: "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc",
@@ -75,7 +75,7 @@ const FIXTURES: &[Fixture] = &[
     // encode mode with a fingerprint.
     Fixture {
         name: "explicit_path_4comp_fp",
-        stubs: &["55667788"],
+        ties: &["55667788"],
         fp: Some("01020304"),
         path: "m/9999'/1234'/56'/7'",
         xpub: "xpub6Den8YxgJdggPygKKEv3wiQwQ6PSGUouW98xC4obAJAqvuWcBMHuxeuXHxyZtAJHLqE7U1JdEXrNwbNPNCn1F79n4ZuBTLnzF7mPbLR3ZvB",
@@ -84,16 +84,24 @@ const FIXTURES: &[Fixture] = &[
     // privacy-preserving mode (no fingerprint).
     Fixture {
         name: "max_path_10comp_nofp",
-        stubs: &["90919293"],
+        ties: &["90919293"],
         fp: None,
         path: "m/0'/1'/2'/3'/4'/5'/6'/7'/8'/9'",
         xpub: "xpub6QwbHG5Nw7rYLo6utUHsXUqaaojc3YDdq84Ho7HV3mHuiJ1NNXB1GzUdBCMVph1HfRMMuRjW2VVVr8k5Fz7YGrKVGwVYPBcXr6dZKQenNqk",
     },
-    // Multi-stub variant of V1 (exercises the >1 stub-count path) — same
-    // xpub/path, two stubs.
+    // Two-tie variant of V1 (exercises a tie count above 1) — same
+    // xpub/path, two ties.
     Fixture {
-        name: "bip48_mainnet_2stub_fp",
-        stubs: &["11223344", "55667788"],
+        name: "bip48_mainnet_2tie_fp",
+        ties: &["11223344", "55667788"],
+        fp: Some("aabbccdd"),
+        path: "m/48'/0'/0'/2'",
+        xpub: "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc",
+    },
+    // Untied variant of V1: no tie count and no ties in the content.
+    Fixture {
+        name: "bip48_mainnet_untied_fp",
+        ties: &[],
         fp: Some("aabbccdd"),
         path: "m/48'/0'/0'/2'",
         xpub: "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc",
@@ -104,26 +112,26 @@ const FIXTURES: &[Fixture] = &[
 /// seeds byte-stable and matches the targets' re-encode csid.
 const CORPUS_CSI: u32 = 0;
 
-fn parse_stub(hex_str: &str) -> [u8; 4] {
-    assert_eq!(hex_str.len(), 8, "stub hex must be 8 chars: {hex_str}");
+fn parse_hex4(hex_str: &str) -> [u8; 4] {
+    assert_eq!(hex_str.len(), 8, "hex must be 8 chars: {hex_str}");
     let mut out = [0u8; 4];
     for (i, b) in out.iter_mut().enumerate() {
         *b = u8::from_str_radix(&hex_str[i * 2..i * 2 + 2], 16)
-            .unwrap_or_else(|_| panic!("bad stub hex: {hex_str}"));
+            .unwrap_or_else(|_| panic!("bad hex: {hex_str}"));
     }
     out
 }
 
 fn build_card(fx: &Fixture) -> KeyCard {
-    let stubs: Vec<[u8; 4]> = fx.stubs.iter().map(|s| parse_stub(s)).collect();
-    let fp: Option<Fingerprint> = fx.fp.map(|s| Fingerprint::from(parse_stub(s)));
+    let ties: Vec<[u8; 4]> = fx.ties.iter().map(|s| parse_hex4(s)).collect();
+    let fp: Option<Fingerprint> = fx.fp.map(|s| Fingerprint::from(parse_hex4(s)));
     let path = DerivationPath::from_str(fx.path)
         .unwrap_or_else(|e| panic!("gen-corpus: {} path parse: {e}", fx.name));
     let xpub: Xpub = fx
         .xpub
         .parse()
         .unwrap_or_else(|e| panic!("gen-corpus: {} xpub parse: {e}", fx.name));
-    KeyCard::new(stubs, fp, path, xpub)
+    KeyCard::new(ties, fp, path, xpub)
 }
 
 fn corpus_dir(target: &str) -> PathBuf {
