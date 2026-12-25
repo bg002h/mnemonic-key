@@ -186,3 +186,77 @@ fn public_values_are_not_warned() {
         }
     }
 }
+
+/// The card in groups of four, as it is read off a plate.
+fn groups(card: &str) -> Vec<&str> {
+    (0..card.len())
+        .step_by(4)
+        .map(|i| &card[i..card.len().min(i + 4)])
+        .collect()
+}
+
+#[test]
+fn a_secret_typed_unquoted_is_warned_by_its_range() {
+    let upper = CARD.to_uppercase();
+    for (words, last, warning) in [
+        (
+            PHRASE.split_whitespace().collect::<Vec<_>>(),
+            13,
+            PHRASE_WARNING,
+        ),
+        (groups(CARD), 14, MS1_WARNING),
+        (groups(&upper), 14, MS1_WARNING),
+    ] {
+        let mut args = vec!["inspect"];
+        args.extend(&words);
+        args.push("--json");
+        let e = err(&run(&args));
+        let head = format!(
+            "warning: arguments 2 through {last} {}\n",
+            warning.replacen("looks", "look", 1)
+        );
+        assert!(e.starts_with(&head), "{e}");
+        assert_eq!(e.matches("warning: argument").count(), 1, "{e}");
+        assert_eq!(e.matches("TO PURGE").count(), 1, "{e}");
+        assert!(
+            e.contains(&format!("sed -i '/\\b{TOOL} inspect\\b/d'")),
+            "{e}"
+        );
+        for piece in ["abandon abandon", "sqqq", "SQQQ", "v34v", "V34V"] {
+            assert!(!e.contains(piece), "{e}");
+        }
+    }
+}
+
+#[test]
+fn a_run_that_is_no_secret_stays_silent() {
+    let eleven = ["abandon"; 11];
+    let split_by_a_flag = [
+        "about", "above", "absent", "absorb", "abstract", "absurd", "--json", "abuse", "access",
+        "accident", "account", "accuse", "achieve",
+    ];
+    let short = groups(&CARD[..47]);
+    for words in [
+        &eleven[..],
+        &split_by_a_flag[..],
+        &short[..],
+        &["ms1", "and", "ms1"][..],
+        &["act", "add", "age", "all", "--json", "--help"][..],
+        &[
+            "--origin-fingerprint",
+            "73c5da0a",
+            "--origin-path",
+            "m/48'/0'/0'/2'",
+            "--network",
+            "signet",
+        ][..],
+    ] {
+        for verb in ["inspect", "encode"] {
+            let mut args = vec![verb];
+            args.extend(words);
+            let e = err(&run(&args));
+            assert!(!e.contains("warning: argument"), "{args:?}: {e}");
+            assert!(!e.contains("TO PURGE"), "{args:?}: {e}");
+        }
+    }
+}
