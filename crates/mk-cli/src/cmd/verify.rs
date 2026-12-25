@@ -72,6 +72,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     // stdout verdict / `--json` envelope below (contract 4 -- BOTH modes).
     let csid = chunk_set_id_comparison(&strings, &card);
     warn_chunk_set_id_mismatch(csid, &card);
+    crate::cmd::path_mark::note_card(&card.origin_path);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
     // independently deletable (mutation gate: delete this one line).

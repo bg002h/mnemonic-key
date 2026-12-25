@@ -95,6 +95,10 @@ pub struct EncodeArgs {
     #[arg(long)]
     pub accept_coin_type_mismatch: bool,
 
+    /// Take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86 or 87 and the purpose, coin type, account or (for 48) script type has no hardening mark (`h` or `'`). Without this flag such a path is refused (exit 2): a shell takes a `'` away when the path is not in quotes
+    #[arg(long)]
+    pub path_exact: bool,
+
     /// Hidden and refused (exit 64): mk-codec picks single-string or chunked
     /// output from the card's size and cannot be forced. Kept in the parser
     /// only so the refusal can name the flag (dead-code sweep mk-1).
@@ -344,7 +348,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     };
 
     let cards: Vec<(Option<Fingerprint2>, DerivationPath2, Xpub2)> = match key_source {
-        Some((path, flag)) => crate::keyfile::read_key_records(path, flag)?
+        Some((path, flag)) => crate::keyfile::read_key_records(path, flag, args.path_exact)?
             .into_iter()
             .map(|r| {
                 // --privacy-preserving is refused alongside --keys (guarded
@@ -356,6 +360,9 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             let path = parse_derivation_path(args.origin_path.as_deref().ok_or_else(|| {
                 CliError::UsageError("--origin-path is required (or use --keys)".into())
             })?)?;
+            // Before the key is read: the lost mark is named, not what the
+            // key says about the path.
+            crate::cmd::path_mark::check(&path, args.path_exact)?;
             let xpub_str = args
                 .xpub
                 .as_deref()
@@ -563,6 +570,12 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
         args.accept_coin_type_mismatch,
         args.json,
     )?;
+    if args.path_exact {
+        for (i, c) in minted.iter().enumerate() {
+            let of = key_source.map_or_else(String::new, |_| format!("key @{i}: "));
+            crate::cmd::path_mark::warn_taken(&c.path, &of);
+        }
+    }
 
     // Each mk1 string is printed ONCE, on stdout (Brian 2026-11-22, reversing
     // D4): there is no stderr engraving card. `--group-size` groups stdout on

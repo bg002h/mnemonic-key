@@ -51,6 +51,7 @@ pub fn run(args: InspectArgs) -> Result<u8> {
     // (matched or not), so the warning's value has a cross-check surface.
     let csid = chunk_set_id_comparison(&strings, &card);
     warn_chunk_set_id_mismatch(csid, &card);
+    crate::cmd::path_mark::note_card(&card.origin_path);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
     warn_corrections_applied(&correction_counts(&strings));
     let invalid = warn_if_invalid(&card);

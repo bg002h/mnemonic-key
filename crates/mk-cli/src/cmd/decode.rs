@@ -43,6 +43,7 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
     // plan P1, seated here at this verb's own decode call -- deleting this
     // one line is the P1 mutation gate for `decode`.
     warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card), &card);
+    crate::cmd::path_mark::note_card(&card.origin_path);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
     // independently deletable (mutation gate: delete this one line).

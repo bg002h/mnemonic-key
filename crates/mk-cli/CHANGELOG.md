@@ -11,6 +11,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.23.0
 
+- `mk encode` refuses (exit 2) an origin path that begins with 44, 45, 48, 49, 84, 86 or 87 where the purpose, coin type, account or (for 48) script type has no hardening mark, from `--origin-path` and from `--keys` or `--in` records. A shell takes the `'` marks out of an unquoted path, so `m/48'/1'/0'/2'` arrived as `m/48/1/0/2` and got a card. The steps below those are unhardened and are not looked at. The new flag `--path-exact` makes the card and says so on stderr.
+- The verbs that read a card (`decode`, `inspect`, `verify`, `address`, `derive`, `repair`) say on stderr that such a path has an unusual form. Exit codes are unchanged.
 - Read verbs skip a line of `--in` or stdin input whose first non-blank character is `#`, so `mk repair` text output can be read back.
 - `mk decode` and `mk encode --json` report `code_variant` `mixed` when the strings of one card do not all use one BCH code.
 - `mk derive` warns on stderr when the card path's coin type disagrees with its key.
