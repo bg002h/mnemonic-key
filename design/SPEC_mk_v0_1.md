@@ -1,6 +1,6 @@
-# `mk1` v0.1 Design Spec — Mnemonic Key card
+# `mk1` Design Spec — Mnemonic Key card
 
-**Status:** v0.1 wire format locked. All Q-1..Q-10 closures landed 2026-04-29; see [closure design](../docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md) for fresh-eyes rationale. Implementation work tracked in [`IMPLEMENTATION_PLAN_mk_v0_1.md`](./IMPLEMENTATION_PLAN_mk_v0_1.md).
+**Status:** wire version 1. The Q-1..Q-10 closures landed 2026-04-29 (see [closure design](../docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md) for fresh-eyes rationale) and made version 0. Version 1 (2026-12-24) replaces the Policy ID stubs of version 0 by optional wallet ties (§3.3); readers of version 1 refuse version 0 by name. Implementation work of version 0 tracked in [`IMPLEMENTATION_PLAN_mk_v0_1.md`](./IMPLEMENTATION_PLAN_mk_v0_1.md).
 **Companion documents:**
 - Closure design (locks for Q-1..Q-10): [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](../docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md)
 - Decisions log: [`DECISIONS.md`](./DECISIONS.md)
@@ -21,10 +21,10 @@ In scope:
 
 - BIP 32 extended public keys (no extended private keys).
 - BIP 380 origin notation (fingerprint + derivation path).
-- One or more Policy ID linkage stubs identifying the MD-encoded policy card(s) this xpub serves.
+- Up to 255 wallet ties, each naming a wallet this xpub serves; or none.
 - Single-string and chunked encodings (mirroring `md1`'s chunk-type taxonomy).
 
-Out of scope for v0.1:
+Out of scope:
 
 - Extended private keys (xprv). Backing up secret material is BIP 93's job.
 - BIP 327 MuSig2 aggregate keys. Future milestone.
@@ -84,7 +84,7 @@ max chunks per card:           32                  (MAX_CHUNKS)
 cross-chunk integrity hash:    SHA-256(canonical_bytecode)[0..4]   (4 bytes)
 ```
 
-mk1's smallest valid bytecode (1-byte header + 1-byte stub_count + 4-byte single stub + std-table path indicator + 73-byte compact xpub, fingerprint omitted) is `1 + 1 + 4 + 1 + 73 = 80 bytes` — already above `SINGLE_STRING_LONG_BYTES = 56`. **Every conforming v0.1 mk1 KeyCard therefore encodes as a chunked card** (typical 1-stub-with-fingerprint case is 84 bytes, lands in 2 long-code chunks). The `SingleString` chunk-type variant is reserved for future format extensions whose bytecode could shrink below 56 bytes (e.g., the Compact-65 mode discussed in §3.6); it is wire-defined for forward compatibility but unreachable for v0.1 encoders.
+mk1's smallest valid bytecode (1-byte header + std-table path indicator + 73-byte compact xpub, no tie, fingerprint omitted) is `1 + 1 + 73 = 75 bytes` — already above `SINGLE_STRING_LONG_BYTES = 56`. **Every conforming mk1 KeyCard therefore encodes as a chunked card** (a card with one tie and a fingerprint is 84 bytes, one without a tie 79; both land in 2 chunks). The `SingleString` chunk-type variant is reserved for future format extensions whose bytecode could shrink below 56 bytes (e.g., the Compact-65 mode discussed in §3.6); it is wire-defined for forward compatibility but unreachable for encoders of version 1.
 
 With up to 32 long-code chunks, an mk1 card can encode up to `32 × 53 − 4 = 1692` bytes of canonical bytecode — vastly above any plausible mk1 payload.
 
@@ -95,7 +95,7 @@ mk1's string-layer header structure mirrors md1's exactly (per D-14). Two varian
 **Single-string header** (2 chars):
 
 ```text
-char 0:  version       (5 bits)   — 0x0 in v0.1; decoders MUST reject unknown versions
+char 0:  version       (5 bits)   — 1; decoders MUST reject every other version
 char 1:  type = 0x00   (5 bits)   — SingleString
 ```
 
@@ -108,6 +108,8 @@ chars 2-5: chunk_set_id     (20 bits, derived per-encoding)
 char 6:    total_chunks     (5 bits, semantic range 1..=32, encoded as count − 1)
 char 7:    chunk_index      (5 bits, range 0..total_chunks)
 ```
+
+The version in the string header and the version in the content (§3.1) MUST be the same number.
 
 **Wire encoding for `total_chunks`:** the 5-bit field carries `count − 1` so the semantic range `1..=32` maps onto the wire range `0..=31`. Encoders MUST emit `count − 1`; decoders MUST add 1 after reading the 5-bit field. (A literal "1..=32" wire encoding is impossible because a 5-bit field holds 32 distinct values whose minimum is 0, not 1.)
 
@@ -125,7 +127,7 @@ chunk_set_id = (h[0] << 12) | (h[1] << 4) | (h[2] >> 4)   where h = SHA-256(cano
 
 This mirrors the sibling format: md-codec's `derive_chunk_set_id` takes the top 20 bits of its payload hash by the same MSB-first rule.
 
-Deriving from the *whole* payload distinguishes cards with **distinct payloads**. It cannot distinguish **payload-identical** cards, and those exist: a self-multisig gives every slot the same xpub, fingerprint, path and stubs. An encoder that must keep such cards apart needs an external distinguisher — the reference bundling toolkit uses `base XOR slot` over the first `policy_id_stub`, and its verify surface binds on that value, so reproducing a toolkit-emitted card byte-for-byte requires the toolkit's scheme rather than this one.
+Deriving from the *whole* payload distinguishes cards with **distinct payloads**. Two cards with one payload are the same card and have the same id: a key that stands in two places of a wallet has one card. No tool makes the id from anything else by default.
 
 **Not a privacy mechanism.** A derived id is a deterministic function of the payload, so it exposes 20 bits of that payload's hash and makes two encodings of one card linkable. That costs nothing: an mk1 string is plaintext and its payload is fully recoverable by any reader. The derivation is for reproducibility.
 
@@ -143,7 +145,7 @@ Chunk-type byte assignments:
 
 The `type` field is exactly 5 bits wide; the reserved range `0x02..0x1F` covers all unallocated values without spillover space. Future format extensions cannot widen the field without bumping the version byte.
 
-No additional types required for v0.1 (D-5 — one xpub per card, atomic).
+No additional types required (D-5 — one xpub per card, atomic).
 
 ### 2.6 Cross-chunk integrity hash
 
@@ -162,23 +164,18 @@ The hash is appended to the canonical bytecode, and the resulting byte stream is
 The first byte of the bytecode payload (after chunk-header reassembly) is the **mk1 bytecode header**:
 
 ```text
-bit 7-4: version         (4 bits)   — 0x0 in v0.1
-bit 3:   reserved        (1 bit)    — MUST be 0 in v0.1
-bit 2:   fingerprint flag (1 bit)   — 1 if origin_fingerprint is present, 0 if omitted
-bit 1:   reserved        (1 bit)    — MUST be 0 in v0.1
-bit 0:   reserved        (1 bit)    — MUST be 0 in v0.1
+bits 7-3: version          (5 bits)  — 1, the number on the strings (§2.5)
+bit 2:    fingerprint flag (1 bit)   — 1 if origin_fingerprint is present, 0 if omitted
+bit 1:    tie flag         (1 bit)   — 1 if the card names wallets (§3.3), 0 if it names none
+bit 0:    reserved         (1 bit)   — MUST be 0
 ```
 
-Valid v0.1 header values: `0x00` (no fingerprint) and `0x04` (fingerprint present). Other values MUST be rejected.
+| first byte | meaning |
+|---|---|
+| `0x08`, `0x0c` | untied, without / with fingerprint |
+| `0x0a`, `0x0e` | tied, without / with fingerprint |
 
-mk1's bytecode header mirrors md1's bit-allocation **shape** — 4-bit version field plus 4 flag/reserved bits — and shares **bit-2 semantics** ("optional fingerprint-related block follows"). Each format's specific block contents differ (md1: 5N-byte fingerprints block, one fp per master; mk1: 4-byte `origin_fingerprint`); the bit-level convention is shared to enable a common header-parsing helper when D-13's `mc-codex32` extraction happens (Q-9 trigger).
-
-The two formats' **specific bit allocations diverge from bit 3 onward**. As of mk-codec v0.2.0 / md-codec v0.10.0:
-
-- **mk1** (this format) reserves bits 0, 1, 3 (encoders MUST emit zero; decoders MUST reject non-zero). Bit 2 is the optional-fingerprint flag.
-- **md1** reserves bits 0, 1 (zero), uses bit 2 as the optional-fingerprint flag (shape-shared with mk1), and reclaimed bit 3 as the OriginPaths flag in [md-codec v0.10.0](https://github.com/bg002h/descriptor-mnemonic/releases/tag/md-codec-v0.10.0) (1 = per-`@N` origin-path block via `Tag::OriginPaths = 0x36`; 0 = shared-path declaration via `Tag::SharedPath = 0x34`).
-
-The shape-shared property survives the divergence: a future `mc-codex32` shared parser can extract the 4-bit version generically and pass the 4 flag bits back to each format's higher-level layer for format-specific interpretation. The bit-2 fingerprint-flag convention remains shared between mk1 and md1; bits 0, 1, 3 are independent allocations.
+Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied.
 
 ### 3.2 Payload field order
 
@@ -186,53 +183,43 @@ After the bytecode header, the payload encodes the following fields in order (pe
 
 ```text
 [bytecode_header   : 1 B]
-[stub_count        : 1 B; MUST be ≥ 1]
-[policy_id_stubs   : 4 × N B]
+[tie_count         : 1 B; 1..=255]   ← present iff bytecode_header bit 1 set
+[wallet_ties       : 4 × N B; strictly ascending]   ← present iff bytecode_header bit 1 set
 [origin_fingerprint: 4 B]   ← present iff bytecode_header bit 2 set
 [origin_path       : 1 B (std-table indicator) OR 2..=52 B (explicit: 0xFE + count + 0..=10 LEB128 components, ≤5 B each; count 0 = no-path / depth-0 key; see §3.5)]
 [xpub_compact      : 73 B]
 ```
 
-Total bytes for a typical 1-stub mainnet card with std-table indicator and fingerprint present: `1 + 1 + 4 + 4 + 1 + 73 = 84 B`.
+Total bytes for a mainnet card with one tie, std-table indicator and fingerprint: `1 + 1 + 4 + 4 + 1 + 73 = 84 B`. The same card without a tie: `1 + 4 + 1 + 73 = 79 B`.
 
 **Rationale for ordering** (closure-locked):
 
-- Stubs first → a recovery tool scanning many cards can fast-filter by Policy ID before parsing the rest.
+- Ties first → a recovery tool can sort many cards by the wallets they name before parsing the rest.
 - Origin fingerprint + path next → matches BIP 380 origin notation `[fp/path]` reading order.
 - Xpub last → fixed-size, end-of-payload, simplest streaming-parser shape; also positions the largest field at a known offset.
 
-### 3.3 Policy ID stub format
+### 3.3 Wallet ties
 
-Each stub is **4 bytes** = the top 4 bytes of a 16-byte canonical wallet identity. **Which identity depends on the FORM of the md1 card the stub is derived from** — this dispatch is normative, not an implementation detail:
+A **wallet tie** is a 4-byte name of a wallet. A card MAY carry one for each wallet that its key serves.
 
-| md1 form | test | identity | 
-|---|---|---|
-| **keyed wallet policy** (carries a `Pubkeys` TLV) | `descriptor.is_wallet_policy()` | **WalletPolicyId** — `md_codec::compute_wallet_policy_id`, the canonical-expanded policy identity (md SPEC v0.13 §5.3; encoder-divergence-free preimage) |
-| **keyless template** (no keys, e.g. a `--md1-form=template` bundle) | `!descriptor.is_wallet_policy()` | **WalletDescriptorTemplateId** — `md_codec::compute_wallet_descriptor_template_id`, the key-stable BIP-388 template-only identity (md SPEC §8.1) |
+**The card.** Header bit 1 set: a count byte (1 to 255) and that many ties follow. Header bit 1 clear: neither is there. The bit alone decides; a reader MUST NOT infer "untied" from a value, and the tie `00000000` has no special meaning. Ties stand in strictly ascending byte order: the encoder sorts them and drops a repeated one, and a decoder MUST refuse any other order.
 
-In both cases the stub is rooted on a canonical, encoder-divergence-free identity. It is **NOT** the md1 bytecode hash (`Md1EncodingId` = `SHA-256(canonical_bytecode)`), which is encoding-sensitive and would not survive a re-encode of the same logical wallet (origin/use-site elision, override-vs-baseline path placement). *This supersedes the closure Q-2 lock's bytecode-hash formula, which predated md-codec v0.13's WalletPolicyId; see §9 Q-2 and `design/PLAN_stub_formula_walletpolicyid.md` (audit I1, 2026-06-10).*
+**The value.**
 
-**Why the form matters, and why an unconditional WalletPolicyId is wrong.** The WalletPolicyId is computed over the policy's keys, so it is *not* key-stable — a keyless template has no keys and hashes to a degenerate value that binds nothing about the cosigners the stub exists to index. Measured on `wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*))` at `m/48'/0'/0'/2'`, the same wallet in both forms:
-
-```
-KEYED form:    wallet-descriptor-template-id: a235ee75…   wallet-policy-id: 38bd7cec…
-KEYLESS form:  wallet-descriptor-template-id: a235ee75…   wallet-policy-id: 16ba6a79…
-                                              ^ key-stable                  ^ NOT stable
+```text
+tie = SHA-256( "mk1 wallet tie" || a || len(S1) || S1 || ... || len(Sa) || Sa || n || K1 || ... || Kn )[0..4]
 ```
 
-Applying this section's rule, `mk` stamps `38bd7cec` from the keyed card and `a235ee75` from the keyless one. Applying the pre-2026-08-21 wording literally — WalletPolicyId unconditionally — would stamp `16ba6a79` on the keyless card: an identity derived from a policy with no keys in it.
+- `"mk1 wallet tie"` is 14 ASCII bytes. `a`, each `len` and `n` are one byte each.
+- `S1` to `Sa`: one scriptPubKey for each alternative of the multipath, in written order (`<0;1>`: receive, then change). `a` is 1 without a multipath. A key that has no multipath of its own is the same in every alternative.
+- In `S`, every key is taken at index 0, but the keys of a `sortedmulti` or `sortedmulti_a` at index 1, in the ascending order that they have there. If all keys of such a multisig are one and the same derived key in an alternative (the same chain code and public key, after that alternative's step of the multipath), they are taken at index 0 too in that alternative.
+- `K`: the 65 bytes `chain code || public key` of every key in an `@N` place, each different one once, in ascending byte order. A key whose public key is the NUMS point (`0250929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0`) is not among them, whatever its chain code and its place. An unspendable internal key that md1 holds as a mark has no `@N` place and is not among them either. In `S` each of these keys stands as in every address (Liana's at index 0).
 
-> **CONSEQUENCE, funds-relevant: one wallet has TWO stubs.** A card minted against the keyed policy (`38bd7cec`) does **not** match a card minted against the keyless template (`a235ee75`), and membership checks compare stubs verbatim. An mk1 minted for the full policy will be refused against a template-form md1 unless it is re-stubbed. This is a property of the design, not a defect — the two forms are different artifacts with different identities — but any surface that gathers mk1 cards against an md1 **must say on screen which form it is matching**, because the failure looks like "wrong card" rather than "wrong form". See `mnemonic-engrave` F-216.
+**The property it must have:** two policies give the same bytes to the hash exactly when they are one wallet: the same number of alternatives, and in each the same scriptPubKey at every index. So one wallet has one tie however its policy is written, and it does not depend on fingerprints, on written key paths, on the network name, or on whether the md1 on the plate holds keys. The two indexes carry this: only the order inside a sorted multisig changes from index to index. The property holds for every policy an md1 can hold (at most one multipath step after the key, then `*`); if md1 ever takes a longer path there, the rule must be proved again.
 
-Rationale for the dispatch rather than a single identity: it keeps a stub minted via `mk encode --from-md1` byte-for-byte in agreement with the toolkit-emitted bundle card for the SAME md1 form (audit I1, 2026-06-10; toolkit #28 `bundle --md1-form=template`). Two tools deriving a stub from the same card must agree, and the form is the only thing that decides which identity is available.
+**A tie needs every key of the wallet.** Without them there is no tied card, and no tool writes a template's id in its place. A wallet whose first address cannot be worked out from public keys has no tie. The one implementation is md-codec's `compute_wallet_tie`; tools SHOULD call it rather than write a second one.
 
-Why 4 bytes:
-
-- The stub is a **human-indexing aid**, not a cryptographic primitive. The cryptographic check happens at recovery time when the xpub is plugged into the policy and the `Wallet Instance ID` is recomputed from the assembled descriptor (see §5 step 4).
-- Birthday-bound collision probability among `k = 50` stubs at 32 bits: `P(collision) ≈ k(k−1) / (2 · 2³²) ≈ 2.85 × 10⁻⁷` ≈ 0.00003% — effectively zero for the 50-wallet ceiling per D-7. Even 24 bits clears the threat model (`≈ 7.3 × 10⁻⁵`); 32 bits provides a conservative margin.
-- Each stub costs 4 bytes on the wire. Round-byte alignment is friendlier to implementers than sub-byte packing.
-
-`stub_count` is encoded as a single byte, so 1–255 stubs are allowed. Practical limit is set by chunk-payload capacity, not by the count field.
+**What it shows.** It is a name, not a proof. A chance match is 1 in 4 thousand million. It shows a mix-up, not a forgery: a person who has the other public keys can make a card with any tie, and can search for a key that gives a wanted one (about 2^32 tries). With the keys in the hash, a finder of one multisig card cannot search the block chain for its wallet by the tie.
 
 ### 3.4 Origin fingerprint
 
@@ -285,7 +272,7 @@ Indicators `0x00`, `0x08`–`0x10`, `0x18`–`0xFD`, and `0xFF` are **reserved**
 
 ### 3.6 xpub encoding (compact-73)
 
-mk1 v0.1 encodes xpubs in a **73-byte compact form** (closure Q-7):
+mk1 encodes xpubs in a **73-byte compact form** (closure Q-7):
 
 ```text
 [xpub.version          : 4 B]   — network-specific (mainnet xpub = 0x0488B21E)
@@ -308,25 +295,21 @@ For a standard-table indicator, both come from the dictionary entry. For the exp
 
 **Why compact-73:** the dropped fields (`depth`, `child_number`) are redundant with `origin_path`; carrying them on-wire risks the drift detected by md1-style drift-rule logic. Compact-73 is *lossless because the encoder enforces agreement*: both fields are reconstructible from the path, AND `encode` rejects any `xpub` whose `depth` / `child_number` disagree with `origin_path` (`Error::XpubOriginPathMismatch`), saving 5 bytes per card (~one row of typical hand-engraving). The agreement check treats an empty `origin_path` as expecting `child_number = Normal{0}`, so a consistent depth-0 / no-path card encodes while a depth-0 card with a non-`Normal{0}` child is rejected. The drift class is closed on the emit side by that encoder invariant (§4).
 
-**Limit-of-detection note (carries into §6 normative recommendations):** (As of mk-codec 0.3.2 the **emit** side of this hazard is closed: `encode` rejects a depth/child-mismatched card outright — see §4's encoder-side invariant — so the codec can no longer *produce* such a card. The residual limit-of-detection below applies only to hand-constructed bytecode fed directly to the decoder, which reconstructs from the path with no on-wire depth to cross-check.) Under compact-73, an operator who picks the wrong standard-table indicator while engraving the right xpub bytes produces a card that decodes without error and reconstructs an xpub claiming the wrong derivation path. The card's chain_code and public_key are correct (addresses derive correctly), but the path embedded in the reconstructed BIP 32 serialization is wrong. Detection of this class of error happens at the §5 step 4 Wallet Instance ID check — only when the user has an externally-anchored expected wallet identity to compare against. Single-wallet recoveries without an external anchor will reconstruct the wrong-path xpub silently. §6 recommends an out-of-band first-address verification before moving funds.
+**Limit-of-detection note (carries into §6 normative recommendations):** (As of mk-codec 0.3.2 the **emit** side of this hazard is closed: `encode` rejects a depth/child-mismatched card outright — see §4's encoder-side invariant — so the codec can no longer *produce* such a card. The residual limit-of-detection below applies only to hand-constructed bytecode fed directly to the decoder, which reconstructs from the path with no on-wire depth to cross-check.) Under compact-73, an operator who picks the wrong standard-table indicator while engraving the right xpub bytes produces a card that decodes without error and reconstructs an xpub claiming the wrong derivation path. The card's chain_code and public_key are correct (addresses derive correctly), but the path embedded in the reconstructed BIP 32 serialization is wrong. Detection of this class of error happens at the §5 step 5 Wallet Instance ID check — only when the user has an externally-anchored expected wallet identity to compare against. Single-wallet recoveries without an external anchor will reconstruct the wrong-path xpub silently. §6 recommends an out-of-band first-address verification before moving funds.
 
 ### 3.7 Bytecode header reserved bits
 
-Reserved bits in the bytecode header (bits 0, 1, 3) MUST be 0 in v0.1. Decoders MUST reject any reserved bit set with `Error::ReservedBitsSet`. v0.X may allocate them for:
+The reserved bit of the bytecode header (bit 0) MUST be 0. Decoders MUST reject it set with `Error::ReservedBitsSet`. It is kept for a later form of the xpub without network and parent fingerprint; any other use takes version 2.
 
-- Network indicator override (if mk1 is used cross-network for some reason).
-- Optional human-readable wallet name field.
-- Compact-65 mode (drop `xpub.version` + `xpub.parent_fingerprint`; lossy).
-
-(Bit 2 was originally reserved; closure Q-8 allocated it as the fingerprint flag.)
+(Bit 2 was originally reserved; closure Q-8 allocated it as the fingerprint flag. Version 1 allocated bit 1 as the tie flag and gave bit 3 to the version.)
 
 ## §4. Bytecode-Validity Rules
 
 A decoder MUST reject mk1 bytecode that:
 
-1. Has a bytecode header with version ≠ 0 in v0.1 (`Error::UnsupportedVersion`).
-2. Has any reserved bit set in v0.1 (`Error::ReservedBitsSet`).
-3. Has `stub_count == 0` (`Error::InvalidPolicyIdStubCount`).
+1. Has a bytecode header with version ≠ 1 (`Error::UnsupportedVersion`).
+2. Has the reserved bit set (`Error::ReservedBitsSet`).
+3. Has the tie flag set and `tie_count == 0` (`Error::WalletTieCountZero`), or ties that are not strictly ascending (`Error::WalletTiesNotAscending`).
 4. Has an origin path indicator outside the defined table (`Error::InvalidPathIndicator`).
 5. Has an explicit path with `component_count > 10` (`Error::PathTooDeep`). `component_count == 0` is **valid** as of v0.4.0 (no-path / depth-0 key; see §3.6).
 6. Has any path component with the BIP 32 child-number high bits set in invalid ways, or LEB128 overflow (`Error::InvalidPathComponent`).
@@ -335,9 +318,9 @@ A decoder MUST reject mk1 bytecode that:
 9. Truncates anywhere mid-field (`Error::UnexpectedEnd`).
 10. Has trailing bytes after the xpub (`Error::TrailingBytes`).
 
-Encoder-side invariant (not a decoder rule): encoders MUST set the bytecode-header fingerprint flag (bit 2) if and only if `origin_fingerprint` is present in the payload. The invariant is structurally undetectable at decode time (no length prefix distinguishes "flag set, fp present" from "flag unset, fp omitted"); a decoder follows the flag verbatim. A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent `KeyCard`; detection happens at the higher Wallet Instance ID check (§5 step 4).
+Encoder-side invariant (not a decoder rule): encoders MUST set the bytecode-header fingerprint flag (bit 2) if and only if `origin_fingerprint` is present in the payload. The invariant is structurally undetectable at decode time (no length prefix distinguishes "flag set, fp present" from "flag unset, fp omitted"); a decoder follows the flag verbatim. A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent `KeyCard`; detection happens at the higher Wallet Instance ID check (§5 step 5).
 
-Encoder-side invariant (not a decoder rule): encoders MUST reject a card whose `xpub.depth ≠ component_count(origin_path)` OR whose `xpub.child_number ≠ [last_component(origin_path), or Normal{0} when origin_path is empty]`, with `Error::XpubOriginPathMismatch`. A consistent depth-0 / no-path card (`depth 0`, empty path, child `Normal{0}` — e.g. a raw WIF) is **valid** and encodes; the invariant rejects only genuine disagreement. Compact-73 drops `depth`/`child_number` and the decoder reconstructs them from `origin_path`, so a mismatched card would decode to a different-metadata xpub (chain_code/public_key — and therefore addresses — are unaffected). Like the fingerprint-flag invariant, this is structurally undetectable at decode (no on-wire depth to compare); a hand-crafted bytecode violating it decodes to a wrong-but-internally-consistent `KeyCard`, detectable only at the higher Wallet Instance ID check (§5 step 4).
+Encoder-side invariant (not a decoder rule): encoders MUST reject a card whose `xpub.depth ≠ component_count(origin_path)` OR whose `xpub.child_number ≠ [last_component(origin_path), or Normal{0} when origin_path is empty]`, with `Error::XpubOriginPathMismatch`. A consistent depth-0 / no-path card (`depth 0`, empty path, child `Normal{0}` — e.g. a raw WIF) is **valid** and encodes; the invariant rejects only genuine disagreement. Compact-73 drops `depth`/`child_number` and the decoder reconstructs them from `origin_path`, so a mismatched card would decode to a different-metadata xpub (chain_code/public_key — and therefore addresses — are unaffected). Like the fingerprint-flag invariant, this is structurally undetectable at decode (no on-wire depth to compare); a hand-crafted bytecode violating it decodes to a wrong-but-internally-consistent `KeyCard`, detectable only at the higher Wallet Instance ID check (§5 step 5).
 
 Encoder-side invariant (key-origin validity; mk-codec 0.6.0+): for a depth-0 card (empty `origin_path`), encoders MUST reject an `xpub.parent_fingerprint` other than `00000000` (BIP 32 serializes a master key with a zero parent fingerprint) with `Error::MasterParentFingerprintNonzero`. When `origin_fingerprint` is present, encoders MUST also reject one that differs from the key's own fingerprint (the first 4 bytes of HASH160 of `xpub.public_key`) with `Error::MasterFingerprintMismatch`. The second rule has one exception: a key with an all-zero chain code (the depth-0 form a toolkit builds from a raw WIF, which has no master) may carry origin fingerprint `00000000`. The first rule has none. For a depth-1 card (one `origin_path` component), when `origin_fingerprint` is present, encoders MUST reject one that differs from `xpub.parent_fingerprint` with `Error::OriginParentFingerprintMismatch` (the parent of a depth-1 key is the master); this rule has no exception. Unlike the invariants above, these three are detectable at decode, but a decoder MUST NOT reject them: cards minted before mk-codec 0.6.0 may carry them and must stay readable. A reader reports them instead. In the reference implementation `KeyCard::validate` returns the error, `mk verify` exits 2 (an invalid input) with it, and `mk decode`, `mk inspect`, `mk address` and `mk derive` print the card with a warning and exit 2.
 
@@ -352,27 +335,27 @@ Note: the v0 spec sketch's `XpubDepthMismatch` rule is re-instated under compact
 
 ## §5. Linkage to MD
 
-A key card with Policy ID stubs `[stub_1, ..., stub_N]` declares: "this xpub is intended to serve any MD-encoded policy whose **form-appropriate identity** (§3.3) prefix matches one of these stubs."
+A tied key card declares: "this xpub is a key of each wallet named here" (§3.3). An untied card declares nothing about wallets.
 
 **Recovery flow:**
 
-1. Decode the policy card. Compute its full 16-byte Policy ID **by the form-aware rule in §3.3** — `compute_wallet_policy_id` for a keyed wallet policy, `compute_wallet_descriptor_template_id` for a keyless template. Take the top 4 bytes as `policy_stub`.
+1. Decode the policy card and the key cards.
+2. Plug the xpub of each key card into its `@N` slot in the policy template (matched by origin path or by user assignment).
+3. When every `@N` has its key, compute the tie `T` of the wallet that all keys make together.
+4. Compare `T` with the ties on the key cards. The verdict is on the wallet, never on one card alone:
+   - at least one card names `T`: the keys belong together, and that one card vouches for every key. A card that names only other wallets gets a warning;
+   - no card names `T`, and at least one is tied: refuse the assembly;
+   - no card is tied: not known. Go on with a warning, and do not say that the cards were checked.
 
-   > **A recovery tool that computes only the WalletPolicyId here will reject every card minted from a template.** The two forms of one wallet carry different stubs (§3.3), so step 2's comparison silently fails for all N candidates — which presents as "none of my cards belong to this wallet", not as a form error. Dispatch on `descriptor.is_wallet_policy()` before comparing, and report the form in the failure message so the operator can tell "wrong card" from "wrong form".
-2. For each candidate key card:
-   a. Decode and extract its Policy ID stubs.
-   b. Reject the card unless `policy_stub` matches one of its stubs.
-3. For each accepted key card, plug its xpub into the corresponding `@N` slot in the policy template (matched by origin path or by user assignment).
-4. Compute the **Wallet Instance ID** for the assembled wallet: the WalletPolicyId of the assembled descriptor, `md_codec::compute_wallet_policy_id(&assembled)` (md SPEC v0.13 §5.3). With concrete xpubs in its `@N` slots the identity's preimage covers them, so this one value is the per-instance check; there is no separate instance hash (md BIP §"Policy identifier"). The preimage takes each xpub's 65-byte wire form (chain code || compressed public key), not its 78-byte BIP 32 serialization.
+   While a key is missing, `T` is not known: say so and do not guess.
+5. Compute the **Wallet Instance ID** for the assembled wallet: the WalletPolicyId of the assembled descriptor, `md_codec::compute_wallet_policy_id(&assembled)` (md SPEC v0.13 §5.3). With concrete xpubs in its `@N` slots the identity's preimage covers them, so this one value is the per-instance check; there is no separate instance hash (md BIP §"Policy identifier"). The preimage takes each xpub's 65-byte wire form (chain code || compressed public key), not its 78-byte BIP 32 serialization.
 
-   The value is presence-significant on fingerprints as well as xpubs. An `@N`'s origin fingerprint in the assembled descriptor is its key card's `origin_fingerprint` or the policy card's fingerprint for that `@N`; if both cards carry one and they differ, reject the assembly. An `@N` that neither card gives one has none (a privacy-preserving key card carries none). Compare against the wallet identity the user expected to recover (e.g., a separately-anchored WalletPolicyId, its 12-word phrase from `WalletPolicyId::to_phrase`, or a digital backup record). Reject on mismatch, with one exception: when some `@N` has no fingerprint, the expected identity may have been computed with one, so first take those fingerprints from another record of the same wallet (its descriptor backup, or the master fingerprint of that cosigner's seed) and recompute. If no record supplies them, step 4 cannot confirm the wallet: say so, and verify the first address derived from the assembled descriptor against an independently-recorded expected address (§6) before any funds move. Fingerprints do not change addresses.
-5. Accept and proceed to address derivation.
+   The value is presence-significant on fingerprints as well as xpubs. An `@N`'s origin fingerprint in the assembled descriptor is its key card's `origin_fingerprint` or the policy card's fingerprint for that `@N`; if both cards carry one and they differ, reject the assembly. An `@N` that neither card gives one has none (a privacy-preserving key card carries none). Compare against the wallet identity the user expected to recover (e.g., a separately-anchored WalletPolicyId, its 12-word phrase from `WalletPolicyId::to_phrase`, or a digital backup record). Reject on mismatch, with one exception: when some `@N` has no fingerprint, the expected identity may have been computed with one, so first take those fingerprints from another record of the same wallet (its descriptor backup, or the master fingerprint of that cosigner's seed) and recompute. If no record supplies them, step 5 cannot confirm the wallet: say so, and verify the first address derived from the assembled descriptor against an independently-recorded expected address (§6) before any funds move. Fingerprints do not change addresses.
+6. Accept and proceed to address derivation.
 
-Step 2 is the indexing aid (fast filter, template-level). Step 4 is the cryptographic per-instance check. Both are required for safe recovery.
+Step 4 finds a mix-up of cards. Step 5 is the cryptographic per-instance check. Both are required for safe recovery.
 
-Note the division of labour this implies: **step 2 is allowed to be form-sensitive because it is only an index.** A stub mismatch between the keyed and keyless forms of the same wallet costs the operator a re-stub, not their funds — step 4 recomputes the Wallet Instance ID from the assembled descriptor and is what actually decides whether the recovered wallet is the intended one. A stub that matched would still be rejected at step 4 if the assembly were wrong.
-
-**Implementation note:** step 4 is md-codec's `compute_wallet_policy_id` applied to the assembled descriptor. mk1 implementations SHOULD call it directly rather than reimplementing the preimage construction.
+**Implementation note:** step 3 is md-codec's `compute_wallet_tie` and step 5 its `compute_wallet_policy_id`, both applied to the assembled descriptor. mk1 implementations SHOULD call them directly rather than reimplementing the preimages.
 
 ### 5.1 Authority precedence (mk1 ↔ md1 path information)
 
@@ -393,7 +376,7 @@ A lost or photographed mk1 card reveals:
 - The xpub → full transaction history (every receive/change address) for that account is reconstructable by anyone with the bitcoin chain.
 - The origin fingerprint (when present) → identifies the master seed (4-byte fingerprint is weak but sufficient as a hint). Optional per closure Q-8.
 - The origin path → identifies the BIP-style account family.
-- One or more Policy ID stubs → identifies which MD-encoded wallets this xpub serves.
+- The wallet ties (when present) → name the wallets this xpub serves, to a reader who has their keys; several ties show that the key is in several wallets.
 
 By contrast, an md1 policy card alone reveals only the **policy structure** (template) and optionally fingerprints (with stderr warning); it does not enable transaction-history reconstruction.
 
@@ -401,11 +384,11 @@ By contrast, an md1 policy card alone reveals only the **policy structure** (tem
 
 - Engrave mk1 cards on durable physical media but store with the same physical security as a seed backup. Safety-deposit boxes, fire safes, etc.
 - Never photograph mk1 cards. The xpub's full transaction history is one OCR away.
-- Cosigners who participate in multiple wallets have a privacy choice in the stub count: stamping multiple Policy IDs on one key card means recovery for any of those wallets reveals (to the recoverer) that the cosigner is in all of them. Cosigners who care about cross-wallet privacy should stick to one stub per card and engrave additional cards.
+- Cosigners who participate in multiple wallets have a privacy choice in the ties: a card that names several wallets reveals to whoever recovers one of them that the cosigner is in several. Cosigners who care about cross-wallet privacy should name one wallet per card and engrave additional cards, or name none.
 - **Optional fingerprint engraving (closure Q-8).** Cosigners who do not need their mk1 card to carry master-seed identification (e.g., when the policy card already carries fingerprints, or when `@N` assignment is performed out-of-band) MAY engrave with the fingerprint flag unset, omitting `origin_fingerprint`. Encoders SHOULD expose this as an explicit choice rather than a default. The reference CLI makes it required: a single-card `mk encode` that passes neither `--origin-fingerprint` nor `--privacy-preserving` is refused with exit 64.
 - **Disposal of rotated cards.** When an xpub is rotated to a new master seed, the corresponding mk1 card SHOULD be physically destroyed. Engraved-on-steel cards that are no longer cryptographically active still carry the same privacy footprint as active cards (full transaction history reconstructable).
 - **Hand-off discipline.** An mk1 card transferred to a wallet creator at provisioning time carries the same per-card privacy footprint as one read at recovery time. Cosigners SHOULD treat the act of hand-off — including any photograph, scan, or transcription that occurs during it — with the same operational discipline as they would the card itself in long-term storage.
-- **Integrity detection limit (closure Q-7 → §6 normative).** Under the locked compact-73 xpub form, an operator who selects the wrong standard-table path indicator while engraving the correct xpub bytes produces a card that decodes without error but reconstructs an xpub claiming the wrong derivation path. Detection of this class of error happens at the Wallet Instance ID check (§5 step 4), which requires the user to hold an externally-anchored expected wallet identity. Cosigners performing single-wallet recoveries without an external anchor SHOULD verify the first address derived from the reconstructed xpub against an independently-recorded expected address before proceeding with funds movement.
+- **Integrity detection limit (closure Q-7 → §6 normative).** Under the locked compact-73 xpub form, an operator who selects the wrong standard-table path indicator while engraving the correct xpub bytes produces a card that decodes without error but reconstructs an xpub claiming the wrong derivation path. Detection of this class of error happens at the Wallet Instance ID check (§5 step 5), which requires the user to hold an externally-anchored expected wallet identity. Cosigners performing single-wallet recoveries without an external anchor SHOULD verify the first address derived from the reconstructed xpub against an independently-recorded expected address before proceeding with funds movement.
 
 ## §7. Family-stable generator string
 
@@ -419,7 +402,7 @@ Vector files use this token for family-stable SHA-256 anchoring. Patch-version b
 |---|---|---|
 | xprv (extended private key) | Secret material is BIP 93's job; out of scope here | (no plan) |
 | MuSig2 aggregate keys | Different primitive; needs its own design | mk v0.X |
-| Compact-65 xpub (drop version + parent_fingerprint) | Lossy; parent_fingerprint loss not justified at v0.1's threat model. Reserved bits available if future requires. | mk v0.2+ |
+| Compact-65 xpub (drop version + parent_fingerprint) | Lossy; parent_fingerprint loss not justified at the present threat model. Header bit 0 is kept for it. | later |
 | Xpub network override | Network is implied by the policy card today; cross-network use cases not yet driving | mk v0.X |
 
 ## §9. Closures (2026-04-29)
@@ -429,11 +412,11 @@ All ten v0.1 open questions Q-1..Q-10 are closed. See [`docs/superpowers/specs/2
 | ID | Locked answer | Section |
 |---|---|---|
 | Q-1 | Domain `b"shibbolethnumskey"`; constants 0x1062435f91072fa5c (regular), 0x41890d7e441cbe97273 (long) | §2.3 |
-| Q-2 | 4-byte Policy ID stub, **FORM-AWARE** (top 4 bytes of **WalletPolicyId** for a keyed policy, **WalletDescriptorTemplateId** for a keyless template). Formula superseded twice: the bytecode-hash form predated md-codec v0.13 (audit I1, 2026-06-10), and the unconditional-WalletPolicyId form was corrected 2026-08-21 to match shipped `mk` + toolkit #28 behaviour. See §3.3 + `PLAN_stub_formula_walletpolicyid.md` | §3.3 |
+| Q-2 | 4-byte Policy ID stub (version 0). **Replaced in version 1** by the optional 4-byte wallet tie | §3.3 |
 | Q-3 | Path-component cap = 10 | §3.5 |
 | Q-4 | mk1 declares authority precedence; md1 tag-byte allocation shipped as `Tag::OriginPaths = 0x36` in [md-codec v0.10.0](https://github.com/bg002h/descriptor-mnemonic/releases/tag/md-codec-v0.10.0) | §5.1 |
 | Q-5 | Chunk types 0x00=SingleString, 0x01=Chunked; full string-layer header structure pinned | §2.5 |
-| Q-6 | Payload field order: header → stubs → fp → path → xpub_compact | §3.2 |
+| Q-6 | Payload field order: header → ties → fp → path → xpub_compact | §3.2 |
 | Q-7 | Compact-73 xpub form (drop redundant depth + child_number) | §3.6 |
 | Q-8 | Bytecode header bit 2 = optional fingerprint flag | §3.1 + §6 |
 | Q-9 | Split trigger: both formats v1.0 with cross-validated conformance vectors | (DECISIONS.md / FOLLOWUPS) |

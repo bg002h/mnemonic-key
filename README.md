@@ -7,7 +7,7 @@ A specification for backing up bitcoin extended public keys (xpubs) on durable m
 > [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md);
 > [`crates/mk-codec`](crates/mk-codec/) provides a working
 > `KeyCard` ↔ `Vec<String>` round-trip with BCH error correction and
-> a canonical 41-vector conformance corpus (19 clean + 22 negative), and
+> a canonical 46-vector conformance corpus (21 clean + 25 negative), and
 > [`crates/mk-cli`](crates/mk-cli/) builds the `mk` CLI. Pre-BIP-submission audit
 > items remain — see [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md).
 
@@ -25,7 +25,7 @@ All three use BIP 93's BCH plumbing (same generator polynomials, same alphabet).
 
 [MD](https://github.com/bg002h/descriptor-mnemonic) encodes the BIP 388 wallet-policy template (the `@N`-placeholder shape), but not the xpubs that map placeholders to keys. For wallets where the user holds every seed, MD's omission is fine — the seeds reconstruct the xpubs. For **foreign-xpub multisig** (the user is one of N cosigners and doesn't hold all seeds), MD alone is insufficient: the missing xpubs must come from somewhere at recovery time.
 
-MK fills that gap with separate per-cosigner cards. Each cosigner backs up their own xpub on its own card, atomically, and may stamp one or more "Policy ID" stubs declaring which MD-encoded wallets the xpub serves. Cosigners can hand their MK card to a wallet creator without revealing other cosigners' xpubs.
+MK fills that gap with separate per-cosigner cards. Each cosigner backs up their own xpub on its own card, atomically, and the card may name the wallets the xpub serves by a 4-byte wallet tie each. Cosigners can hand their MK card to a wallet creator without revealing other cosigners' xpubs.
 
 ## Repository contents
 
@@ -50,7 +50,7 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 ## Where to start reading
 
 - **For format users / implementers**: [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki) is the canonical (draft) spec.
-- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate (0.7.0 in this tree): encode/decode round-trip + 41-vector conformance corpus (19 clean + 22 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
+- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate (0.7.0 in this tree): encode/decode round-trip + 46-vector conformance corpus (21 clean + 25 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
 - **For the `mk` CLI**: [`crates/mk-cli/`](crates/mk-cli/) — install with `cargo install --path crates/mk-cli`; the user reference is the toolkit manual chapter linked from [`crates/mk-cli/README.md`](crates/mk-cli/README.md).
 - **For why the design is the way it is**: [`design/DECISIONS.md`](design/DECISIONS.md) walks through D-1..D-16 (the 2026-04-29 design discussion plus closures of Q-1..Q-10). [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) is the post-closure wire-format spec.
 - **For deferred work**: [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) — pre-BIP-submission audit gates and cross-repo coordination items.
@@ -80,7 +80,7 @@ If `man mk` can't find them (older `man-db`, or macOS/BSD `man` that doesn't aut
 ## What's covered in v0.1
 
 - **Foreign-xpub multisig recovery**: each cosigner backs up their xpub on its own MK card. Recovery: assemble policy card (MD) + cosigner key cards (MK) → reconstruct full descriptor → verify Wallet Instance ID matches.
-- **Per-card metadata**: optional BIP 32 origin fingerprint (closure Q-8 privacy-preserving mode), derivation path (standard-table indicator OR explicit-path escape hatch with a 10-component cap), 73-byte compact xpub (closure Q-7), ≥1 Policy ID stubs identifying which MD-encoded wallets the xpub serves.
+- **Per-card metadata**: optional BIP 32 origin fingerprint (closure Q-8 privacy-preserving mode), derivation path (standard-table indicator OR explicit-path escape hatch with a 10-component cap), 73-byte compact xpub (closure Q-7), 0 to 255 wallet ties naming the wallets the xpub serves.
 - **Privacy framing**: an MK card alone enables full transaction-history reconstruction; physical security parity with seed backups is recommended (MUST NOT be photographed).
 
 ## What's NOT in scope
