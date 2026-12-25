@@ -10,6 +10,7 @@
 #[macro_use]
 mod out;
 
+mod argv_warn;
 mod clap_text;
 mod cmd;
 mod error;
@@ -101,6 +102,7 @@ enum Command {
 fn main() -> ExitCode {
     // argv-hardening: deny other-UID /proc/$PID/cmdline reads + core dumps.
     process_hardening::set_non_dumpable();
+    argv_warn::announce(&Cli::command());
     let argv: Vec<String> = std::env::args_os()
         .map(|a| a.to_string_lossy().into_owned())
         .collect();

@@ -538,6 +538,7 @@ name = "mk-cli"
 version = "0.24.0-dev"
 dependencies = [
  "assert_cmd",
+ "bip39",
  "bitcoin",
  "clap",
  "clap_mangen",
@@ -550,6 +551,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-normalization",
 ]
 
 [[package]]
