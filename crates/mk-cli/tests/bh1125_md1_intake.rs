@@ -13,7 +13,7 @@ use std::process::{Command, Output};
 use assert_cmd::cargo::CommandCargoExt;
 
 const X: &str = "xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a";
-/// Keyless `wpkh` template, stub 559e64b2.
+/// Keyless `wpkh` template.
 const TPL: &str = "md1pqqgqpssfl2l33x0yhyr7";
 /// `TPL` with a `q` replaced by U+0171 and a `3` by U+0233 (truncate to q / 3).
 const TPL_U0171: &str = "md1p\u{0171}qgqpssfl2l33x0yhyr7";
@@ -51,9 +51,11 @@ fn encode_from_md1(md1: &str) -> Output {
 }
 
 #[test]
-fn ascii_template_still_binds() {
+fn ascii_template_is_read() {
     let o = encode_from_md1(TPL);
-    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
+    assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("holds no key for @0"), "{err}");
 }
 
 #[test]
@@ -95,7 +97,11 @@ fn non_ascii_md1_is_refused_on_from_md1_set() {
 
 #[test]
 fn non_ascii_md1_is_refused_on_verify() {
-    let card = encode_from_md1(TPL);
+    let card = mk()
+        .args(["encode", "--xpub", X, "--origin-path", "m/84'/0'/0'"])
+        .args(["--privacy-preserving", "--untied"])
+        .output()
+        .unwrap();
     assert_eq!(card.status.code(), Some(0), "{}", desc(&card));
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("card.txt");
@@ -104,7 +110,7 @@ fn non_ascii_md1_is_refused_on_verify() {
         .args(["verify", "--in", p.to_str().unwrap(), "--from-md1", TPL])
         .output()
         .unwrap();
-    assert_eq!(ok.status.code(), Some(0), "{}", desc(&ok));
+    assert!(desc(&ok).contains("holds no key for @0"), "{}", desc(&ok));
     let o = mk()
         .args([
             "verify",
@@ -117,6 +123,7 @@ fn non_ascii_md1_is_refused_on_verify() {
         .unwrap();
     assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert!(o.stdout.is_empty(), "{}", desc(&o));
+    assert!(desc(&o).contains("not in codex32 alphabet"), "{}", desc(&o));
 }
 
 #[test]

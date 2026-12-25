@@ -19,8 +19,9 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, classify_code_variant, correction_counts, fmt_fingerprint, fmt_stub,
-    read_mk1_strings, warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, classify_code_variant, correction_counts, fmt_fingerprint,
+    read_mk1_strings, wallet_ties_json, wallet_ties_text, warn_chunk_set_id_mismatch,
+    warn_corrections_applied, warn_if_invalid,
 };
 use crate::error::{CliError, Result};
 
@@ -50,7 +51,7 @@ pub fn run(args: InspectArgs) -> Result<u8> {
     // contract 3: the stamped id prints unconditionally in text mode below
     // (matched or not), so the warning's value has a cross-check surface.
     let csid = chunk_set_id_comparison(&strings, &card);
-    warn_chunk_set_id_mismatch(csid, &card);
+    warn_chunk_set_id_mismatch(csid);
     crate::cmd::path_mark::note_card(&card.origin_path);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
     warn_corrections_applied(&correction_counts(&strings));
@@ -99,8 +100,7 @@ fn emit_text(card: &KeyCard, strings: &[String], variants: &[&str], declared_csi
     for (i, comp) in path_components_text(card).into_iter().enumerate() {
         println!("  component[{i}]:       {comp}");
     }
-    let stubs: Vec<String> = card.policy_id_stubs.iter().map(fmt_stub).collect();
-    println!("policy_id_stubs:     {}", stubs.join(", "));
+    println!("wallet_ties:         {}", wallet_ties_text(card));
     println!("chunks:              {}", strings.len());
     for (i, v) in variants.iter().enumerate() {
         println!("  chunk[{i}]:           {v} (BCH variant)");
@@ -114,7 +114,6 @@ fn emit_text(card: &KeyCard, strings: &[String], variants: &[&str], declared_csi
 }
 
 fn emit_json(card: &KeyCard, strings: &[String], variants: &[&str]) -> Result<()> {
-    let stubs: Vec<String> = card.policy_id_stubs.iter().map(fmt_stub).collect();
     let path_components = path_components_text(card);
     let envelope = json!({
         "schema_version": 1,
@@ -123,7 +122,7 @@ fn emit_json(card: &KeyCard, strings: &[String], variants: &[&str]) -> Result<()
         "origin_fingerprint": card.origin_fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.origin_path.to_string(),
         "origin_path_components": path_components,
-        "policy_id_stubs": stubs,
+        "wallet_ties": wallet_ties_json(card),
         "chunks": strings.len(),
         "chunk_variants": variants,
     });

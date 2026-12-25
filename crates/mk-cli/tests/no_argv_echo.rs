@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// Public fixtures: the mk vector card and its xpub (BIP-32 test data).
-const K1: &str = "mk1qpzg69pqqsq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3kx98j76m4mjlwphf";
+const K1: &str = "mk1ppzg69pqpcq3zg3ngj4thnxaq5zg3vs7zqsrqqdt4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4w46h2at4vp3k5dvuamw3zatjhuw";
 const X: &str = "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc";
 
 fn mk() -> PathBuf {
@@ -82,12 +82,12 @@ const SLOTS: &[&str] = &[
     "derive {K} --path {T}",
     "derive {K} --index {T}",
     "encode --keys {T}",
-    "encode --xpub {T} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --policy-id-stub 11223344",
-    "encode --xpub {X} --origin-fingerprint {T} --origin-path m/48'/0'/0'/2' --policy-id-stub 11223344",
-    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path {T} --policy-id-stub 11223344",
-    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --policy-id-stub {T}",
-    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --policy-id-stub 11223344 --chunk-set-id {T}",
-    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --policy-id-stub 11223344 --out nodir/{T}",
+    "encode --xpub {T} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --tie 11223344",
+    "encode --xpub {X} --origin-fingerprint {T} --origin-path m/48'/0'/0'/2' --tie 11223344",
+    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path {T} --tie 11223344",
+    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --tie {T}",
+    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --tie 11223344 --chunk-set-id {T}",
+    "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --tie 11223344 --out nodir/{T}",
     "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --from-md1-set {T}",
     "encode --xpub {X} --origin-fingerprint aabbccdd --origin-path m/48'/0'/0'/2' --from-md1 {T}",
 ];
@@ -239,7 +239,7 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
         (
             args(&[
                 "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
-                "m/48'/0'/0'/2'", "--policy-id-stub", "11223344", "--out", "nodir/zqhunter2",
+                "m/48'/0'/0'/2'", "--tie", "11223344", "--out", "nodir/zqhunter2",
             ]),
             32,
             "mk: cannot write the output: the --out file: No such file or directory (os error 2). Nothing was written.\n".to_string(),
@@ -257,7 +257,7 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
         (
             args(&[
                 "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
-                "m/48'/0'/0'/2'", "--policy-id-stub", "11223344", X,
+                "m/48'/0'/0'/2'", "--tie", "11223344", X,
             ]),
             64,
             format!("error: unexpected argument at position 10 (not echoed)\n\nUsage: mk encode [OPTIONS]\n{FOOTER}"),
@@ -270,26 +270,26 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
         (
             args(&[
                 "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
-                "m/48'/0'/0'/2'", "--policy-id-stub", "aabbccddeeff",
+                "m/48'/0'/0'/2'", "--tie", "aabbccddeeff",
             ]),
             2,
-            "error: --policy-id-stub: expected 4 bytes (8 hex chars), got 6 bytes\n".to_string(),
+            "error: --tie: expected 4 bytes (8 hex chars), got 6 bytes\n".to_string(),
         ),
         (
             args(&[
                 "encode", "--xpub", X, "--origin-fingerprint", "aabbccdd", "--origin-path",
-                "m/48'/0'/0'/2'", "--policy-id-stub", "11223344", "--chunk-set-id", "fffffff",
+                "m/48'/0'/0'/2'", "--tie", "11223344", "--chunk-set-id", "fffffff",
             ]),
             2,
             "error: --chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0xfffff)\n".to_string(),
         ),
         (
-            args(&["encode", "--keys", "zqhunter2.txt", "--policy-id-stub", "11223344"]),
+            args(&["encode", "--keys", "zqhunter2.txt", "--tie", "11223344"]),
             32,
             "error: io error: the --keys file: No such file or directory (os error 2)\n".to_string(),
         ),
         (
-            args(&["encode", "--in", "zqhunter2.txt", "--policy-id-stub", "11223344"]),
+            args(&["encode", "--in", "zqhunter2.txt", "--tie", "11223344"]),
             32,
             "error: io error: the --in file: No such file or directory (os error 2)\n".to_string(),
         ),

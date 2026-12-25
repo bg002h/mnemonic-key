@@ -5,16 +5,16 @@ use std::process::{Command, Output};
 
 const BAD_TPUB: &str = "tpubD6PRKLEwwo1MaZJYCnVjQHmEig2xBZVzkFQrrQFz5VA3GLdKmtYiB6tM7y1uTRthqM4dxRRK528DnR3qXiSopvZj238hq6e7Ek7WjNDscen";
 const LEGACY_I8: [&str; 2] = [
-    "mk1qpeffzpqqqqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8u5yagl2mw0p43h3j",
-    "mk1qpeffzppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3jjj9mtsugd0x98xyvntv",
+    "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
+    "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
 ];
 const LEGACY_I9: [&str; 2] = [
-    "mk1qp32rnpqqsqaatd7al02m0h0lcqqgdv8euqqqqqqqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqsyr6hhd3h4f5yu7sp",
-    "mk1qp32rnpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vg4peejgreyhlqwm83g90",
+    "mk1ppalykpqpcqaatd7al02m0h0lcqqgdv8euqqqqqqqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqsywnv2n379zt8gp6p",
+    "mk1ppalykpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vwljtw2gncxku9m6h3gge",
 ];
 const SENTINEL_ZERO: [&str; 2] = [
-    "mk1qp2enrpqqsqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy8h8vagvc68yhng5",
-    "mk1qp2enrpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7v9ve3hu53hjkuceu46e8y",
+    "mk1pp6cdmpqpcqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyykc9dvyxsdh234v",
+    "mk1pp6cdmpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vdvxac7yrvsvm4xklw0jj",
 ];
 const I8_ENCODE_ERR: &str = "error: xpub tpubD6PRKLEwwo1MaZJYCnVjQHmEig2xBZVzkFQrrQFz5VA3GLdKmtYiB6tM7y1uTRthqM4dxRRK528DnR3qXiSopvZj238hq6e7Ek7WjNDscen is at depth 0 but carries parent fingerprint 01010101; BIP 32 requires 00000000 for a master key, so the xpub is not a valid BIP 32 key and no card was minted.\n";
 const I8_DISPLAY: &str =
@@ -42,7 +42,7 @@ fn kv_cli_i8_encode_refuses_invalid_master() {
         "--origin-path",
         "m",
         "--privacy-preserving",
-        "--policy-id-stub",
+        "--tie",
         "deadbeef",
     ]);
     assert_eq!(o.status.code(), Some(2), "stdout: {}", s(&o.stdout));
@@ -60,7 +60,7 @@ fn kv_cli_i8_encode_refuses_invalid_master_with_own_fp() {
         "m",
         "--origin-fingerprint",
         "751e76e8",
-        "--policy-id-stub",
+        "--tie",
         "deadbeef",
     ]);
     assert_eq!(o.status.code(), Some(2), "stdout: {}", s(&o.stdout));
@@ -131,7 +131,7 @@ fn kv_cli_inspect_keeps_chunk_set_id_on_legacy_card() {
     let o = mk(&["inspect", LEGACY_I8[0], LEGACY_I8[1]]);
     assert_eq!(o.status.code(), Some(2));
     assert!(
-        s(&o.stdout).contains("\nchunk_set_id:        ca522 (stamped)\n"),
+        s(&o.stdout).contains("\nchunk_set_id:        a23d5 (stamped)\n"),
         "stdout: {}",
         s(&o.stdout)
     );

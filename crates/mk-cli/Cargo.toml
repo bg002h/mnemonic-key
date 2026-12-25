@@ -28,12 +28,8 @@ mk-codec = { path = "../mk-codec", version = "0.8.0" }
 # chunk is not a standalone card and 0.34 predates the v9 chunk series. Single
 # md1 strings worked, so the gap was invisible until a wallet outgrew one
 # string. Measured: `mk encode --from-md1` failed on every chunked card the
-# constellation produces, which forced the stub to be computed BY HAND and
-# passed as --policy-id-stub.
+# constellation produces, which forced its 4 bytes to be computed BY HAND.
 #
-# Earlier note, kept: the v0.4.1 cycle bumped from 0.32.1 to 0.34.0, and the
-# from_md1_derivation fixture was regenerated against 0.34.0's canonical
-# pkh_basic.phrase.txt.
 # Since the wallet tie (SPEC_mk1_optional_wallet_tie W9) with `derive`: `mk` computes
 # the tie of a policy card, and that needs miniscript.
 md-codec = { version = "0.54.0", git = "https://github.com/bg002h/descriptor-mnemonic", rev = "5be95b0443071c3e93a172de0874a53d12d98ec2", default-features = false, features = ["derive"] }

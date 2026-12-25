@@ -131,7 +131,7 @@ fn an_xprv_given_as_xpub_is_not_echoed() {
             XPRV,
             "--origin-path",
             "m/84'/0'/0'",
-            "--policy-id-stub",
+            "--tie",
             "11223344",
             "--privacy-preserving",
         ];
@@ -178,7 +178,7 @@ fn a_missing_input_file_is_32() {
         "encode",
         "--keys",
         "/nonexistent-mk-exit-spec/keys.txt",
-        "--policy-id-stub",
+        "--tie",
         "11223344",
     ]);
     assert_eq!(o.status.code(), Some(32));
@@ -274,9 +274,9 @@ fn a_named_channel_that_is_empty_is_2() {
 #[test]
 fn repair_of_a_corrected_chunked_set_of_one_that_fails_is_2_and_prints_nothing() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
     let header = StringLayerHeader::Chunked {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
         chunk_set_id: 0x12345,
         total_chunks: 1,
         chunk_index: 0,

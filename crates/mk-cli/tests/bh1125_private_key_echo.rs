@@ -59,7 +59,7 @@ fn encode_xpub(key: &str, json: bool) -> Output {
         "m",
         "--origin-fingerprint",
         "3442193e",
-        "--policy-id-stub",
+        "--tie",
         "aabbccdd",
     ];
     if json {
@@ -133,13 +133,7 @@ fn key_file_with_xprv_is_refused_without_echo() {
         let p = dir.path().join(name);
         std::fs::write(&p, line).unwrap();
         for json in [false, true] {
-            let mut args = vec![
-                "encode",
-                "--in",
-                p.to_str().unwrap(),
-                "--policy-id-stub",
-                "aabbccdd",
-            ];
+            let mut args = vec!["encode", "--in", p.to_str().unwrap(), "--tie", "aabbccdd"];
             if json {
                 args.push("--json");
             }
@@ -161,7 +155,7 @@ fn verify_xpub_with_xprv_is_refused_without_echo() {
             "m/84'/0'/0'",
             "--origin-fingerprint",
             "73c5da0a",
-            "--policy-id-stub",
+            "--tie",
             "aabbccdd",
         ])
         .output()
@@ -227,7 +221,7 @@ fn rejected_key_fields_do_not_expose_fragments() {
                 let mut cmd = mk();
                 cmd.args(["encode", flag])
                     .arg(&file)
-                    .args(["--policy-id-stub", "aabbccdd"]);
+                    .args(["--tie", "aabbccdd"]);
                 if json {
                     cmd.arg("--json");
                 }
@@ -249,7 +243,7 @@ fn a_public_key_still_encodes() {
             "m/84'/0'/0'",
             "--origin-fingerprint",
             "73c5da0a",
-            "--policy-id-stub",
+            "--tie",
             "aabbccdd",
         ])
         .output()
@@ -276,13 +270,7 @@ fn key_file_record_is_never_quoted() {
         let p = dir.path().join(name);
         std::fs::write(&p, format!("{line}\n")).unwrap();
         for json in [false, true] {
-            let mut args = vec![
-                "encode",
-                "--in",
-                p.to_str().unwrap(),
-                "--policy-id-stub",
-                "aabbccdd",
-            ];
+            let mut args = vec!["encode", "--in", p.to_str().unwrap(), "--tie", "aabbccdd"];
             if json {
                 args.push("--json");
             }

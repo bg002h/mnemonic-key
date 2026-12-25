@@ -75,12 +75,12 @@ fn ff_i5_docs_print_no_xpub_concat_recipe() {
 }
 
 #[test]
-fn ff_i5_recovery_step4_names_wallet_policy_id() {
+fn ff_i5_recovery_step5_names_wallet_policy_id() {
     let spec = between(
         &read("design/SPEC_mk_v0_1.md"),
         "## §5. Linkage to MD",
-        "4. ",
         "5. ",
+        "6. ",
     );
     let bip = between(
         &read("bip/bip-mnemonic-key.mediawiki"),
@@ -88,7 +88,7 @@ fn ff_i5_recovery_step4_names_wallet_policy_id() {
         "# Reconstruct the full descriptor",
         "# Reject if mismatch",
     );
-    for (n, t) in [("SPEC §5 step 4", spec), ("BIP recovery step 4", bip)] {
+    for (n, t) in [("SPEC §5 step 5", spec), ("BIP recovery step 5", bip)] {
         assert!(
             t.contains("compute_wallet_policy_id"),
             "{n} does not name compute_wallet_policy_id:\n{t}"
@@ -168,16 +168,16 @@ fn ff_i14_guide_example_xpub_encodes() {
     assert_eq!(mk_codec::decode(&refs).unwrap().xpub, xpub);
 }
 
-/// I-2 (architect-mk-ff-i2): step 4 names where an `@N`'s fingerprint comes from and what to do
+/// I-2 (architect-mk-ff-i2): step 5 names where an `@N`'s fingerprint comes from and what to do
 /// when no card supplies the one the expected identity was computed with; the fact behind the
 /// fallback is that the fingerprints change the identity but not the addresses.
 #[test]
-fn ff_i5_step4_names_fingerprint_source() {
+fn ff_i5_step5_names_fingerprint_source() {
     let spec = between(
         &read("design/SPEC_mk_v0_1.md"),
         "## §5. Linkage to MD",
-        "4. ",
         "5. ",
+        "6. ",
     );
     let bip = between(
         &read("bip/bip-mnemonic-key.mediawiki"),
@@ -185,7 +185,7 @@ fn ff_i5_step4_names_fingerprint_source() {
         "# Reconstruct the full descriptor",
         "# Reject if mismatch",
     );
-    for (n, t) in [("SPEC §5 step 4", spec), ("BIP recovery step 4", bip)] {
+    for (n, t) in [("SPEC §5 step 5", spec), ("BIP recovery step 5", bip)] {
         for want in [
             "origin_fingerprint",
             "they differ, reject the assembly",

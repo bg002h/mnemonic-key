@@ -338,6 +338,7 @@ mod tests {
             ("decode", "--in"),
             ("inspect", "--in"),
             ("verify", "--in"),
+            ("verify", "--from-md1-set"),
             ("address", "--in"),
             ("derive", "--in"),
             ("repair", "--in"),

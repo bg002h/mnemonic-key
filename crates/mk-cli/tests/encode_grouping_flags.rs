@@ -15,7 +15,7 @@ const V1_XPUB: &str = "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQn
 
 /// The one advisory line `mk encode` has always ended its stderr with. The card
 /// is built in FRONT of it, never in place of it.
-const ADVISORY: &str = "note: stdout is watch-only \u{2014} public keys only, cannot spend";
+const ADVISORY: &str = "note: the card names wallet 11223344\nnote: stdout is watch-only \u{2014} public keys only, cannot spend";
 
 fn encode(extra: &[&str]) -> std::process::Output {
     let mut cmd = Command::cargo_bin("mk").unwrap();
@@ -27,7 +27,7 @@ fn encode(extra: &[&str]) -> std::process::Output {
         "aabbccdd",
         "--origin-path",
         "m/48'/0'/0'/2'",
-        "--policy-id-stub",
+        "--tie",
         "11223344",
     ]);
     cmd.args(extra);
@@ -95,7 +95,7 @@ fn encode_stdout_is_the_unbroken_artifact_under_default_flags() {
 // ──────────────────────────────────────────────────────────────────────────
 
 /// `--json` is unchanged: the JSON envelope is the ONLY thing on stdout, and
-/// stderr carries only the advisory.
+/// stderr carries only the wallet note and the advisory.
 #[test]
 fn json_mode_emits_no_card() {
     let out = encode(&["--json"]);

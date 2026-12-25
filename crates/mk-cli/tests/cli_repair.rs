@@ -33,8 +33,8 @@ fn generate_valid_mk1_chunks() -> Vec<String> {
     let xpub = Xpub::from_str(V1_XPUB).unwrap();
     let fp = Fingerprint::from([0xaa, 0xbb, 0xcc, 0xdd]);
     let path = DerivationPath::from_str(V1_PATH).unwrap();
-    let stub = [0x11u8, 0x22, 0x33, 0x44];
-    let card = KeyCard::new(vec![stub], Some(fp), path, xpub);
+    let tie = [0x11u8, 0x22, 0x33, 0x44];
+    let card = KeyCard::new(vec![tie], Some(fp), path, xpub);
     mk_codec::encode(&card).expect("encode V1 KeyCard")
 }
 
@@ -499,10 +499,10 @@ fn repair_json_envelope_shape() {
 #[test]
 fn repair_corrected_single_string_that_fails_decode_exits_22() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
 
     let header = StringLayerHeader::SingleString {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
     };
     let mut data_5bit = header.to_5bit_symbols();
     data_5bit.extend(bytes_to_5bit(&[0xFF; 10])); // not a valid mk1 bytecode
@@ -531,7 +531,7 @@ fn repair_corrected_single_string_that_fails_decode_exits_22() {
     );
     assert!(
         stderr.lines().any(|l| l
-            == "mk: repair: corrected, but mk1: the strings say version 0 and their content \
+            == "mk: repair: corrected, but mk1: the strings say version 1 and their content \
                 says version 31"),
         "one line names why the corrected string is not read; got {stderr:?}"
     );
@@ -545,12 +545,13 @@ fn repair_corrected_single_string_that_fails_decode_exits_22() {
 #[test]
 fn repair_single_string_group_label_is_one_based() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
     let mut d = StringLayerHeader::SingleString {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
     }
     .to_5bit_symbols();
-    d.extend(bytes_to_5bit(&[0x00; 10])); // version 0 content, not a card
+    // Content of this version that names 0 wallets: not a card.
+    d.extend(bytes_to_5bit(&[0x0a, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
     let valid = encode_5bit_to_string(&d).unwrap();
     let out = run_repair(&[&flip_at(&valid, 5)]);
     let stderr = String::from_utf8_lossy(&out.stderr);
@@ -625,10 +626,10 @@ fn repair_corrected_duplicate_a_prime_a_is_malformed_2() {
 #[test]
 fn repair_disagreeing_totals_is_malformed_2() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
     let chunk = |total: u8, index: u8| {
         let mut d = StringLayerHeader::Chunked {
-            version: VERSION_V0_1,
+            version: WIRE_VERSION,
             chunk_set_id: 0x0abcd,
             total_chunks: total,
             chunk_index: index,
@@ -668,8 +669,8 @@ fn repair_short_set_is_16_and_json_marks_incomplete() {
 // (clean) or 18 (corrected).
 // ──────────────────────────────────────────────────────────────────────────
 const LEGACY_I8: [&str; 2] = [
-    "mk1qpeffzpqqqqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8u5yagl2mw0p43h3j",
-    "mk1qpeffzppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3jjj9mtsugd0x98xyvntv",
+    "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
+    "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
 ];
 
 #[test]
@@ -689,9 +690,9 @@ fn repair_of_an_invalid_card_is_2_or_18_and_printed() {
 #[test]
 fn repair_json_not_a_card_at_22() {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
     let mut d = StringLayerHeader::SingleString {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
     }
     .to_5bit_symbols();
     d.extend(bytes_to_5bit(&[0xFF; 10]));
@@ -724,9 +725,9 @@ fn repair_json_not_a_card_at_22() {
 
 fn synthetic_chunk(chunk_set_id: u32, total: u8, index: u8) -> String {
     use mk_codec::string_layer::bch::{bytes_to_5bit, encode_5bit_to_string};
-    use mk_codec::string_layer::header::{StringLayerHeader, VERSION_V0_1};
+    use mk_codec::{WIRE_VERSION, string_layer::header::StringLayerHeader};
     let mut d = StringLayerHeader::Chunked {
-        version: VERSION_V0_1,
+        version: WIRE_VERSION,
         chunk_set_id,
         total_chunks: total,
         chunk_index: index,

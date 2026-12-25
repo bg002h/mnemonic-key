@@ -10,7 +10,20 @@ use assert_cmd::cargo::CommandCargoExt;
 
 /// BIP-32 test vector 1 master xpub.
 const XPUB: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
-const MD1: &str = "md1pqqgqpsqw3qj3kpgceney";
+/// `wsh(multi(2,@0,@1))` with keys; `@0` is [`POLICY_XPUB`].
+const MD1: &str = concat!(
+    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
+    "
+",
+    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
+    "
+",
+    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
+    "
+",
+    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4"
+);
+const POLICY_XPUB: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const GAP: &str = "error: --from-md1-set stdin: no md1 strings found (every line that does not start with `md1` is skipped, so check the path and that the file holds `md encode` output)\n";
 
 fn mk(dir: &std::path::Path) -> Command {
@@ -31,8 +44,8 @@ fn fixture() -> tempfile::TempDir {
             "3442193e",
             "--origin-path",
             "m",
-            "--policy-id-stub",
-            "00000000",
+            "--tie",
+            "deadbeef",
         ])
         .stdin(Stdio::null())
         .output()
@@ -155,13 +168,25 @@ fn encode_base() -> Vec<&'static str> {
     ]
 }
 
+fn policy_base() -> Vec<&'static str> {
+    vec![
+        "encode",
+        "--xpub",
+        POLICY_XPUB,
+        "--origin-fingerprint",
+        "73c5da0a",
+        "--origin-path",
+        "m/48'/0'/0'/2'",
+    ]
+}
+
 #[test]
 fn in_dash_r10_from_md1_set_reads_stdin() {
     let d = tempfile::tempdir().unwrap();
     fs::write(d.path().join("m.txt"), format!("{MD1}\n")).unwrap();
-    let mut r = encode_base();
+    let mut r = policy_base();
     r.extend(["--from-md1-set", "-"]);
-    let mut o = encode_base();
+    let mut o = policy_base();
     o.extend(["--from-md1-set", "m.txt"]);
     let ro = run(d.path(), &r, "m.txt");
     let oo = run(d.path(), &o, "");
@@ -219,7 +244,15 @@ fn in_dash_r13_help_names_dash() {
             .lines()
             .filter(|l| l.contains("a file named `-` is `./-`"))
             .count();
-        // Encode documents both --out and its input. Pin each verb separately.
-        assert_eq!(n, if v == "encode" { 2 } else { 1 }, "{v} --help");
+        // Encode documents both --out and its input, and verify --from-md1-set and --in. Pin each verb separately.
+        assert_eq!(
+            n,
+            if ["encode", "verify"].contains(&v) {
+                2
+            } else {
+                1
+            },
+            "{v} --help"
+        );
     }
 }

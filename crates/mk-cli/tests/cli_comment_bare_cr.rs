@@ -12,7 +12,7 @@ fn a_comment_ends_at_a_bare_cr() {
             "--privacy-preserving",
             "--origin-path",
             "m/84'/0'/0'",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
         ])
         .output()

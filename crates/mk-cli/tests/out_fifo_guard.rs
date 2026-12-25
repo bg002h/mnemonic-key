@@ -41,8 +41,8 @@ fn encode_into_fifo(mode: u32) -> (Option<i32>, String, String) {
             "m/84'/0'/0'",
             "--origin-fingerprint",
             "73c5da0a",
-            "--policy-id-stub",
-            "00000000",
+            "--tie",
+            "deadbeef",
             "--out",
         ])
         .arg(&fifo)
@@ -71,5 +71,5 @@ fn consumers_old_io_lib_fifo_guard_refuses_a_shared_fifo() {
 fn consumers_old_io_lib_fifo_guard_control_private_fifo_gets_the_card() {
     let (code, stderr, got) = encode_into_fifo(0o600);
     assert_eq!(code, Some(0), "{stderr}");
-    assert!(got.starts_with("mk1qp"), "{got}");
+    assert!(got.starts_with("mk1pp"), "{got}");
 }

@@ -21,14 +21,13 @@ use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 
 use crate::error::{CliError, Result};
 
-/// Parse a 4-byte hex `[u8; 4]` (8 hex chars) for a `policy_id_stub`.
-pub fn parse_stub_hex(s: &str) -> Result<[u8; 4]> {
-    let bytes = hex::decode(s).map_err(|e| {
-        CliError::Invalid(format!("--policy-id-stub: invalid hex (not echoed): {e}"))
-    })?;
+/// Parse a `--tie` value: 8 hex chars.
+pub fn parse_tie_hex(s: &str) -> Result<[u8; 4]> {
+    let bytes = hex::decode(s)
+        .map_err(|e| CliError::Invalid(format!("--tie: invalid hex (not echoed): {e}")))?;
     if bytes.len() != 4 {
         return Err(CliError::Invalid(format!(
-            "--policy-id-stub: expected 4 bytes (8 hex chars), got {} bytes",
+            "--tie: expected 4 bytes (8 hex chars), got {} bytes",
             bytes.len()
         )));
     }
@@ -171,41 +170,17 @@ pub fn chunk_set_id_mismatch_warning(declared: u32, derived: u32) -> String {
     )
 }
 
-/// One past the highest cosigner slot a bundle can stamp: md1 holds at most
-/// 32 keys (md-codec `KeyCountOutOfRange` outside `1..=32`), so slots are
-/// `0..=31` and the XOR touches the low five bits only.
-const BUNDLE_SLOT_LIMIT: u32 = 32;
-
-/// `true` when `declared` is the toolkit's bundle id for `card` (BIP "Note
-/// (toolkit slot-XOR)"): the leading 20 bits of the card's FIRST
-/// policy_id_stub, XOR a cosigner slot below [`BUNDLE_SLOT_LIMIT`].
-/// `mnemonic bundle` stamps that id on purpose, so it is not a mismatch to
-/// warn about.
-pub fn is_bundle_stamped(declared: u32, card: &mk_codec::KeyCard) -> bool {
-    let Some(s) = card.policy_id_stubs.first() else {
-        return false;
-    };
-    let base = ((s[0] as u32) << 12) | ((s[1] as u32) << 4) | ((s[2] as u32) >> 4);
-    (declared ^ base) < BUNDLE_SLOT_LIMIT
-}
-
-/// `true` when a (declared, derived) pair should be reported: they differ
-/// and the declared id is not the card's bundle id.
-pub fn chunk_set_id_warns(declared: u32, derived: u32, card: &mk_codec::KeyCard) -> bool {
-    declared != derived && !is_bundle_stamped(declared, card)
-}
-
 /// Emit the R2 stderr warning for a precomputed `chunk_set_id_comparison`
-/// result. A no-op on a match, on a bundle-stamped id, or on `None`
-/// (single-string input, or a re-encode that could not be computed).
+/// result. A no-op on a match or on `None` (single-string input, or a
+/// re-encode that could not be computed).
 ///
 /// Independently deletable per verb (P1 mutation gate): each call site
 /// below is this one line, seated at that verb's own decode call, per
 /// plan P1 -- NOT centralized in `read_mk1_strings`, which only reads
 /// strings and never decodes.
-pub fn warn_chunk_set_id_mismatch(comparison: Option<(u32, u32)>, card: &mk_codec::KeyCard) {
+pub fn warn_chunk_set_id_mismatch(comparison: Option<(u32, u32)>) {
     if let Some((declared, derived)) = comparison {
-        if chunk_set_id_warns(declared, derived, card) {
+        if declared != derived {
             eprintln!("{}", chunk_set_id_mismatch_warning(declared, derived));
         }
     }
@@ -325,9 +300,8 @@ pub fn refuse_unread_md1_version(values: &[String]) -> Result<()> {
 /// in index order on the command line.
 ///
 /// `--from-md1` remains "one card per POLICY": distinct chunk sets stay
-/// distinct cards and yield one stub each, in the order their first chunk
-/// appeared. That is what keeps a key card that belongs to two wallets from
-/// collapsing into one stub -- see `two_chunk_sets_are_two_cards_in_order`.
+/// distinct cards and give one tie each, in the order their first chunk
+/// appeared.
 pub fn group_md1_cards(values: &[String]) -> Vec<Vec<&str>> {
     let mut groups: Vec<(Option<u32>, Vec<&str>)> = Vec::new();
     for v in values {
@@ -343,31 +317,6 @@ pub fn group_md1_cards(values: &[String]) -> Vec<Vec<&str>> {
     groups.into_iter().map(|(_, v)| v).collect()
 }
 
-// How `decode_md1_card` derives the 4-byte `policy_id_stub` for ONE card, supplied as either a
-// single complete md1 string or the full set of its chunks.
-//
-// The stub is **FORM-AWARE** (matches the toolkit's `bundle_binding_stub`, #28):
-//
-// - a **keyed wallet-policy** md1 (`is_wallet_policy()`) → top 4 bytes of the
-//   policy's **WalletPolicyId** (`md_codec::compute_wallet_policy_id`, md SPEC
-//   v0.13 §5.3 canonical-expanded, encoder-divergence-free);
-// - a **keyless template** md1 (`!is_wallet_policy()`, e.g. a single-sig
-//   `--md1-form=template` bundle) → top 4 bytes of the key-stable
-//   **WalletDescriptorTemplateId** (`md_codec::compute_wallet_descriptor_template_id`,
-//   md SPEC §8.1, BIP-388 template-only identity).
-//
-// In both cases the stub is rooted on a canonical, encoder-divergence-free
-// identity — NOT the md1 bytecode hash, which is encoding-sensitive and would
-// not survive a re-encode of the same logical wallet. Discriminating on
-// `is_wallet_policy()` keeps a stub minted via `mk --from-md1` byte-for-byte
-// in agreement with the toolkit-emitted bundle card for the SAME md1 form
-// (audit I1, 2026-06-10; toolkit #28 `bundle --md1-form=template`).
-//
-// Chunked input goes through `md_codec::reassemble`, which verifies per-chunk
-// BCH, header consistency, index completeness, and the cross-chunk
-// content-id -- so a short or doctored set is refused here rather than
-// producing a stub from whatever chunks were present.
-
 /// The 65-byte identity md1 stores for a concrete key: 32-byte chain code
 /// followed by the 33-byte compressed public key (`TlvSection::pubkeys`).
 ///
@@ -381,16 +330,23 @@ pub fn xpub_identity_65(x: &Xpub) -> [u8; 65] {
     out
 }
 
-/// One `--from-md1` card, decoded once: its binding stub, plus the cosigner set
-/// it declares (`None` for a keyless template, which carries no keys).
+/// One `--from-md1` card, decoded once: a policy with a key in every place.
 pub struct Md1Card {
-    pub stub: [u8; 4],
-    pub cosigners: Option<Vec<[u8; 65]>>,
-    /// The keyed slots of a wallet policy (empty for a keyless template), in
-    /// `@N` order. Unlike `cosigners` this is kept for a SPARSE key list too:
-    /// a slot that holds a key states that key's origin even when other slots
-    /// are empty.
+    /// The tie of the wallet, or `None` when its first address cannot be
+    /// worked out from public keys.
+    pub tie: Option<[u8; 4]>,
+    /// The places of the policy, in `@N` order.
     pub keyed: Vec<KeyedSlot>,
+}
+
+impl Md1Card {
+    /// The policy in a message: with its tie, if it has one.
+    pub fn name(&self) -> String {
+        match &self.tie {
+            Some(tie) => format!("wallet policy with wallet tie {}", fmt_tie(tie)),
+            None => "wallet policy".to_string(),
+        }
+    }
 }
 
 /// One keyed `@N` slot of a wallet policy (FIX_mk_fe_keyed_policy 2.1).
@@ -401,7 +357,7 @@ pub struct KeyedSlot {
     /// origin is already replaced by the template's standard origin.
     pub origin: Vec<(bool, u32)>,
     /// True when the policy states no origin for this slot and `origin` is the
-    /// standard origin its policy id commits to.
+    /// standard origin its policy id uses.
     pub standard_filled: bool,
     /// The slot's master fingerprint, if the policy carries one.
     pub fingerprint: Option<[u8; 4]>,
@@ -410,84 +366,98 @@ pub struct KeyedSlot {
 }
 
 /// Decode ONE card -- a single complete md1 string, or the full set of its
-/// chunks -- into its stub and cosigner set.
+/// chunks -- into its tie and its keyed places. A policy card that lacks a key
+/// is refused with the text `missing_key` gives for the first such place.
 ///
 /// Chunked input goes through `md_codec::reassemble`, which verifies per-chunk
 /// BCH, header consistency, index completeness, and the cross-chunk content-id
-/// -- so a short or doctored set is refused here rather than producing a stub
-/// from whatever chunks were present.
-pub fn decode_md1_card(card: &[&str]) -> Result<Md1Card> {
+/// -- so a short or doctored set is refused here rather than giving a tie from
+/// whatever chunks were present.
+pub fn decode_md1_card(card: &[&str], missing_key: fn(u8) -> String) -> Result<Md1Card> {
     let descriptor = match card {
         [single] if md1_chunk_set_id(single).is_none() => md_codec::decode_md1_string(single)?,
         chunks => md_codec::reassemble(chunks)?,
     };
-    let id_bytes = if descriptor.is_wallet_policy() {
-        *md_codec::compute_wallet_policy_id(&descriptor)?.as_bytes()
-    } else {
-        *md_codec::compute_wallet_descriptor_template_id(&descriptor)?.as_bytes()
+    // A template has no keys, and a policy card can lack some: neither has a
+    // wallet yet, so there is no tie, and no other id takes its place.
+    let tie = match md_codec::compute_wallet_tie(&descriptor) {
+        Ok(tie) => Some(tie),
+        Err(md_codec::Error::WalletTieNoAddress) => None,
+        Err(md_codec::Error::WalletTieKeysMissing { idx }) => {
+            return Err(CliError::Invalid(missing_key(idx)));
+        }
+        Err(e) => return Err(e.into()),
     };
-    let mut stub = [0u8; 4];
-    stub.copy_from_slice(&id_bytes[..4]);
 
-    // The cosigner set, but ONLY when it is complete. `None` means "membership
-    // is not decidable from this card", not "the set is empty".
-    //
-    // `TlvSection::pubkeys` is SPARSE: a policy may carry keys for some `@N`
-    // and not others, and `md` emits such a card at exit 0. Treating a partial
-    // list as exhaustive refuses a legitimate cosigner whose slot simply is not
-    // filled in yet -- with a message asserting they are "not a cosigner",
-    // which is false. Refusing a valid mint is the expensive direction, and it
-    // pushes a careful operator onto `--policy-id-stub`, which is NOT
-    // membership-checked -- the very bypass this check exists to close.
-    //
-    // So: decidable iff every one of the descriptor's `n` placeholders has a
-    // key. Found by an independent review of this check's own fold (R7/B2,
-    // 2026-08-21).
-    let cosigners = descriptor
-        .tlv
-        .pubkeys
-        .as_ref()
-        .filter(|v| v.len() == descriptor.n as usize)
-        .map(|v| v.iter().map(|(_, k)| *k).collect());
-
-    // The keyed slots (2.1): an elided origin is the template's standard origin,
-    // the path `compute_wallet_policy_id` hashes for it. `canonical_origin` is
+    // An elided origin is the template's standard origin. `canonical_origin` is
     // None only where `expand_per_at_n` already refused; keep the empty path.
     let mut keyed = Vec::new();
-    if descriptor.is_wallet_policy() {
-        for e in md_codec::canonicalize::expand_per_at_n(&descriptor)? {
-            let Some(key) = e.xpub else { continue };
-            let standard_filled = e.origin_path.components.is_empty();
-            let path = if standard_filled {
-                md_codec::canonical_origin::canonical_origin(&descriptor.tree)
-                    .unwrap_or_else(|| e.origin_path.clone())
-            } else {
-                e.origin_path.clone()
-            };
-            keyed.push(KeyedSlot {
-                idx: e.idx,
-                origin: path
-                    .components
-                    .iter()
-                    .map(|c| (c.hardened, c.value))
-                    .collect(),
-                standard_filled,
-                fingerprint: e.fingerprint,
-                key,
-            });
-        }
+    for e in md_codec::canonicalize::expand_per_at_n(&descriptor)? {
+        let Some(key) = e.xpub else { continue };
+        let standard_filled = e.origin_path.components.is_empty();
+        let path = if standard_filled {
+            md_codec::canonical_origin::canonical_origin(&descriptor.tree)
+                .unwrap_or_else(|| e.origin_path.clone())
+        } else {
+            e.origin_path.clone()
+        };
+        keyed.push(KeyedSlot {
+            idx: e.idx,
+            origin: path
+                .components
+                .iter()
+                .map(|c| (c.hardened, c.value))
+                .collect(),
+            standard_filled,
+            fingerprint: e.fingerprint,
+            key,
+        });
     }
 
-    Ok(Md1Card {
-        stub,
-        cosigners,
-        keyed,
-    })
+    Ok(Md1Card { tie, keyed })
 }
 
-/// Format `policy_id_stub` bytes as 8 lowercase hex chars.
-pub fn fmt_stub(stub: &[u8; 4]) -> String {
-    hex::encode(stub)
+/// The policy cards among `--from-md1` strings: display separators stripped,
+/// every version checked first, then one card per chunk set.
+pub fn read_policies(from_md1: &[String], missing_key: fn(u8) -> String) -> Result<Vec<Md1Card>> {
+    // A string given twice is the same policy card given twice.
+    let mut strings: Vec<String> = Vec::with_capacity(from_md1.len());
+    for s in from_md1 {
+        let s = crate::format::strip_display_separators(s);
+        if !strings.contains(&s) {
+            strings.push(s);
+        }
+    }
+    refuse_unread_md1_version(&strings)?;
+    group_md1_cards(&strings)
+        .iter()
+        .map(|card| decode_md1_card(card, missing_key))
+        .collect()
+}
+
+/// A tie as 8 lowercase hex chars.
+pub fn fmt_tie(tie: &[u8; 4]) -> String {
+    hex::encode(tie)
+}
+
+/// Ties joined with `, `.
+pub fn fmt_ties<'a>(ties: impl IntoIterator<Item = &'a [u8; 4]>) -> String {
+    let ties: Vec<String> = ties.into_iter().map(fmt_tie).collect();
+    ties.join(", ")
+}
+
+/// The `wallet_ties` of a card as `mk decode` and `mk inspect` print them.
+pub fn wallet_ties_text(card: &mk_codec::KeyCard) -> String {
+    if card.wallet_ties.is_empty() {
+        "none (the card names no wallet)".to_string()
+    } else {
+        fmt_ties(&card.wallet_ties)
+    }
+}
+
+/// The `wallet_ties` of a card in `--json`: empty when it names no wallet.
+pub fn wallet_ties_json(card: &mk_codec::KeyCard) -> Vec<String> {
+    card.wallet_ties.iter().map(fmt_tie).collect()
 }
 
 /// Format a `Fingerprint` as 8 lowercase hex chars.

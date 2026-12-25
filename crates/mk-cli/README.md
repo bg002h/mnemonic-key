@@ -19,22 +19,35 @@ mk --help
 newest release there is 0.12.1, and cargo installs it without a warning. The [constellation installer](https://github.com/bg002h/mnemonic-toolkit)
 installs the current release binary instead.
 
+## The wallets a key card names
+
+A key card may name the wallets its key serves, by a 4-byte wallet tie each.
+`mk encode` asks for the choice:
+
+- `--from-md1` / `--from-md1-set`: a policy card (md1) that holds every key of
+  the wallet. `mk` works the tie out and checks that the key and its origin are
+  that wallet's.
+- `--tie HEX`: the tie as another tool printed it. It is not checked against
+  the policy.
+- `--untied`: a shorter card that names no wallet.
+
+A policy card that lacks a key names no wallet yet and is refused.
+
 ## What `mk verify --from-md1` checks
 
-Provide each chunk of every policy. A key missing from a complete list,
-this key repeated in two slots, or a conflicting path or shared master
-fingerprint returns a mismatch (exit 1). A keyless or partial list without
-this key permits only a stub comparison.
+Provide each chunk of every policy, or its file with `--from-md1-set`. Every
+policy card must hold all keys of its wallet (else exit 2). The card's key and
+its origin are compared with the policy, and each policy's tie must be on the
+card; a difference is a mismatch (exit 1). A card that names no wallet passes
+when its key and path are the policy's, and `mk` says that only they were
+compared.
 
 Successful `--json` output includes `membership` in policy input order, one
-object per policy, e.g. `{"policy_id_stub":"559e64b2","result":"stub_only"}`.
-`checked` means this key matched one listed slot and passed the applicable
-origin checks. It does not prove the wallet is complete or the holder can
-sign. `stub_only` means membership is unknown even if `ok` is true.
-A bare `--policy-id-stub` creates no entry. The field is absent without
-`--from-md1`. Treat a missing result as unknown.
-
-`--policy-id-stub` is not checked against the policy: unlike `--from-md1`, it does not verify that the key is one of the card's cosigners or that its origin agrees.
+object per policy, e.g. `{"wallet_tie":"7cb27ebf","result":"checked"}`.
+`checked` means the key is the policy's and the card names that wallet;
+`key_only` means the key is the policy's and the card names no wallet. Neither
+proves that the holder can sign. A bare `--tie` creates no entry. The field is
+absent without a policy. Treat a missing result as unknown.
 
 ## License
 

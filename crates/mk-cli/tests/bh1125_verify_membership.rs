@@ -1,17 +1,14 @@
 //! Bug hunt 2026-11-25, mk#2 — `mk verify --from-md1` said "inputs match" for
 //! a key that is not a cosigner of the keyed policy it was given.
 //!
-//! `verify` compared only the 4-byte stub, so a card minted with a bare
-//! `--policy-id-stub` for an unrelated xpub (or with a contradictory origin)
-//! verified OK against the full keyed policy, while `mk encode` refuses the
-//! same pair. Now, against a `--from-md1` policy:
+//! `verify` compared only 4 bytes, so a card made with a bare `--tie` for an
+//! unrelated xpub (or with a contradictory origin) verified OK against the full
+//! policy, while `mk encode` refuses the same pair. Now, against a policy card:
 //!
-//! - a COMPLETE key list that does not hold the card's key -> exit 1;
-//! - a slot holding the card's key whose origin path or master fingerprint
-//!   contradicts the card -> exit 1;
-//! - a keyless template, or a partial key list that does not hold the key:
-//!   membership cannot be decided, so only the stub is compared, as before,
-//!   and a stderr note says so (a partial list is never proof either way).
+//! - a key that is not the policy's -> exit 1;
+//! - a place that holds the card's key, and whose origin path or master
+//!   fingerprint contradicts the card -> exit 1;
+//! - a policy card that lacks a key (a template, a partial list) -> exit 2.
 //!
 //! Public keys only. Fixtures as in `bh1119_keyed_policy.rs`.
 
@@ -23,9 +20,9 @@ const X0: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZY
 const X1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk";
 const X2: &str = "xpub6EGx8sPr9FxPPE1rbZazhqWwpMXA3Hf5DYKtZbL7c4BSddzmQktp96UaTvecEkoCZysuaj79GMCFZYT1KKk7Ph2M3Kf5g8B82KZ8TZ9SKQR";
 const V2_84_MAIN: &str = "xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a";
-/// Keyless `wpkh` template, stub 559e64b2.
+/// Keyless `wpkh` template.
 const TPL: &str = "md1pqqgqpssfl2l33x0yhyr7";
-/// Keyed `wsh(multi(2,@0,@1))`, stub 38bd7cec: @0 `[73c5da0a/48'/0'/0'/2']X0`,
+/// Keyed `wsh(multi(2,@0,@1))`, tie 7d0c6b00: @0 `[73c5da0a/48'/0'/0'/2']X0`,
 /// @1 `[aabbccdd/48'/0'/0'/2']X1`. Complete key list.
 const A: [&str; 4] = [
     "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
@@ -33,14 +30,20 @@ const A: [&str; 4] = [
     "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
     "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
 ];
-/// Sparse keyed policy, stub 3a7f6520: @0 `[73c5da0a]X0`, @1 unkeyed.
+/// Sparse keyed policy: @0 `[73c5da0a]X0`, @1 unkeyed.
 const SPARSE: [&str; 3] = [
     "md1phfdfqsqypfdsssj5qqcyxppgtgfeutks2z4qjhwsv0jskp2rsalste8t7q4ug6lc9",
     "md1phfdfqsxu5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7cflapwe20dhlce",
     "md1phfdfqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72gmypvsn5w37vsc",
 ];
 
-const UNDECIDED: &str = "only its stub was compared";
+/// `wsh(multi(1,@0,@1))` with the same keys, tie 89b85338.
+const B: [&str; 4] = [
+    "md1pjvmdscqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859aw0uzh722zsaq",
+    "md1pjvmdscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f5eslcwfu7pqlw",
+    "md1pjvmdsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7suncjqjwu4trnqyx",
+    "md1pjvmdscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqq3f5tmck3hlna",
+];
 
 fn mk() -> Command {
     Command::cargo_bin("mk").expect("mk binary")
@@ -55,13 +58,13 @@ fn desc(o: &Output) -> String {
     )
 }
 
-/// Mint a card with a BARE stub (not membership-checked), into a temp file.
-fn stub_card(
+/// Mint a card with a BARE tie (not membership-checked), into a temp file.
+fn tied_card(
     dir: &tempfile::TempDir,
     xpub: &str,
     path: &str,
     fp: Option<&str>,
-    stub: &str,
+    tie: &str,
 ) -> String {
     let mut args = vec![
         "encode",
@@ -69,8 +72,8 @@ fn stub_card(
         xpub,
         "--origin-path",
         path,
-        "--policy-id-stub",
-        stub,
+        "--tie",
+        tie,
     ];
     match fp {
         Some(fp) => args.extend(["--origin-fingerprint", fp]),
@@ -104,13 +107,13 @@ fn verify(card: &str, md1: &[&str], json: bool) -> Output {
 #[test]
 fn non_cosigner_against_complete_keyed_policy_fails() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X2, "m/48'/0'/2'/2'", Some("73c5da0a"), "38bd7cec");
+    let card = tied_card(&d, X2, "m/48'/0'/2'/2'", Some("73c5da0a"), "7d0c6b00");
     let o = verify(&card, &A, false);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     assert!(o.stdout.is_empty(), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("not a cosigner"), "{}", desc(&o));
-    assert!(err.contains("38bd7cec"), "{}", desc(&o));
+    assert!(err.contains("7d0c6b00"), "{}", desc(&o));
 
     let o = verify(&card, &A, true);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
@@ -123,18 +126,17 @@ fn non_cosigner_against_complete_keyed_policy_fails() {
 fn cosigner_at_its_policy_origin_passes() {
     let d = tempfile::tempdir().unwrap();
     for (x, fp) in [(X0, Some("73c5da0a")), (X1, Some("aabbccdd")), (X0, None)] {
-        let card = stub_card(&d, x, "m/48'/0'/0'/2'", fp, "38bd7cec");
+        let card = tied_card(&d, x, "m/48'/0'/0'/2'", fp, "7d0c6b00");
         let o = verify(&card, &A, false);
         assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
         assert!(String::from_utf8_lossy(&o.stdout).starts_with("OK:"));
-        assert!(!String::from_utf8_lossy(&o.stderr).contains(UNDECIDED));
     }
 }
 
 #[test]
 fn cosigner_with_contradicting_path_fails() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "38bd7cec");
+    let card = tied_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "7d0c6b00");
     let o = verify(&card, &A, false);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
@@ -145,7 +147,7 @@ fn cosigner_with_contradicting_path_fails() {
 #[test]
 fn cosigner_with_contradicting_fingerprint_fails() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X0, "m/48'/0'/0'/2'", Some("deadbeef"), "38bd7cec");
+    let card = tied_card(&d, X0, "m/48'/0'/0'/2'", Some("deadbeef"), "7d0c6b00");
     let o = verify(&card, &A, false);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);
@@ -153,57 +155,39 @@ fn cosigner_with_contradicting_fingerprint_fails() {
     assert!(err.contains("73c5da0a"), "{}", desc(&o));
 }
 
-/// A keyless template carries no keys: stub-only, as before, and said so.
+/// A policy card without every key: nothing is compared (exit 2), whether or
+/// not one of its filled places holds the card's key.
 #[test]
-fn keyless_template_is_stub_only_and_says_so() {
+fn policy_card_without_every_key_is_refused() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, V2_84_MAIN, "m/84'/0'/0'", Some("73c5da0a"), "559e64b2");
-    let o = verify(&card, &[TPL], false);
-    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-    assert!(
-        String::from_utf8_lossy(&o.stderr).contains(UNDECIDED),
-        "{}",
-        desc(&o)
-    );
-    assert!(
-        String::from_utf8_lossy(&o.stderr).contains("559e64b2"),
-        "{}",
-        desc(&o)
-    );
+    let p = "m/48'/0'/0'/2'";
+    for (x, path, md1, place) in [
+        (V2_84_MAIN, "m/84'/0'/0'", [TPL].as_slice(), 0),
+        (X0, p, SPARSE.as_slice(), 1),
+        (X1, p, SPARSE.as_slice(), 1),
+    ] {
+        let card = tied_card(&d, x, path, Some("73c5da0a"), "7d0c6b00");
+        let o = verify(&card, md1, false);
+        assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
+        assert_eq!(
+            String::from_utf8_lossy(&o.stderr),
+            format!(
+                "error: the policy card holds no key for @{place}; one key card cannot be compared with it. Give all key cards to md descriptor\n"
+            )
+        );
+        assert!(o.stdout.is_empty(), "{}", desc(&o));
+    }
 }
 
-/// A partial key list is never proof: a key outside its filled slots is
-/// neither refused nor claimed, only noted. A key IN a filled slot is
-/// checked against that slot.
+/// The tie comparison still comes first.
 #[test]
-fn sparse_policy_never_claims_membership() {
+fn tie_mismatch_comes_first() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X1, "m/48'/0'/0'/2'", Some("aabbccdd"), "3a7f6520");
-    let o = verify(&card, &SPARSE, false);
-    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-    let err = String::from_utf8_lossy(&o.stderr);
-    assert!(err.contains(UNDECIDED), "{}", desc(&o));
-    assert!(err.contains("3a7f6520"), "{}", desc(&o));
-
-    let card = stub_card(&d, X0, "m/48'/0'/0'/2'", Some("73c5da0a"), "3a7f6520");
-    let o = verify(&card, &SPARSE, false);
-    assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-    assert!(
-        !String::from_utf8_lossy(&o.stderr).contains(UNDECIDED),
-        "{}",
-        desc(&o)
-    );
-}
-
-/// The stub comparison still comes first and is unchanged.
-#[test]
-fn stub_mismatch_unchanged() {
-    let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X0, "m/48'/0'/0'/2'", Some("73c5da0a"), "deadbeef");
+    let card = tied_card(&d, X0, "m/48'/0'/0'/2'", Some("73c5da0a"), "deadbeef");
     let o = verify(&card, &A, false);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     assert!(
-        String::from_utf8_lossy(&o.stderr).contains("policy_id_stubs"),
+        String::from_utf8_lossy(&o.stderr).contains("wallet_ties"),
         "{}",
         desc(&o)
     );
@@ -217,111 +201,43 @@ const ELIDED: [&str; 4] = [
     "md1p6exgqcwq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3sxfhltklhr5l70",
 ];
 
-// JSON readers must distinguish the scope of the check, without relying on stderr.
+/// `membership` has a row per policy, in the order given, and none for a bare
+/// `--tie`. The results are held by `wallet_tie.rs`.
 #[test]
-fn membership_json_distinguishes_checked_and_stub_only() {
+fn membership_json_preserves_policy_order_ignoring_bare_ties() {
     let d = tempfile::tempdir().unwrap();
-    for (xpub, path, fp, policy, stub, result) in [
-        (
-            X0,
-            "m/48'/0'/0'/2'",
-            "73c5da0a",
-            A.as_slice(),
-            "38bd7cec",
-            "checked",
-        ),
-        (
-            X0,
-            "m/48'/0'/0'/2'",
-            "73c5da0a",
-            SPARSE.as_slice(),
-            "3a7f6520",
-            "checked",
-        ),
-        (
-            X1,
-            "m/48'/0'/0'/2'",
-            "aabbccdd",
-            SPARSE.as_slice(),
-            "3a7f6520",
-            "stub_only",
-        ),
-        (
-            V2_84_MAIN,
-            "m/84'/0'/0'",
-            "73c5da0a",
-            [TPL].as_slice(),
-            "559e64b2",
-            "stub_only",
-        ),
-    ] {
-        let card = stub_card(&d, xpub, path, Some(fp), stub);
-        let o = verify(&card, policy, true);
-        assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-        let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-        assert_eq!(v["schema_version"], 1);
-        assert_eq!(v["ok"], true);
-        assert_eq!(
-            v["membership"],
-            serde_json::json!([{"policy_id_stub":stub, "result":result}])
-        );
-        assert_eq!(
-            String::from_utf8_lossy(&o.stderr).contains(UNDECIDED),
-            result == "stub_only"
-        );
-
-        let o = mk()
-            .args(["verify", "--in", &card, "--json", "--policy-id-stub", stub])
-            .output()
-            .unwrap();
-        assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-        let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-        assert!(v.get("membership").is_none());
-    }
-}
-
-#[test]
-fn membership_json_preserves_policy_order_ignoring_bare_stubs() {
+    let p = "m/48'/0'/0'/2'";
+    let card = tied_card(&d, X0, p, Some("73c5da0a"), "7d0c6b00");
     let o = mk()
-        .args([
-            "encode",
-            "--xpub",
-            X0,
-            "--origin-path",
-            "m/48'/0'/0'/2'",
-            "--origin-fingerprint",
-            "73c5da0a",
-            "--policy-id-stub",
-            "38bd7cec",
-            "--policy-id-stub",
-            "deadbeef",
-            "--policy-id-stub",
-            "559e64b2",
-        ])
+        .args(["verify", "--in", &card, "--json", "--tie", "7d0c6b00"])
         .output()
         .unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert!(v.get("membership").is_none());
+
+    // `B` is `A` with threshold 1: another wallet.
+    let mut encode = mk();
+    encode.args(["encode", "--xpub", X0, "--origin-path", p]);
+    encode.args(["--privacy-preserving", "--tie", "deadbeef"]);
+    let mut sources = Vec::new();
+    for c in B.iter().chain(&A) {
+        sources.extend(["--from-md1", c]);
+    }
+    let o = encode.args(&sources).output().unwrap();
     assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
-    let d = tempfile::tempdir().unwrap();
-    let file = d.path().join("card");
+    let file = d.path().join("both");
     std::fs::write(&file, o.stdout).unwrap();
     let mut cmd = mk();
-    cmd.args(["verify", "--json", "--in"]).arg(file).args([
-        "--policy-id-stub",
-        "deadbeef",
-        "--from-md1",
-        TPL,
-    ]);
-    for c in A {
-        cmd.args(["--from-md1", c]);
-    }
+    cmd.args(["verify", "--json", "--in"]).arg(file);
+    cmd.args(["--tie", "deadbeef"]).args(&sources);
     let o = cmd.output().unwrap();
     assert_eq!(o.status.code(), Some(0), "{}", desc(&o));
     let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
     assert_eq!(
         v["membership"],
         serde_json::json!([
-            {"policy_id_stub":"559e64b2","result":"stub_only"},
-            {"policy_id_stub":"38bd7cec","result":"checked"}
+            {"wallet_tie": "89b85338", "result": "checked"},
+            {"wallet_tie": "7d0c6b00", "result": "checked"}
         ])
     );
 }
@@ -329,7 +245,7 @@ fn membership_json_preserves_policy_order_ignoring_bare_stubs() {
 #[test]
 fn verify_missing_origin_preserves_mismatch_and_explains_recovery() {
     let d = tempfile::tempdir().unwrap();
-    let card = stub_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "38bd7cec");
+    let card = tied_card(&d, X0, "m/48'/0'/9'/2'", Some("73c5da0a"), "7d0c6b00");
     let o = verify(&card, &ELIDED, false);
     assert_eq!(o.status.code(), Some(1), "{}", desc(&o));
     let err = String::from_utf8_lossy(&o.stderr);

@@ -99,7 +99,7 @@ fn run(dir: &std::path::Path, args: &[&str], stdin: Option<&str>) -> Output {
 
 fn keys(dir: &std::path::Path, flag: &str, file: &str, body: &str, json: bool) -> Output {
     std::fs::write(dir.join(file), body).unwrap();
-    let mut a = vec!["encode", flag, file, "--policy-id-stub", "deadbeef"];
+    let mut a = vec!["encode", flag, file, "--tie", "deadbeef"];
     if json {
         a.push("--json");
     }
@@ -123,13 +123,6 @@ fn set(dir: &std::path::Path, file: &str, body: &str) -> Output {
         ],
         None,
     )
-}
-
-fn want_set(dir: &std::path::Path) -> Vec<u8> {
-    let o = set(dir, "s_plain.txt", &format!("{A}{LF}{B}{LF}"));
-    assert_eq!(o.status.code(), Some(0));
-    assert!(!o.stdout.is_empty());
-    o.stdout
 }
 
 fn chunk(dir: &std::path::Path, file: &str, body: &str) -> Output {
@@ -225,7 +218,7 @@ fn fa_i3_keys_stdin_bare_cr_after_comment_refused() {
     let d = d.path();
     let o = run(
         d,
-        &["encode", "--keys", "-", "--policy-id-stub", "deadbeef"],
+        &["encode", "--keys", "-", "--tie", "deadbeef"],
         Some(&format!("{} # first{CR}{}{LF}", r0(), r1())),
     );
     refused(&o, &kcr("--keys", "<stdin>", 1));
@@ -288,16 +281,6 @@ fn fa_i3_keys_line_separator_after_comment_refused() {
         &o,
         &klb("--keys", "k_ls_comment.txt", 1, "line separator (U+2028)"),
     );
-}
-
-#[test]
-fn fa_i4_md1_set_leading_bom_normalised() {
-    let d = td();
-    let d = d.path();
-    let want = want_set(d);
-    let o = set(d, "s_bom.txt", &format!("{BOM}{A}{LF}{B}{LF}"));
-    assert_eq!(o.status.code(), Some(0));
-    assert_eq!(o.stdout, want);
 }
 
 #[test]
@@ -429,10 +412,11 @@ fn fa_control_keys_cr_only_text_unchanged() {
 fn fa_control_md1_set_crlf_equals_lf() {
     let d = td();
     let d = d.path();
-    let want = want_set(d);
-    let o = set(d, "s_crlf.txt", &format!("{A}{CR}{LF}{B}{CR}{LF}"));
+    let want = chunk(d, "c_plain.txt", &format!("{}{LF}", KA.join(LF)));
+    assert_eq!(want.status.code(), Some(0));
+    let o = chunk(d, "c_crlf.txt", &format!("{}{CR}{LF}", KA.join("\r\n")));
     assert_eq!(o.status.code(), Some(0));
-    assert_eq!(o.stdout, want);
+    assert_eq!(o.stdout, want.stdout);
 }
 
 /// mk-line-break-arms-untested: every character of the `Break` arms is refused

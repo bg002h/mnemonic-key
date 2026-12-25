@@ -126,7 +126,7 @@ fn child_xpub_roundtrips_through_encode() {
             child,
             "--origin-path",
             "m/84'/0'/0'/0/5",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -168,7 +168,7 @@ fn derive_warns_for_either_coin_type_mismatch_without_changing_output() {
                 "--origin-path",
                 &path,
                 "--privacy-preserving",
-                "--policy-id-stub",
+                "--tie",
                 "deadbeef",
             ])
             .output()

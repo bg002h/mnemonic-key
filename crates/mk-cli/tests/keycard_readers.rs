@@ -4,17 +4,17 @@ use assert_cmd::cargo::CommandCargoExt;
 use std::process::{Command, Output};
 
 const LEGACY_D1: [&str; 2] = [
-    "mk1qpkg6wpqqsqaatd7al02m0h0lcqsqpp4sl8h28nkaq2rw39uktvh6uenflm3rxqw9jllmjktc059yn75stew08xve94t2q3eze2hn68kjszz",
-    "mk1qpkg6wppqgx00lerqaq42pmr6f79l0erqcejj2g8umwpudmkpn4h093lwzzehv35azeqll55lad4xzcy4",
+    "mk1ppx85tpqpcqaatd7al02m0h0lcqsqpp4sl8h28nkaq2rw39uktvh6uenflm3rxqw9jllmjktc059yn75stew08xve94t28j5lwtdxfrv9s8v",
+    "mk1ppx85tppqgx00lerqaq42pmr6f79l0erqcejj2g8umwpudmkpn4h093lwzzekv0gh68qj5srwxcn63f4y",
 ];
 const D1_TPUB: &str = "tpubD984EkAGpvBEL17UyUznoEtTRFfVULe1D6QeTARexMtG9Xvjsqo3cV2EuNcnQmAoodvTVoiLC1W8k4tF8zmrPwM8EuEK2KyvuhnYhYurri4";
 const LEGACY_I8: [&str; 2] = [
-    "mk1qpeffzpqqqqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8u5yagl2mw0p43h3j",
-    "mk1qpeffzppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3jjj9mtsugd0x98xyvntv",
+    "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
+    "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
 ];
 const SENTINEL_ZERO: [&str; 2] = [
-    "mk1qp2enrpqqsqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqy8h8vagvc68yhng5",
-    "mk1qp2enrpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7v9ve3hu53hjkuceu46e8y",
+    "mk1pp6cdmpqpcqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyykc9dvyxsdh234v",
+    "mk1pp6cdmpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vdvxac7yrvsvm4xklw0jj",
 ];
 const D1_DISPLAY: &str = "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master";
 const I8_DISPLAY: &str =
@@ -156,7 +156,7 @@ fn kv_cli_encode_depth1_false_fp_refused_guard() {
         "m/0",
         "--origin-fingerprint",
         "deadbeef",
-        "--policy-id-stub",
+        "--tie",
         "deadbeef",
     ]);
     assert_eq!(o.status.code(), Some(2), "stdout: {}", s(&o.stdout));

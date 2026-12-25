@@ -39,7 +39,7 @@ fn make_card() -> Vec<String> {
             V2_84_MAIN,
             "--origin-path",
             "m/84h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -67,7 +67,7 @@ fn run_encode_decode(xpub_arg: &str) -> (std::process::Output, mk_codec::KeyCard
             xpub_arg,
             "--origin-path",
             "m/84h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
             // mstring-grouping P3: these stdout lines go straight to mk_codec::decode
@@ -126,7 +126,7 @@ fn encode_zpub_path_mismatch_refuses() {
             &zpub,
             "--origin-path",
             "m/49h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -161,7 +161,7 @@ fn encode_zpub_multisig_match() {
             &zpub_multisig,
             "--origin-path",
             "m/48h/0h/0h/2h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -192,7 +192,7 @@ fn encode_zpub_multisig_index_mismatch() {
             &zpub_multisig,
             "--origin-path",
             "m/48h/0h/0h/1h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -222,7 +222,7 @@ fn encode_canonical_xpub_no_note() {
             V2_84_MAIN,
             "--origin-path",
             "m/84h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])
@@ -310,7 +310,7 @@ fn encode_emits_both_slip132_note_and_watchonly_advisory() {
             &zpub,
             "--origin-path",
             "m/84h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])

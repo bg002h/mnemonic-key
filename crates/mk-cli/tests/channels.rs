@@ -20,7 +20,7 @@ use std::process::Command;
 use assert_cmd::cargo::CommandCargoExt;
 
 const XPUB: &str = "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc";
-const STUB: &str = "11223344";
+const TIE: &str = "11223344";
 
 /// A SINGLE-SIG account xpub, needed because `mk address` refuses a BIP-48
 /// multisig-cosigner origin outright ("single-key addresses would not match the
@@ -53,8 +53,8 @@ fn card_args(xpub: &str, path: &str) -> Vec<String> {
         "aabbccdd",
         "--origin-path",
         path,
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ]
     .iter()
     .map(|s| s.to_string())
@@ -229,7 +229,7 @@ fn in_on_encode_equals_keys() {
                 "encode",
                 "--keys",
                 kf.to_str().unwrap(),
-                "--policy-id-stub",
+                "--tie",
                 BATCH_STUB,
             ])
             .output()
@@ -237,13 +237,7 @@ fn in_on_encode_equals_keys() {
     );
     let via_in = stdout_of(
         &mk()
-            .args([
-                "encode",
-                "--in",
-                kf.to_str().unwrap(),
-                "--policy-id-stub",
-                BATCH_STUB,
-            ])
+            .args(["encode", "--in", kf.to_str().unwrap(), "--tie", BATCH_STUB])
             .output()
             .unwrap(),
     );
@@ -266,7 +260,7 @@ fn in_and_keys_together_are_refused_naming_both() {
             kf.to_str().unwrap(),
             "--keys",
             kf.to_str().unwrap(),
-            "--policy-id-stub",
+            "--tie",
             BATCH_STUB,
         ])
         .output()
@@ -291,7 +285,7 @@ fn in_errors_name_in_not_keys() {
             "encode",
             "--in",
             "/nonexistent/keys/file",
-            "--policy-id-stub",
+            "--tie",
             BATCH_STUB,
         ])
         .output()

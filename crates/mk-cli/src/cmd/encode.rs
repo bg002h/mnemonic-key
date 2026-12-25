@@ -1,6 +1,9 @@
 //! `mk encode` — produce one or more mk1 strings from xpub + origin metadata.
 //!
-//! Realizes SPEC §3.3 (Policy ID stub format) from the v0.2 plan.
+//! Which wallet a card names is SPEC §3.3 (the wallet tie); the flags and their
+//! texts are `SPEC_mk1_optional_wallet_tie_v0_4` §4.1.
+
+use std::collections::BTreeSet;
 
 use bitcoin::bip32::{
     DerivationPath as DerivationPath2, Fingerprint as Fingerprint2, Xpub as Xpub2,
@@ -11,9 +14,8 @@ use mk_codec::string_layer::header::MAX_CHUNK_SET_ID;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, decode_md1_card, fmt_fingerprint, fmt_stub, group_md1_cards,
-    parse_derivation_path, parse_fingerprint, parse_stub_hex, parse_xpub_normalized,
-    set_code_variant,
+    chunk_set_id_comparison, fmt_fingerprint, fmt_ties, parse_derivation_path, parse_fingerprint,
+    parse_tie_hex, parse_xpub_normalized, read_policies, set_code_variant,
 };
 use crate::error::{CliError, Result};
 
@@ -40,7 +42,7 @@ pub struct EncodeArgs {
     /// Each record is BIP-380 origin notation on its own line --
     /// `[fingerprint/path]xpub` -- so a key cannot be separated from the origin
     /// it was derived at. Blank lines and `#` comments are ignored. Every card
-    /// receives the same `--policy-id-stub`/`--from-md1` binding.
+    /// names the same wallets (`--tie`, `--from-md1`, `--from-md1-set`), or none (`--untied`).
     #[arg(long, value_name = "FILE")]
     pub keys: Option<String>,
 
@@ -64,26 +66,28 @@ pub struct EncodeArgs {
     #[arg(long = "out", value_name = "FILE")]
     pub out_file: Option<String>,
 
-    /// Repeatable. Each value is 8 lowercase hex chars (4 bytes).
+    /// Repeatable. A wallet that the card names, by its tie: 8 hex chars, as `mr create` prints it. It is not
+    /// checked against the key. One of `--tie`, `--from-md1`, `--from-md1-set` or `--untied` is needed.
     #[arg(long)]
-    pub policy_id_stub: Vec<String>,
+    pub tie: Vec<String>,
 
-    /// Repeatable. Each value is an md1 string; the stub is derived per SPEC §3.3.
+    /// Make a shorter card that names no wallet. Nothing on it will show if it is mixed up with a card of another wallet of the same kind.
+    /// Not together with `--tie`, `--from-md1` or `--from-md1-set`.
+    #[arg(long)]
+    pub untied: bool,
+
+    /// Repeatable. Each value is an md1 string of a policy card that holds every key; the card names its wallet.
     #[arg(long)]
     pub from_md1: Vec<String>,
 
     /// Repeatable. Read md1 strings from FILE -- what `md encode --out` writes
-    /// -- and bind their stubs exactly as repeated `--from-md1` does. `-` reads stdin; a file named `-` is `./-`. SPEC §10.
+    /// -- and name their wallets exactly as repeated `--from-md1` does. `-` reads stdin; a file named `-` is `./-`. SPEC §10.
     ///
     /// Every line that is not an md1 string is SKIPPED, so a file carrying
     /// `md encode`'s `chunk-set-id:` header, blank lines or `#` comments works,
     /// and so will one written after that header moves to stderr. Display
     /// separators are stripped, so a grouped file works too. A file containing
-    /// no md1 string at all is refused rather than bound as nothing.
-    ///
-    /// Stubs bind in flag order -- `--policy-id-stub`, then `--from-md1`, then
-    /// `--from-md1-set` -- not in argv order. Stub order is on the wire, so
-    /// mixing the channels in a different sequence mints a different card.
+    /// no md1 string at all is refused.
     #[arg(long, value_name = "FILE")]
     pub from_md1_set: Vec<String>,
 
@@ -214,9 +218,21 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
 
     // Exit-code spec R2: every check on the command line alone (64) runs
     // before any input is read or any output refused.
-    if args.policy_id_stub.is_empty() && args.from_md1.is_empty() && args.from_md1_set.is_empty() {
+    let ties_given =
+        !(args.tie.is_empty() && args.from_md1.is_empty() && args.from_md1_set.is_empty());
+    if args.untied && ties_given {
         return Err(CliError::UsageError(
-            "at least one of --policy-id-stub or --from-md1 is required".into(),
+            "--untied makes a card that names no wallet; leave out --tie, --from-md1 and \
+             --from-md1-set"
+                .into(),
+        ));
+    }
+    if !args.untied && !ties_given {
+        return Err(CliError::UsageError(
+            "say which wallet the card names: --from-md1 or --from-md1-set with the policy card \
+             that holds every key, or --tie as mr create printed it for this plate; or --untied \
+             for a shorter card that names none"
+                .into(),
         ));
     }
     if key_source.is_none() {
@@ -241,25 +257,13 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // places (the key source, then each --from-md1-set) are refused before the
     // same-file guard, as mk's usage errors come before its refusals.
     {
-        let n_sets = args.from_md1_set.len();
         let mut places: Vec<String> = Vec::new();
         if let Some((value, flag)) = key_source {
             if value == "-" {
                 places.push(flag.to_string());
             }
         }
-        for (k, p) in args.from_md1_set.iter().enumerate() {
-            if p == "-" {
-                places.push(if n_sets == 1 {
-                    "--from-md1-set".to_string()
-                } else {
-                    format!(
-                        "the {} --from-md1-set",
-                        crate::stdio_contract::ordinal(k + 1)
-                    )
-                });
-            }
-        }
+        places.extend(md1_set_stdin_places(&args.from_md1_set));
         if let [a, b, ..] = places.as_slice() {
             return Err(crate::stdio_contract::j2_error(a, b));
         }
@@ -271,68 +275,38 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
         return Ok(code);
     }
 
-    let mut stubs: Vec<[u8; 4]> = Vec::new();
-    for s in &args.policy_id_stub {
-        stubs.push(parse_stub_hex(s)?);
+    // The wallets the card names, each once and in ascending order, whichever
+    // sources gave them.
+    let mut ties: BTreeSet<[u8; 4]> = BTreeSet::new();
+    for s in &args.tie {
+        let tie = parse_tie_hex(s)?;
+        if tie == [0; 4] {
+            return Err(CliError::Invalid(
+                "--tie 00000000 names no wallet; use --untied".into(),
+            ));
+        }
+        ties.insert(tie);
     }
     // One card per POLICY, not one per string: a keyed wallet policy always
-    // arrives as a chunk set, so the values are grouped by chunk-set id first
-    // and each GROUP contributes one stub.
-    // Each GROUP is one policy card and contributes one stub. The cosigner set
-    // is kept alongside so the keys being stamped can be checked against the
-    // policy they claim membership in, below.
-    // `md` prints md1 in display-grouped form by default, and `mk`'s own mk1
-    // intake already strips those separators -- so a copy-pasted md1 string was
-    // refused by the one flag that exists to consume it. Normalize first
-    // (R1, 2026-08-21).
-    let mut from_md1: Vec<String> = args
-        .from_md1
-        .iter()
-        .map(|s| crate::format::strip_display_separators(s))
-        .collect();
-    // SPEC §10: `--from-md1-set FILE` is the repeated flag, read from what
-    // `md encode` wrote. Files append in the order they were given, AFTER any
-    // `--from-md1` values -- flag order, not argv order, which is the rule
-    // `--policy-id-stub`-before-`--from-md1` already followed. Stub order is on
-    // the wire, so this is pinned by a test rather than left to clap.
-    let n_sets = args.from_md1_set.len();
-    for (k, path) in args.from_md1_set.iter().enumerate() {
-        let name = if path == "-" {
-            "stdin".to_string()
-        } else {
-            md1_set_name(k, n_sets)
-        };
-        from_md1.extend(read_md1_set(path, &name)?);
-    }
-
-    let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
-    crate::cmd::refuse_unread_md1_version(&from_md1)?;
-    for card in group_md1_cards(&from_md1) {
-        let decoded = decode_md1_card(&card)?;
-        stubs.push(decoded.stub);
-        policies.push(decoded);
-    }
-    // The R2 check above already refused a command line with no stub source;
-    // `read_md1_set` refuses an empty file and a non-empty md1 list always
-    // forms a group. Reaching this after input was read would be a bug, not a
-    // usage error (a 64 here would also break R2).
-    if stubs.is_empty() {
-        return Err(CliError::Internal(
-            "no policy stub after the stub sources were read".into(),
-        ));
-    }
-
-    // Repeated stub (FIX_mk_fe_keyed_policy 2.3): refuse at the first stub equal
-    // to an earlier one, whichever channels supplied the two.
-    for (i, s) in stubs.iter().enumerate() {
-        if stubs[..i].contains(s) {
-            return Err(CliError::Invalid(format!(
-                "policy stub {} is bound twice; a card lists each policy once, so a stub \
-                 repeated across --policy-id-stub, --from-md1 and --from-md1-set is refused \
-                 and no card was minted.",
-                fmt_stub(s),
-            )));
-        }
+    // arrives as a chunk set. The places are kept, so that the keys can be
+    // checked against the policy below.
+    let mut from_md1 = args.from_md1.clone();
+    from_md1.extend(read_md1_sets(&args.from_md1_set)?);
+    let policies = read_policies(&from_md1, |i| {
+        format!(
+            "the policy card holds no key for @{i}, so the wallet has no name yet: it needs \
+             every key. Give the policy card with all keys, or make a card that names no wallet \
+             with --untied"
+        )
+    })?;
+    for policy in &policies {
+        ties.insert(policy.tie.ok_or_else(|| {
+            CliError::Invalid(
+                "this wallet's first address cannot be worked out from public keys, so no card \
+                 can name it; use --untied"
+                    .into(),
+            )
+        })?);
     }
 
     let fingerprint = match (&args.origin_fingerprint, args.privacy_preserving) {
@@ -431,44 +405,24 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
         }
     }
 
-    // Membership: a key stamped with a KEYED policy's stub must actually be one
-    // of that policy's cosigners.
-    //
-    // The claim an mk1 card makes is "this xpub is intended to serve the policy
-    // with this stub" (SPEC 5). Minting that claim for a key the policy does not
-    // contain produces a card that looks correct, engraves fine, and is refused
-    // at recovery -- a wasted plate at best, and in a batch it is invisible
-    // because the other records mint correctly and the run still exits 0.
-    // The cosigner set is already parsed in-process, so refusing costs nothing.
-    //
-    // Only KEYED policies are checked. A keyless template carries no keys
-    // (`cosigners == None`), so membership is not decidable from it and every
-    // template-form card stays legal -- that is the ordinary bundle workflow.
-    //
-    // The sparse rule: membership (the refusal below) needs a COMPLETE key list,
-    // but the origin check needs only the slot that holds the card's key.
-    //
-    // Origin (FIX_mk_fe_keyed_policy 2.1): for a keyed policy, a card whose key
-    // sits in a slot must declare that slot's origin, and a policy holding the
-    // key in two slots is refused. This runs for a complete AND a sparse key
-    // list; a slot that holds the card's key states its origin even when other
-    // slots are empty. Per card (record order), per policy (stub order).
+    // Membership: a card that names a wallet by its policy card must hold one of
+    // that policy's keys, at that key's origin (FIX_mk_fe_keyed_policy 2.1),
+    // and a policy that holds the key in two places is refused. A card that
+    // names a wallet its key is not in would be refused at recovery: a wasted
+    // plate, and in a batch an invisible one. Per card (record order), per
+    // policy (the order given).
     for (fp, path, xpub) in &cards {
         let ident = crate::cmd::xpub_identity_65(xpub);
         for policy in &policies {
             check_card_against_slots(policy, fp, path, xpub, &ident)?;
-            let Some(cosigners) = &policy.cosigners else {
-                continue;
-            };
-            if !cosigners.contains(&ident) {
+            if !policy.keyed.iter().any(|slot| slot.key == ident) {
                 // A plan it should belong to (spec §3 test 4): NO, 1.
                 return Err(CliError::Mismatch(format!(
-                    "xpub {xpub} (origin {path}) is not a cosigner of the wallet policy \
-                     with stub {}; that policy declares {} key(s). A card stamped with a \
-                     policy it is not in is refused at recovery. (A keyless template md1 \
-                     carries no keys and is not checked.)",
-                    fmt_stub(&policy.stub),
-                    cosigners.len(),
+                    "xpub {xpub} (origin {path}) is not a cosigner of the {}; that policy \
+                     declares {} key(s). A card stamped with a policy it is not in is refused \
+                     at recovery.",
+                    policy.name(),
+                    policy.keyed.len(),
                 )));
             }
         }
@@ -485,20 +439,21 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // so every card here is a genuine member; this is only about how many of
     // them are present (R2/I, 2026-08-21).
     for policy in &policies {
-        let Some(cosigners) = &policy.cosigners else {
-            continue;
-        };
         let carded: std::collections::HashSet<[u8; 65]> = cards
             .iter()
             .map(|(_, _, x)| crate::cmd::xpub_identity_65(x))
             .collect();
-        let missing = cosigners.iter().filter(|c| !carded.contains(*c)).count();
+        let missing = policy
+            .keyed
+            .iter()
+            .filter(|s| !carded.contains(&s.key))
+            .count();
         if missing > 0 {
             eprintln!(
-                "note: policy {} has {} cosigner(s); {} of them carded here, {} not carded",
-                fmt_stub(&policy.stub),
-                cosigners.len(),
-                cosigners.len() - missing,
+                "note: wallet {} has {} cosigner(s); {} of them carded here, {} not carded",
+                fmt_ties(&policy.tie),
+                policy.keyed.len(),
+                policy.keyed.len() - missing,
                 missing,
             );
         }
@@ -508,7 +463,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // in where their (fingerprint, path, xpub) came from, so they cannot drift.
     let mut minted: Vec<MintedCard> = Vec::with_capacity(cards.len());
     for (i, (fp, path, xpub)) in cards.into_iter().enumerate() {
-        let card = KeyCard::new(stubs.clone(), fp, path.clone(), xpub);
+        let card = KeyCard::new(ties.iter().copied().collect(), fp, path.clone(), xpub);
         let encoded = match &args.chunk_set_id {
             Some(s) => mk_codec::encode_with_chunk_set_id(&card, parse_chunk_set_id(s)?),
             None => mk_codec::encode(&card),
@@ -663,6 +618,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             first = last + 1;
         }
     }
+    eprintln!("{}", wallet_note(&ties, minted.len()));
     crate::output_advisory::emit_output_class_advisory(
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
@@ -778,6 +734,23 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
     Ok(None)
 }
 
+/// Each `--from-md1-set -`, as the refusal of two stdin places names it.
+pub(crate) fn md1_set_stdin_places(files: &[String]) -> Vec<String> {
+    let stdin = files.iter().enumerate().filter(|(_, p)| *p == "-");
+    stdin
+        .map(|(k, _)| {
+            if files.len() == 1 {
+                "--from-md1-set".to_string()
+            } else {
+                format!(
+                    "the {} --from-md1-set",
+                    crate::stdio_contract::ordinal(k + 1)
+                )
+            }
+        })
+        .collect()
+}
+
 /// How a message names the `k`th (from 0) of `n` `--from-md1-set` files
 /// (MKE-W2): `file`, or `file 2` when more than one is given.
 fn md1_set_name(k: usize, n: usize) -> String {
@@ -809,7 +782,7 @@ fn check_card_against_slots(
 ) -> Result<()> {
     let slots: Vec<&crate::cmd::KeyedSlot> =
         policy.keyed.iter().filter(|s| &s.key == ident).collect();
-    let stub = fmt_stub(&policy.stub);
+    let policy_name = policy.name();
     match slots.as_slice() {
         [] => Ok(()),
         [slot] => {
@@ -827,7 +800,7 @@ fn check_card_against_slots(
                 // The card does not match its own policy (spec §3 test 4): NO.
                 return Err(CliError::Mismatch(if slot.standard_filled {
                     format!(
-                        "xpub {xpub} is @{n} of the wallet policy with stub {stub}, which \
+                        "xpub {xpub} is @{n} of the {policy_name}, which \
                          states no origin path for it, so its policy id uses the standard \
                          origin path for its template, {policy_path}; the card declares \
                          {card_decl}. A card whose origin contradicts its own policy is \
@@ -837,7 +810,7 @@ fn check_card_against_slots(
                     )
                 } else {
                     format!(
-                        "xpub {xpub} is @{n} of the wallet policy with stub {stub}, whose \
+                        "xpub {xpub} is @{n} of the {policy_name}, whose \
                          origin path for it is {policy_path}; the card declares {card_decl}. \
                          A card whose origin contradicts its own policy is refused; no card \
                          was minted."
@@ -847,7 +820,7 @@ fn check_card_against_slots(
             if let (Some(pfp), Some(cfp)) = (slot.fingerprint, fp) {
                 if pfp != cfp.to_bytes() {
                     return Err(CliError::Mismatch(format!(
-                        "xpub {xpub} is @{n} of the wallet policy with stub {stub}, whose \
+                        "xpub {xpub} is @{n} of the {policy_name}, whose \
                          master fingerprint for it is {}; the card declares {}. A card whose \
                          origin contradicts its own policy is refused; no card was minted.",
                         hex::encode(pfp),
@@ -865,12 +838,47 @@ fn check_card_against_slots(
                 .join(", ");
             // A BIP-388 distinctness violation is an invalid input (spec §3).
             Err(CliError::Invalid(format!(
-                "the wallet policy with stub {stub} holds xpub {xpub} at {list}; BIP 388 \
+                "the {policy_name} holds xpub {xpub} at {list}; BIP 388 \
                  requires the keys of a policy to be pairwise distinct, so the policy is \
                  refused and no card was minted."
             )))
         }
     }
+}
+
+/// What the cards of one run name (M8, M9), in the singular or the plural.
+fn wallet_note(ties: &BTreeSet<[u8; 4]>, cards: usize) -> String {
+    let who = if cards == 1 {
+        "the card names".to_string()
+    } else {
+        format!("the {cards} key cards name")
+    };
+    match ties.len() {
+        0 if cards == 1 => format!(
+            "note: {who} no wallet. Nothing on it will show if it is mixed up with a card of \
+             another wallet of the same kind."
+        ),
+        0 => format!(
+            "note: {who} no wallet. Nothing on them will show if one is mixed up with a card of \
+             another wallet of the same kind."
+        ),
+        1 => format!("note: {who} wallet {}", fmt_ties(ties)),
+        _ => format!("note: {who} wallets {}", fmt_ties(ties)),
+    }
+}
+
+/// The md1 strings of every `--from-md1-set` file, in the order given.
+pub(crate) fn read_md1_sets(files: &[String]) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    for (k, path) in files.iter().enumerate() {
+        let name = if path == "-" {
+            "stdin".to_string()
+        } else {
+            md1_set_name(k, files.len())
+        };
+        out.extend(read_md1_set(path, &name)?);
+    }
+    Ok(out)
 }
 
 /// Read the md1 strings out of a `--from-md1-set` file.
@@ -885,9 +893,9 @@ fn check_card_against_slots(
 ///
 /// **A file with NO md1 string in it is refused**, naming the file. Skipping is
 /// what makes the flag tolerant; unguarded, it is also what would let a mistyped
-/// path to a README bind zero stubs and then fail with a message about flags the
-/// operator did supply -- or mint against a `--policy-id-stub` they also passed,
-/// silently dropping the wallet they meant to bind.
+/// path to a README name no wallet and then fail with a message about flags the
+/// operator did supply -- or mint with a `--tie` they also passed, silently
+/// dropping the wallet they meant to name.
 ///
 /// Input encoding (B1, FIX_mk_fa_line_readers): a leading UTF-8 BOM is removed
 /// and CRLF is a line end; any other CR, any other line-break character, and

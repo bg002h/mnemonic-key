@@ -9,10 +9,10 @@ use std::process::{Command, Stdio};
 use std::str::FromStr;
 
 use bitcoin::NetworkKind;
-use bitcoin::bip32::{DerivationPath, Xpriv, Xpub};
+use bitcoin::bip32::{ChildNumber, DerivationPath, Xpriv, Xpub};
 use bitcoin::secp256k1::Secp256k1;
 
-const STUB: &str = "11223344";
+const TIE: &str = "11223344";
 
 /// Exit code, stdout, stderr.
 fn run_with(args: &[&str], stdin: &str) -> (i32, String, String) {
@@ -58,8 +58,8 @@ fn encode_args(path: &str) -> Vec<String> {
         &fp,
         "--origin-path",
         path,
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ]
     .map(String::from)
     .to_vec()
@@ -200,8 +200,8 @@ fn encode_names_the_lost_mark_before_the_key() {
         &fp,
         "--origin-path",
         "m/48/1/0/2",
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ];
     let (code, out, err) = run(&args);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
@@ -223,7 +223,7 @@ fn encode_refuses_a_key_record_without_its_marks() {
         ("--keys", "-", records.as_str()),
         ("--in", "-", records.as_str()),
     ] {
-        let mut args = vec!["encode", flag, source, "--policy-id-stub", STUB];
+        let mut args = vec!["encode", flag, source, "--tie", TIE];
         let (code, out, err) = run_with(&args, stdin);
         assert_eq!((code, out.as_str()), (2, ""), "{flag} {source}: {err}");
         let shown = if source == "-" { "<stdin>" } else { "file" };
@@ -302,8 +302,12 @@ fn published_vectors_are_made_as_before() {
             Some(fp) => args.extend(["--origin-fingerprint", fp]),
             None => args.push("--privacy-preserving"),
         }
-        for stub in input["policy_id_stubs"].as_array().unwrap() {
-            args.extend(["--policy-id-stub", stub.as_str().unwrap()]);
+        let ties = input["wallet_ties"].as_array().unwrap();
+        for tie in ties {
+            args.extend(["--tie", tie.as_str().unwrap()]);
+        }
+        if ties.is_empty() {
+            args.push("--untied");
         }
         if let Some(id) = &csid {
             args.extend(["--chunk-set-id", id]);
@@ -321,4 +325,75 @@ fn published_vectors_are_made_as_before() {
         made += 1;
     }
     assert!(made >= 18, "only {made} vectors were made");
+}
+
+/// `wsh(multi(2,@0,@1))` with keys, both at `m/48'/0'/0'/2'`.
+const POLICY: [&str; 4] = [
+    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
+    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
+    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
+    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
+];
+
+/// `POLICY` with the test key at `key_path` as its `@0`, and `path` for both keys.
+fn policy_at(key_path: &str, path: &str) -> String {
+    let mut d = md_codec::reassemble(&POLICY).unwrap();
+    let key: Xpub = key(key_path).1.parse().unwrap();
+    let mut wire = [0u8; 65];
+    wire[..32].copy_from_slice(key.chain_code.as_bytes());
+    wire[32..].copy_from_slice(&key.public_key.serialize());
+    d.tlv.pubkeys.as_mut().unwrap()[0].1 = wire;
+    d.tlv.fingerprints = None;
+    let md_codec::origin_path::PathDeclPaths::Shared(shared) = &mut d.path_decl.paths else {
+        panic!("one path for both keys");
+    };
+    let steps = DerivationPath::from_str(path).unwrap();
+    for (c, step) in shared.components.iter_mut().zip(&steps) {
+        c.hardened = step.is_hardened();
+        c.value = match *step {
+            ChildNumber::Normal { index } | ChildNumber::Hardened { index } => index,
+        };
+    }
+    md_codec::split(&d).unwrap().join("\n") + "\n"
+}
+
+/// The rule holds whatever says which wallet the card names, and
+/// `--path-exact` does not lift the comparison with the policy card.
+#[test]
+fn the_rule_holds_with_every_way_to_name_the_wallet() {
+    let (lost, kept) = ("m/48/1/0/2", "m/48h/1h/0h/2h");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    let file = |name: &str, body: String| {
+        let p = dir.join(name);
+        std::fs::write(&p, body).unwrap();
+        p.to_str().unwrap().to_string()
+    };
+    let same = file("path-mark-same.md1", policy_at(lost, lost));
+    let other = file("path-mark-other.md1", policy_at(lost, kept));
+    let make = |source: &[&str], exact: &[&str]| {
+        let mut args = encode_args(lost);
+        args.truncate(args.len() - 2);
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        run(&[&args, source, exact].concat())
+    };
+    for source in [
+        &["--untied"][..],
+        &["--tie", TIE],
+        &["--from-md1-set", &same],
+        &["--from-md1-set", &other],
+    ] {
+        let (code, out, err) = make(source, &[]);
+        assert_eq!((code, out.as_str()), (2, ""), "{source:?}: {err}");
+        assert!(err.contains("without its hardening mark"), "{err}");
+
+        let (code, out, err) = make(source, &["--path-exact"]);
+        if source[1..] == [&other] {
+            assert_eq!((code, out.as_str()), (1, ""), "{source:?}: {err}");
+            assert!(err.contains("contradicts its own policy"), "{err}");
+        } else {
+            assert_eq!(code, 0, "{source:?}: {err}");
+            assert!(out.starts_with("mk1"), "{out}");
+            assert!(err.contains("the card is made at it as it stands"), "{err}");
+        }
+    }
 }

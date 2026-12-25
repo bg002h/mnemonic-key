@@ -13,10 +13,10 @@ use bitcoin::bip32::Xpub;
 const X: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
 const ADDR0: &str = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu";
 
-/// `X` at `m/84'/1'/0'`, minted by mk 0.19.0 (stub 00000000, fp 73c5da0a).
+/// `X` at `m/84'/1'/0'`, naming wallet deadbeef, fp 73c5da0a.
 const CARD_X_C1: [&str; 2] = [
-    "mk1qphcqmpqqsqsqqqqqpeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qq24s8h4fk2lq2y6",
-    "mk1qphcqmpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwlqrw3uq6pjkkt34stcn",
+    "mk1ppuz7hpqpcqaatd7aaeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qd0svj490c8fc8gy",
+    "mk1ppuz7hpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0st6760l6geeyfhrpqgp",
 ];
 
 const ACCEPT: &str = "--accept-coin-type-mismatch";
@@ -65,8 +65,8 @@ fn encode<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
         path,
         "--origin-fingerprint",
         "73c5da0a",
-        "--policy-id-stub",
-        "00000000",
+        "--tie",
+        "deadbeef",
     ];
     a.extend_from_slice(extra);
     a
@@ -164,8 +164,8 @@ fn encode_private<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'
         "--origin-path",
         path,
         "--privacy-preserving",
-        "--policy-id-stub",
-        "00000000",
+        "--tie",
+        "deadbeef",
     ];
     a.extend_from_slice(extra);
     a
@@ -181,8 +181,8 @@ fn encode_zero_fp<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'
         path,
         "--origin-fingerprint",
         "00000000",
-        "--policy-id-stub",
-        "00000000",
+        "--tie",
+        "deadbeef",
     ];
     a.extend_from_slice(extra);
     a
@@ -327,7 +327,7 @@ fn r8d_4() {
     refused_json(&p, &want);
     let o = mk(&encode(&t, "m/84'/0'/0'", &[ACCEPT]));
     assert_eq!(o.code, Some(0), "{}", o.stderr);
-    assert!(o.stdout.starts_with("mk1qp"), "{}", o.stdout);
+    assert!(o.stdout.starts_with("mk1pp"), "{}", o.stdout);
     assert_eq!(lines_of(&o.stderr)[0], S_OK_T_AT_0H);
 }
 
@@ -335,7 +335,7 @@ fn r8d_4() {
 fn control(path: &str) {
     let o = mk(&encode(X, path, &[]));
     assert_eq!(o.code, Some(0), "{}", o.stderr);
-    assert!(o.stdout.starts_with("mk1qp"), "{}", o.stdout);
+    assert!(o.stdout.starts_with("mk1pp"), "{}", o.stdout);
     assert!(!o.stderr.contains("coin type"), "{}", o.stderr);
     let f = mk(&encode(X, path, &[ACCEPT]));
     assert_eq!((f.code, f.stdout, f.stderr), (o.code, o.stdout, o.stderr));
@@ -434,8 +434,8 @@ fn netrule_batch_mints_nothing() {
         "encode",
         "--keys",
         keys.to_str().unwrap(),
-        "--policy-id-stub",
-        "00000000",
+        "--tie",
+        "deadbeef",
         "--out",
         out.to_str().unwrap(),
     ];
@@ -504,8 +504,8 @@ fn netrule_mixed_batch_each_at_its_own_coin_type_mints() {
         "encode",
         "--keys",
         keys.to_str().unwrap(),
-        "--policy-id-stub",
-        "00000000",
+        "--tie",
+        "deadbeef",
     ]);
     assert_eq!(o.code, Some(0), "{}", o.stderr);
     assert!(!o.stderr.contains("coin type"), "{}", o.stderr);

@@ -16,10 +16,10 @@ use assert_cmd::cargo::CommandCargoExt;
 /// mk-cli's `V15_84_TEST` fixture: a testnet account xpub at m/84'/1'/0',
 /// master fingerprint 73c5da0a. Public material only.
 const TPUB: &str = "tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPyuQ8YQY19QjtrzkfkZSXwqCcb7XArtid1iLq8Vy55Ydfm4giZh6X";
-const STUB: &str = "deadbeef";
+const TIE: &str = "deadbeef";
 const X0: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const X1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk";
-const NOTE: &str = "note: stdout is watch-only \u{2014} public keys only, cannot spend\n";
+const NOTE: &str = "note: the card names wallet deadbeef\nnote: stdout is watch-only \u{2014} public keys only, cannot spend\n";
 
 fn mk() -> Command {
     Command::cargo_bin("mk").expect("mk binary")
@@ -34,8 +34,8 @@ fn encode(extra: &[&str]) -> std::process::Output {
         "73c5da0a",
         "--origin-path",
         "m/84'/1'/0'",
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ];
     args.extend_from_slice(extra);
     mk().args(&args).output().expect("run mk")
@@ -67,7 +67,10 @@ fn encode_prints_each_string_once() {
             "ungrouped mk1; got {l:?}"
         );
     }
-    assert_eq!(err, NOTE, "stderr carries only the watch-only note");
+    assert_eq!(
+        err, NOTE,
+        "stderr carries only the wallet note and the watch-only note"
+    );
 }
 
 #[test]
@@ -104,13 +107,7 @@ fn encode_keys_labels_each_card_on_stderr() {
     )
     .unwrap();
     let o = mk()
-        .args([
-            "encode",
-            "--keys",
-            kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
-        ])
+        .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", TIE])
         .output()
         .unwrap();
     assert_eq!(o.status.code(), Some(0), "{}", text(&o.stderr));
@@ -122,6 +119,9 @@ fn encode_keys_labels_each_card_on_stderr() {
     );
     assert_eq!(
         text(&o.stderr),
-        format!("card 1 of 2: lines 1-2\ncard 2 of 2: lines 3-5\n{NOTE}")
+        format!(
+            "card 1 of 2: lines 1-2\ncard 2 of 2: lines 3-5\n{}",
+            NOTE.replace("the card names", "the 2 key cards name")
+        )
     );
 }

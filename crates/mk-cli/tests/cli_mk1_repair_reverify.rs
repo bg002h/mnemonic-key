@@ -20,18 +20,18 @@ use predicates::prelude::*;
 /// Real ≥2-chunk mk1 card — chunk 0 (long code, 108-char data-part).
 /// Pinned verbatim from the toolkit P0 fixture (same `mk_codec`, byte-for-byte
 /// reusable — this repo IS the mk_codec source, so no re-derivation needed).
-const CHUNK0: &str = "mk1qprsqhpqqsq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qp3yxg3dpe854wq4";
+const CHUNK0: &str = "mk1pprsqhpqpcq3cqtsleeutks2qvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qne0gtsc9qgqfctj";
 /// Same card — chunk 1 (regular code, 77-char data-part; the trailing
 /// regular-code chunk the SPEC's funds anchor corrupts).
 const CHUNK1: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6ndxy336rh8wnmcqn8y8zl";
 
 /// A SECOND, entirely distinct real mk1 card (different `chunk_set_id`).
 /// Used ONLY as the "clean/other group" half of the batch-reject-dominant
 /// test — never corrupted.
-const SECOND_CHUNK0: &str = "mk1qpnd2wpqqsqek48ppe2rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpec7pzw3wvgsn9mwmd";
+const SECOND_CHUNK0: &str = "mk1ppnd2wpqpcqek48ppe2rd4eyqvzg3vs7zfl2pe5jyqghcnaqxqq4gdatr9tn90ga6tg0purlfh9275f4pvjmck3usgpecvffqj0evfu38cs2";
 const SECOND_CHUNK1: &str =
-    "mk1qpnd2wppha4qc2sv8g58zqcpswt0zfsza3lk237tx7xeg8evycaywffzk5r3hcma55t0u0d83tguz";
+    "mk1ppnd2wppha4qc2sv8g58zqcpswt0zfsza3lk237tx7xeg8evycaywffzk5nfjhrn0fhmjn9vc7edy";
 
 /// **Pinned funds-anchor seed (plan-R0 PI-2).** A 5-substitution corruption
 /// of `CHUNK1`'s data-part that `bch_correct_regular` aliases to a
@@ -49,7 +49,7 @@ const SECOND_CHUNK1: &str =
 /// (`mnemonic-toolkit/tests/cli_mk1_repair_reverify.rs`) and copying the new
 /// pinned string here too.
 const CORRUPTED_MK1_CHUNK1: &str =
-    "mk1qprsqhpp0f3kmtxzd65mvwcvr9usdatwxqvq6z70rgnwrgk6xndl8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pprsqhpp0f3kmtxzd65mvwcvr9usdatwxqvq6z70rgnwrgk6xndl8gy6ndxy336rh8wnmcqn8y8zl";
 
 /// The pinned funds-anchor set: chunk 0 unmodified + the corrupted chunk 1.
 const CORRUPTED_SET: [&str; 2] = [CHUNK0, CORRUPTED_MK1_CHUNK1];
