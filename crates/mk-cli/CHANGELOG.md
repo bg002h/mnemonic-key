@@ -9,6 +9,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-24
+
 Next release: 0.23.0
 
 - `mk encode` refuses (exit 2) an origin path that begins with 44, 45, 48, 49, 84, 86 or 87 where the purpose, coin type, account or (for 48) script type has no hardening mark (under 45 only the purpose counts), from `--origin-path` and from `--keys` or `--in` records. A shell takes the `'` marks out of an unquoted path, so `m/48'/1'/0'/2'` arrived as `m/48/1/0/2` and got a card. The steps below those are unhardened and are not looked at. The new flag `--path-exact` makes the card and says so on stderr.
