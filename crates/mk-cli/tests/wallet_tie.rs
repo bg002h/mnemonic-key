@@ -254,6 +254,10 @@ fn card_ties_sorted_and_single() {
     let mut args = from_md1(ONE);
     args.extend(["--from-md1-set", file.to_str().unwrap(), "--tie", ONE_TIE]);
     assert_eq!(encode(A, &args).strings(), TIED_A);
+
+    // Also when one of them is written in capitals, as in a QR code.
+    std::fs::write(&file, ONE.to_uppercase()).unwrap();
+    assert_eq!(encode(A, &args).strings(), TIED_A);
 }
 
 #[test]
@@ -298,6 +302,9 @@ fn card_of_version_0_is_refused() {
             "mk1 version 0 is not one this release reads (it reads 1)",
         );
     }
+    let o = mk(&["repair", VERSION_0_A[0], VERSION_0_A[1]]);
+    assert_eq!((o.code, o.stdout.as_str()), (2, ""));
+    assert!(o.says("error: mk1 version 0 is not one this release reads (it reads 1)"));
 }
 
 #[test]

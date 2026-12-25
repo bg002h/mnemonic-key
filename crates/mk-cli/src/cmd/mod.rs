@@ -420,11 +420,11 @@ pub fn decode_md1_card(card: &[&str], missing_key: fn(u8) -> String) -> Result<M
 /// The policy cards among `--from-md1` strings: display separators stripped,
 /// every version checked first, then one card per chunk set.
 pub fn read_policies(from_md1: &[String], missing_key: fn(u8) -> String) -> Result<Vec<Md1Card>> {
-    // A string given twice is the same policy card given twice.
+    // A string given twice, in capitals or not, is the same policy card given twice.
     let mut strings: Vec<String> = Vec::with_capacity(from_md1.len());
     for s in from_md1 {
         let s = crate::format::strip_display_separators(s);
-        if !strings.contains(&s) {
+        if !strings.iter().any(|t| t.eq_ignore_ascii_case(&s)) {
             strings.push(s);
         }
     }

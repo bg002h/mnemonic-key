@@ -20,7 +20,7 @@ use std::process::Command;
 use assert_cmd::cargo::CommandCargoExt;
 
 /// A REAL keyed wallet-policy md1, four chunks, minted by the primary
-/// `md encode --force-chunked` — the same fixture `template_id_stub.rs` uses.
+/// `md encode --force-chunked` — the same fixture `from_md1_chunk_sets.rs` uses.
 /// A keyed policy is 246 data symbols against a regular-code cap of 80, so it
 /// cannot arrive any other way.
 const KEYED_POLICY_A: [&str; 4] = [

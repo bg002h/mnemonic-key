@@ -132,6 +132,39 @@ fn ff_i14_guide_pins_no_stale_tag() {
     );
 }
 
+/// The guide's examples name wallet ties. mk-codec 0.8.0 and older do not have
+/// them, and write a card of version 0, which this release refuses.
+#[test]
+fn guide_manifest_names_a_codec_of_version_1() {
+    let guide = read("docs/MK_CODEC_RUST_API.md");
+    let manifest = between(&guide, "## Cargo dependency", "[dependencies]", "```");
+    let line = manifest
+        .lines()
+        .find(|l| l.starts_with("mk-codec = "))
+        .expect("the mk-codec line");
+    if line.contains("branch = \"main\"") {
+        return;
+    }
+    let tag = line
+        .split("mk-codec-v")
+        .nth(1)
+        .and_then(|t| t.split('"').next())
+        .unwrap_or_else(|| panic!("neither main nor a tag: {line}"));
+    let mut parts = tag.split('.').map(|n| n.parse::<u32>().unwrap());
+    let version = (parts.next().unwrap(), parts.next().unwrap());
+    assert!(version > (0, 8), "the guide pins mk-codec {tag}: {line}");
+}
+
+/// A policy card that holds keys never fits one string, so the example that
+/// works out a tie must read the strings of a whole card.
+#[test]
+fn guide_works_the_tie_out_of_a_whole_card() {
+    let guide = read("docs/MK_CODEC_RUST_API.md");
+    let example = between(&guide, "## Naming a wallet with md-codec", "```rust", "```");
+    assert!(example.contains("md_codec::reassemble(md1)?"), "{example}");
+    assert!(!example.contains("decode_md1_string"), "{example}");
+}
+
 #[test]
 fn ff_i14_guide_manifest_names_bitcoin() {
     let guide = read("docs/MK_CODEC_RUST_API.md");

@@ -9,9 +9,13 @@ This chapter covers the public API surface for direct Rust use.
 
 ```toml
 [dependencies]
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.6.0" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", branch = "main" }
 bitcoin = "0.32"
 ```
+
+Pin a tag as soon as one newer than `mk-codec-v0.8.0` exists. mk-codec 0.8.0
+and older write and read `mk1` version 0 only: this version refuses their cards,
+and they refuse its cards.
 
 ## Public surface
 
@@ -108,7 +112,8 @@ came from, and only a policy card that holds every key has one. md-codec (0.54.0
 or later, feature `derive`) computes it:
 
 ```rust
-let descriptor = md_codec::decode_md1_string(md1)?;
+// md1: &[&str], all strings of one policy card; with keys it never fits one.
+let descriptor = md_codec::reassemble(md1)?;
 let tie: [u8; 4] = md_codec::compute_wallet_tie(&descriptor)?;
 assert!(mk_card.wallet_ties.contains(&tie));
 ```
@@ -138,9 +143,8 @@ fixture regeneration; it is a maintainer tool, not a library module
 
 ## Stability
 
-The manifest above pins the tag `mk-codec-v0.6.0`, the latest tagged
-release (also published on crates.io), which the `KeyCard::validate()`
-section describes.
+The manifest above follows `main`, because no tagged release and none on
+crates.io writes `mk1` version 1 yet.
 Semver-major bumps may break the API. Track the
 crate's CHANGELOG for breaking changes; minor bumps add features
 without breaking existing callers.
