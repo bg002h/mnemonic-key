@@ -93,6 +93,7 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     let card = mk_codec::decode(&refs)?;
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only.
     warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card), &card);
+    crate::cmd::path_mark::note_card(&card.origin_path);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
     warn_corrections_applied(&correction_counts(&strings));
     // bh-mk-C1: a fixed-key card has no child keys any wallet watches; refuse first.

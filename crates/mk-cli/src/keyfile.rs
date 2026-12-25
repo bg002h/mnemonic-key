@@ -48,7 +48,7 @@ pub struct KeyRecord {
 }
 
 /// Parse one BIP-380 origin-notation record: `[fingerprint/path]xpub`.
-pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
+pub fn parse_key_record(line: &str, path_exact: bool) -> Result<KeyRecord> {
     let s = line.trim();
     // A wrong file can contain private material. Name the line and failed
     // field without quoting the rejected key, including its first characters.
@@ -119,6 +119,7 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
                  shown){reason}"
             ))
         })?;
+    crate::cmd::path_mark::check(&path, path_exact)?;
     let xpub = parse_xpub_normalized(xpub_str, Some(&path))?;
     Ok(KeyRecord {
         fingerprint,
@@ -143,7 +144,7 @@ pub fn parse_key_record(line: &str) -> Result<KeyRecord> {
 /// and CRLF is a line end; any other CR, any other line-break character, and
 /// any U+FEFF after the first character, is refused naming its line, before
 /// comments are stripped.
-pub fn read_key_records(path: &str, flag: &str) -> Result<Vec<KeyRecord>> {
+pub fn read_key_records(path: &str, flag: &str, path_exact: bool) -> Result<Vec<KeyRecord>> {
     let (buf, source) = if path == "-" {
         crate::stdio_contract::stdin_hint("the key records, one per line,", flag);
         let mut buf = String::new();
@@ -201,7 +202,7 @@ pub fn read_key_records(path: &str, flag: &str) -> Result<Vec<KeyRecord>> {
         if line.is_empty() {
             continue;
         }
-        let rec = parse_key_record(line)
+        let rec = parse_key_record(line, path_exact)
             .map_err(|e| e.prefixed(&format!("{flag} {source}:{}: ", i + 1)))?;
         out.push(rec);
         lines.push(i + 1);
@@ -316,7 +317,7 @@ mod tests {
 
     #[test]
     fn parses_bip380_origin_notation() {
-        let r = parse_key_record(&format!("[73c5da0a/48'/0'/0'/2']{XPUB}")).unwrap();
+        let r = parse_key_record(&format!("[73c5da0a/48'/0'/0'/2']{XPUB}"), false).unwrap();
         assert_eq!(r.fingerprint.to_string(), "73c5da0a");
         assert_eq!(r.path.to_string(), "48'/0'/0'/2'");
         assert_eq!(r.xpub.to_string(), XPUB);
@@ -324,13 +325,13 @@ mod tests {
 
     #[test]
     fn accepts_h_hardened_marker() {
-        let r = parse_key_record(&format!("[73c5da0a/48h/0h/0h/2h]{XPUB}")).unwrap();
+        let r = parse_key_record(&format!("[73c5da0a/48h/0h/0h/2h]{XPUB}"), false).unwrap();
         assert_eq!(r.path.to_string(), "48'/0'/0'/2'");
     }
 
     #[test]
     fn rejects_missing_brackets() {
-        let e = parse_key_record(XPUB).unwrap_err();
+        let e = parse_key_record(XPUB, false).unwrap_err();
         assert!(
             e.message().contains("BIP-380 origin notation"),
             "{}",
@@ -340,7 +341,7 @@ mod tests {
 
     #[test]
     fn rejects_origin_without_path() {
-        let e = parse_key_record(&format!("[73c5da0a]{XPUB}")).unwrap_err();
+        let e = parse_key_record(&format!("[73c5da0a]{XPUB}"), false).unwrap_err();
         assert!(
             e.message().contains("no derivation path"),
             "{}",
@@ -350,13 +351,13 @@ mod tests {
 
     #[test]
     fn rejects_use_site_suffix() {
-        let e = parse_key_record(&format!("[73c5da0a/48'/0'/0'/2']{XPUB}/0/*")).unwrap_err();
+        let e = parse_key_record(&format!("[73c5da0a/48'/0'/0'/2']{XPUB}/0/*"), false).unwrap_err();
         assert!(e.message().contains("derivation suffix"), "{}", e.message());
     }
 
     #[test]
     fn rejects_origin_with_no_key() {
-        let e = parse_key_record("[73c5da0a/48'/0'/0'/2']").unwrap_err();
+        let e = parse_key_record("[73c5da0a/48'/0'/0'/2']", false).unwrap_err();
         assert!(e.message().contains("no xpub"), "{}", e.message());
     }
 }

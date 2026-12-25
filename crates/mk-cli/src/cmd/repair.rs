@@ -553,7 +553,11 @@ fn classify_mk1_set(
                 continue;
             }
         }
-        match mk_codec::decode(&refs) {
+        let decoded = mk_codec::decode(&refs);
+        if let Ok(card) = &decoded {
+            crate::cmd::path_mark::note_card(&card.origin_path);
+        }
+        match decoded {
             Ok(card) if corrected => {
                 bits |= REPAIRED;
                 if let Some(w) = crate::cmd::invalid_card_warning(&card) {
