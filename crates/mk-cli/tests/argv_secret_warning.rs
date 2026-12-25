@@ -32,6 +32,16 @@ const PHRASE_WARNING: &str = "looks like a secret (a BIP-39 phrase); it is now i
                               what reads it.";
 const BROKEN: &str = "A line break was typed inside an argument of that command";
 
+/// The sentence approved for ms, with this tool's name. `PR_SET_DUMPABLE` does not hide
+/// `/proc/PID/cmdline`.
+fn seen() -> String {
+    format!(
+        "While a command runs, every user of this machine can read its arguments (`ps`, \
+         /proc/$PID/cmdline), and `{TOOL}` cannot prevent that. Your shell has ALREADY written \
+         the line to its history. If other people have accounts here, treat the secret as seen."
+    )
+}
+
 fn run(args: &[&str]) -> Output {
     Command::new(BIN)
         .args(args)
@@ -62,6 +72,8 @@ fn warned(args: &[&str], position: usize, token: &str, warning: &str) -> String 
         "{what}: {e}"
     );
     assert_eq!(e.matches("TO PURGE").count(), 1, "{what}: {e}");
+    assert_eq!(e.matches(&seen()).count(), 1, "{what}: {e}");
+    assert!(e.find(&seen()) < e.find("TO PURGE"), "{what}: {e}");
     assert_eq!(
         e.matches(BROKEN).count(),
         usize::from(token.contains('\n')),

@@ -9,6 +9,9 @@ use unicode_normalization::UnicodeNormalization;
 const TOOL: &str = "mk";
 const PHRASE_RUN: usize = 12;
 
+/// The sentence approved for ms, with this tool's name. It stands before the purge steps.
+const SEEN: &str = "While a command runs, every user of this machine can read its arguments (`ps`, /proc/$PID/cmdline), and `mk` cannot prevent that. Your shell has ALREADY written the line to its history. If other people have accounts here, treat the secret as seen.";
+
 const LINE_BREAK: &str = "A line break was typed inside an argument of that command: bash and zsh keep such an \
 entry on more than one history line, and the `sed` in the purge steps removes only the line that names the \
 command. In those steps, in place of the `sed`, open the file \"$HISTFILE\" in an editor, delete every line \
@@ -205,6 +208,7 @@ fn block(argv: &[String], verbs: &[String]) -> Option<String> {
         out.push_str(&format!("        {c}\n"));
     }
     out.push('\n');
+    out.push_str(&format!("  {SEEN}\n"));
     if broken {
         out.push_str(&format!("  {LINE_BREAK}\n"));
     }

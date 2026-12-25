@@ -11,7 +11,7 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.24.0
 
-**Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** `mk` takes neither; exit codes and stdout are unchanged.
+**Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
 
 **Breaking: `mk1` is at version 1. This release refuses the cards of earlier ones (`mk1 version 0 is not one this release reads (it reads 1)`) and earlier ones refuse its cards. Make a card again from its key.**
 

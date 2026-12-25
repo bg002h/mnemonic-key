@@ -100,7 +100,7 @@ enum Command {
 }
 
 fn main() -> ExitCode {
-    // argv-hardening: deny other-UID /proc/$PID/cmdline reads + core dumps.
+    // argv-hardening: no core dumps. It does NOT hide /proc/$PID/cmdline.
     process_hardening::set_non_dumpable();
     argv_warn::announce(&Cli::command());
     let argv: Vec<String> = std::env::args_os()
