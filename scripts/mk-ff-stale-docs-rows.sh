@@ -50,14 +50,14 @@ want D1_docs_name_missing_helper $p
 # D2: SPEC and BIP print the 78-byte xpub-concatenation recipe.
 p=no; for f in "$SPEC" "$BIP"; do [ "$(has canonical_xpub_serialization "$f")" = yes ] && p=yes; done
 want D2_docs_print_xpub_concat_recipe $p
-# D3: the recovery step 4 text (SPEC §5 item "4. ", BIP recovery-flow item
+# D3: the recovery step 5 text (SPEC §5 item "5. ", BIP recovery-flow item
 # "# Reconstruct ...") does not name compute_wallet_policy_id.
-awk '/^## §5\. Linkage to MD/{s=1} s&&/^4\. /{p=1} s&&/^5\. /{exit} p' "$SPEC" > "$WORK/spec-step4.txt"
-awk '/^# Reconstruct the full descriptor/{p=1} p&&/^# Reject if mismatch/{exit} p' "$BIP" > "$WORK/bip-step4.txt"
+awk '/^## §5\. Linkage to MD/{s=1} s&&/^5\. /{p=1} s&&/^6\. /{exit} p' "$SPEC" > "$WORK/spec-step5.txt"
+awk '/^# Reconstruct the full descriptor/{p=1} p&&/^# Reject if mismatch/{exit} p' "$BIP" > "$WORK/bip-step5.txt"
 for f in spec bip; do
-  [ -s "$WORK/$f-step4.txt" ] || bad "D3_${f}_step4" "step 4 not found"
-  if grep -qF compute_wallet_policy_id "$WORK/$f-step4.txt"; then want "D3_${f}_step4_lacks_wallet_policy_id" no
-  else want "D3_${f}_step4_lacks_wallet_policy_id" yes; fi
+  [ -s "$WORK/$f-step5.txt" ] || bad "D3_${f}_step5" "step 5 not found"
+  if grep -qF compute_wallet_policy_id "$WORK/$f-step5.txt"; then want "D3_${f}_step5_lacks_wallet_policy_id" no
+  else want "D3_${f}_step5_lacks_wallet_policy_id" yes; fi
 done
 
 # Consumer crate from the guide.

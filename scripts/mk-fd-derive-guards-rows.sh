@@ -49,10 +49,10 @@ LEAFM=xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6QzvJsNBNF5QPB
 X84=xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a
 # TV1M: BIP-32 test vector 1 master xpub (depth 0, real chain code): must keep deriving.
 TV1M=xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8
-"$MK" encode --xpub "$LEAF" --origin-path m --privacy-preserving --policy-id-stub deadbeef --out leaf.mk1 2>/dev/null
-"$MK" encode --xpub "$LEAFM" --origin-path m --privacy-preserving --policy-id-stub deadbeef --out leafm.mk1 2>/dev/null
-"$MK" encode --xpub "$X84" --origin-path "m/84'/0'/0'" --origin-fingerprint 73c5da0a --policy-id-stub deadbeef --out acct.mk1 2>/dev/null
-"$MK" encode --xpub "$TV1M" --origin-path m --origin-fingerprint 3442193e --policy-id-stub deadbeef --out master.mk1 2>/dev/null
+"$MK" encode --xpub "$LEAF" --origin-path m --privacy-preserving --tie deadbeef --out leaf.mk1 2>/dev/null
+"$MK" encode --xpub "$LEAFM" --origin-path m --privacy-preserving --tie deadbeef --out leafm.mk1 2>/dev/null
+"$MK" encode --xpub "$X84" --origin-path "m/84'/0'/0'" --origin-fingerprint 73c5da0a --tie deadbeef --out acct.mk1 2>/dev/null
+"$MK" encode --xpub "$TV1M" --origin-path m --origin-fingerprint 3442193e --tie deadbeef --out master.mk1 2>/dev/null
 
 FAIL=0
 # cmpx TEXT FILE: FILE is exactly TEXT + newline (TEXT empty: FILE empty).

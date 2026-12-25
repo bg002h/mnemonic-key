@@ -52,9 +52,9 @@ fsize8() { # stdout/stderr through pipes; the limit binds mk's own file writes o
   bash -c "trap '' XFSZ; exec prlimit --fsize=8 \"\$@\"" _ "$@" > >(cat > o.txt) 2> >(cat > e.txt)
   local r=$?; sleep 0.5; return $r
 }
-fresh; "$MK" encode --in keys --policy-id-stub deadbeef > card.ref 2>/dev/null
-"$MK" encode --in keys --policy-id-stub deadbeef --group-size 5 > card5.ref 2>/dev/null
-"$MK" encode --in keys --policy-id-stub deadbeef --json > json.ref 2>/dev/null
+fresh; "$MK" encode --in keys --tie deadbeef > card.ref 2>/dev/null
+"$MK" encode --in keys --tie deadbeef --group-size 5 > card5.ref 2>/dev/null
+"$MK" encode --in keys --tie deadbeef --json > json.ref 2>/dev/null
 
 PASS=0; FAIL=0
 # check ROW RC WANT_RC STDERR_SPEC then "test-expr|label" facts
@@ -77,7 +77,7 @@ same() { cmp -s "$1" "$2"; }
 notmp() { [ -z "$(find . -maxdepth 2 -name '*.tmp' -print -quit)" ]; }
 R="so writing the card would replace the input mk is reading. Write to a new name."
 S="so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name."
-ENC=(encode --in keys --policy-id-stub deadbeef)
+ENC=(encode --in keys --tie deadbeef)
 # o20: io-lib 0.1.2 @e09d538d truncates s.txt behind /dev/stdout (no state sentence may follow); a fixed
 # io-lib that appends leaves s.txt intact (". It is unchanged." is then true). Either is GREEN; a
 # sentence that is false of s.txt is not.
@@ -121,13 +121,13 @@ else check o6 $rc 8 "=error: the --out file is the same file as the --in file, $
 fresh; ln -s keys sl; "$MK" "${ENC[@]}" --out sl >o.txt 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o7 $rc 0 "-" "same keys card.ref|keys replaced"
 else check o7 $rc 8 "=error: the --out file is the same file as the --in file, $R" "same keys keys.orig|keys unchanged"; fi
-fresh; "$MK" encode --keys keys --policy-id-stub deadbeef --out ./keys >o.txt 2>e.txt; rc=$?
+fresh; "$MK" encode --keys keys --tie deadbeef --out ./keys >o.txt 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o8 $rc 0 "-" "same keys card.ref|keys replaced"
 else check o8 $rc 8 "=error: the --out file is the same file as the --keys file, $R" "same keys keys.orig|keys unchanged"; fi
 fresh; "$MK" encode --in keys --from-md1-set set.md1 --out set.md1 >o.txt 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o9 $rc 0 "-" "! same set.md1 set.orig|set.md1 replaced"
 else check o9 $rc 8 "=error: the --out file is the same file as the --from-md1-set file, $R" "same set.md1 set.orig|set.md1 unchanged"; fi
-fresh; "$MK" encode --in - --policy-id-stub deadbeef --out keys <keys >o.txt 2>e.txt; rc=$?
+fresh; "$MK" encode --in - --tie deadbeef --out keys <keys >o.txt 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o10 $rc 0 "-" "same keys card.ref|keys replaced"
 else check o10 $rc 0 "~mk: replaced keys" "same keys card.ref|keys replaced (the input was read first; stdio contract D10)"; fi
 fresh; "$MK" "${ENC[@]}" --json --out keys >o.txt 2>e.txt; rc=$?
@@ -144,7 +144,7 @@ else check o16 $rc 8 "=error: standard output is the same file as the --in file,
 fresh; "$MK" "${ENC[@]}" >keys 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o17 $rc 64 "=error: --in keys: no key records found (blank lines and \`#\` comments are ignored)"
 else check o17 $rc 8 "=error: standard output is the same file as the --in file, $S"; fi
-fresh; "$MK" encode --in - --policy-id-stub deadbeef <keys >>keys 2>e.txt; rc=$?
+fresh; "$MK" encode --in - --tie deadbeef <keys >>keys 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check o18 $rc 0 "-" "[ \$(wc -l <keys) = 3 ]|card appended to keys"
 else check o18 $rc 8 "=error: standard output is the same file as standard input (--in -), $S" "same keys keys.orig|keys unchanged"; fi
 
@@ -172,7 +172,7 @@ else check t3 $rc 8 "=error: standard output is the same file as the --in file, 
 fresh; "$MK" "${ENC[@]}" --json --out keys >>keys 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check t4 $rc 0 "-" "! same keys keys.orig|keys replaced"
 else check t4 $rc 8 "=error: standard output is the same file as the --in file, $S" "same keys keys.orig|keys unchanged (no envelope appended)"; fi
-fresh; rm -f G; "$MK" encode --in keys --policy-id-stub zz --json --out G >>keys 2>e.txt; rc=$?
+fresh; rm -f G; "$MK" encode --in keys --tie zz --json --out G >>keys 2>e.txt; rc=$?
 if [ "$MODE" = red ]; then check t5 $rc 64 "-" "! same keys keys.orig|envelope appended to keys"
 else check t5 $rc 8 "=error: standard output is the same file as the --in file, $S" "same keys keys.orig|keys unchanged"; fi
 fresh; rm -f F; "$MK" "${ENC[@]}" --json --out F >F 2>e.txt; rc=$?
