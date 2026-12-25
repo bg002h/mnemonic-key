@@ -323,7 +323,11 @@ fn md_codec_class(e: &md_codec::Error) -> u8 {
         | E::PayloadTooLongForSingleString { .. }
         | E::ChunkSymbolCountOutOfRange { .. }
         | E::StringSymbolCountOutOfRange { .. }
-        | E::MalformedPayloadPadding { .. } => crate::exit::INVALID,
+        | E::MalformedPayloadPadding { .. }
+        | E::MultisigKeyCount { .. }
+        | E::NotMiniscript { .. }
+        | E::WalletTieKeysMissing { .. }
+        | E::WalletTieNoAddress => crate::exit::INVALID,
     }
 }
 
