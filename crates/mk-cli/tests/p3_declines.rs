@@ -14,7 +14,7 @@ use assert_cmd::cargo::CommandCargoExt;
 
 const XPUB: &str = "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc";
 const PATH: &str = "m/48'/0'/0'/2'";
-const STUB: &str = "11223344";
+const TIE: &str = "11223344";
 
 fn mk() -> Command {
     Command::cargo_bin("mk").expect("mk binary")
@@ -29,8 +29,8 @@ fn encode() -> std::process::Output {
         "aabbccdd",
         "--origin-path",
         PATH,
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ])
     .output()
     .unwrap()
@@ -67,8 +67,8 @@ fn mk_encode_does_not_refuse_a_world_readable_destination() {
                 "aabbccdd",
                 "--origin-path",
                 PATH,
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
             ])
             .stdout(f)
             .output()
@@ -124,7 +124,7 @@ fn mk_decode_still_emits_its_five_labelled_fields() {
         "xpub:",
         "origin_fingerprint:",
         "origin_path:",
-        "policy_id_stubs:",
+        "wallet_ties:",
         "chunks:",
     ] {
         assert!(

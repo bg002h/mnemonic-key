@@ -11,7 +11,7 @@ use assert_cmd::Command;
 mod repair_note;
 
 const MK1: &str =
-    "mk1qprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6nwa2n977sw6zh34rma0nh";
+    "mk1pprsqhpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6ndxy336rh8wnmcqn8y8zl";
 
 fn mk(args: &[&str]) -> (Option<i32>, String, String) {
     let o = Command::cargo_bin("mk")

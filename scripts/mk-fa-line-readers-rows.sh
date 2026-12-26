@@ -6,7 +6,7 @@
 # `mk encode --keys/--in`, md1 sets for `mk encode --from-md1-set`) in each
 # line-ending variant, then runs every CLI row the document prints and checks it
 # against the MODE's expectation:
-#   red   = the base commit's behaviour (each defect shows; controls pass)
+#   (red   = the base commit; see the note on red mode below)
 #   green = the fixed behaviour (Brian's ruling B1: a leading BOM and CRLF are
 #           normalised, every other CR and every other U+FEFF is refused at exit
 #           64 naming the line -- 2 since the exit-code spec; controls unchanged)
@@ -22,11 +22,13 @@
 # the FIX document section 1); fmt, clippy, the full suite, the toolkit manual;
 # non-Linux CI legs.
 #
-# Usage: scripts/mk-fa-line-readers-rows.sh red|green   (run from the repo root)
+# Usage: scripts/mk-fa-line-readers-rows.sh green   (run from the repo root)
+# The wallet tie (mk1 version 1) changed the flags and texts these rows print, so
+# red mode is gone: to see red, run the copy of this script at the FIX's base.
 set -euo pipefail
 export PATH="$HOME/.cargo/bin:$PATH"
-MODE=${1:?usage: $0 red|green}
-case "$MODE" in red|green) ;; *) echo "usage: $0 red|green" >&2; exit 2;; esac
+MODE=${1:?usage: $0 green}
+case "$MODE" in green) ;; *) echo "usage: $0 green" >&2; exit 2;; esac
 REPO=$(git rev-parse --show-toplevel)
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$REPO/target}
 WORK=${WORK:-$REPO/target/mk-fa-rows}
@@ -62,13 +64,10 @@ LS=$'\xe2\x80\xa8'
 NEL=$'\xc2\x85'
 put k_ls_comment.txt "$R0 # first$LS$R1$LF"
 # md1-set files (--from-md1-set).
-put s_plain.txt      "$A$LF$B$LF"
-put s_bom.txt        "$BOM$A$LF$B$LF"
 put s_cr_comment.txt "# note$CR$A$LF$B$LF"
 put s_bom_mid.txt    "$A$LF$BOM$B$LF"
 put s_cr_only.txt    "$A$CR$B$CR"
 put s_trailing_cr.txt "$A$LF$B$CR"
-put s_crlf.txt       "$A$CR$LF$B$CR$LF"
 put s_nel_comment.txt "# note$NEL$A$LF$B$LF"
 # A four-chunk keyed policy (from_md1_set.rs KEYED_POLICY_A) and a cosigner of it (V1).
 KA=(md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu
@@ -76,13 +75,13 @@ KA=(md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgs
     md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77
     md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4)
 put c_plain.txt "$(printf '%s\n' "${KA[@]}")$LF"
+put c_crlf.txt "$(printf '%s\r\n' "${KA[@]}")$LF"
 put c_bom.txt   "$BOM$(printf '%s\n' "${KA[@]}")$LF"
 ENC_V1=(encode --xpub "$X0" --origin-fingerprint 73c5da0a --origin-path "m/48'/0'/0'/2'")
 "$MK" "${ENC_V1[@]}" --from-md1-set c_plain.txt >want_chunk.out 2>/dev/null
 [ -s want_chunk.out ] || { echo "chunked control mint produced nothing" >&2; exit 2; }
+# A and B name no wallet; the rows that use them are refused before the md1 is decoded.
 ENC_SET=(encode --xpub "$X84" --origin-path "m/84'/0'/0'" --origin-fingerprint 73c5da0a)
-"$MK" "${ENC_SET[@]}" --from-md1-set s_plain.txt >want_set.out 2>/dev/null
-[ -s want_set.out ] || { echo "control mint produced nothing" >&2; exit 2; }
 
 FAIL=0
 # spec SPEC FILE: check FILE against one stream spec (see header).
@@ -122,45 +121,28 @@ sbom() { printf '%s' "--from-md1-set $1:$2: this line holds a byte-order mark (U
 # Green: the exit-code spec (2026-11-26) moved these refusals from 64 to 2.
 ENV1='{"error":{"details":null,"exit_code":2,"kind":"InvalidInput","message":"'
 ENV2='"},"schema_version":1}'
-KEYS=(--policy-id-stub deadbeef --json)
+KEYS=(--tie deadbeef --json)
 
-if [ "$MODE" = red ]; then
-  row fa_i3_keys_file_bare_cr_after_comment_refused 0 "$ONE" - -- encode --keys k_cr_comment.txt "${KEYS[@]}"
-  STDIN=k_cr_comment.txt row fa_i3_keys_stdin_bare_cr_after_comment_refused 0 "$ONE" - -- encode --keys - "${KEYS[@]}"
-  row fa_i3_in_file_bare_cr_after_comment_refused 0 "$ONE" - -- encode --in k_cr_comment.txt "${KEYS[@]}"
-  row fa_i3_keys_trailing_bare_cr_refused 0 "$TWO" - -- encode --keys k_trailing_cr.txt "${KEYS[@]}"
-  row fa_i3_keys_bom_after_first_char_refused 64 = "=error: k_bom_mid.txt:2: expected BIP-380 origin notation \`[fingerprint/path]xpub\`, got \"\\u{feff}$R1\"" -- encode --keys k_bom_mid.txt --policy-id-stub deadbeef
-  row fa_i4_md1_set_leading_bom_normalised 0 "!@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_bom.txt
-  row fa_i4_md1_set_leading_bom_chunked_normalised 1 = "=error: md1 input rejected: chunk set incomplete: got 3 chunks, expected 4" -- "${ENC_V1[@]}" --from-md1-set c_bom.txt
-  row fa_i4_md1_set_bare_cr_after_comment_refused 0 "!@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_cr_comment.txt
-  row fa_i4_md1_set_bom_after_first_char_refused 0 "!@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_bom_mid.txt
-  row fa_i4_md1_set_cr_only_refused 1 = "=error: md1 input rejected: codex32 decode error: character '1' not in codex32 alphabet" -- "${ENC_SET[@]}" --from-md1-set s_cr_only.txt
-  row fa_i4_md1_set_trailing_bare_cr_refused 0 "@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_trailing_cr.txt
-  row fa_i3_keys_line_separator_after_comment_refused 0 "$ONE" - -- encode --keys k_ls_comment.txt "${KEYS[@]}"
-  row fa_i4_md1_set_nel_after_comment_refused 0 "!@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_nel_comment.txt
-else
-  row fa_i3_keys_file_bare_cr_after_comment_refused 2 = "=error: $(kcr --keys file 1)" -- encode --keys k_cr_comment.txt --policy-id-stub deadbeef
-  row fa_i3_keys_file_bare_cr_after_comment_refused_json 2 "=$ENV1$(kcr --keys file 1)$ENV2" = -- encode --keys k_cr_comment.txt "${KEYS[@]}"
-  STDIN=k_cr_comment.txt row fa_i3_keys_stdin_bare_cr_after_comment_refused 2 = "=error: $(kcr --keys '<stdin>' 1)" -- encode --keys - --policy-id-stub deadbeef
-  row fa_i3_in_file_bare_cr_after_comment_refused 2 = "=error: $(kcr --in file 1)" -- encode --in k_cr_comment.txt --policy-id-stub deadbeef
-  row fa_i3_keys_trailing_bare_cr_refused 2 = "=error: $(kcr --keys file 2)" -- encode --keys k_trailing_cr.txt --policy-id-stub deadbeef
-  row fa_i3_keys_bom_after_first_char_refused 2 = "=error: $(kbom --keys file 2)" -- encode --keys k_bom_mid.txt --policy-id-stub deadbeef
-  row fa_i4_md1_set_leading_bom_normalised 0 "@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_bom.txt
-  row fa_i4_md1_set_leading_bom_chunked_normalised 0 "@want_chunk.out" - -- "${ENC_V1[@]}" --from-md1-set c_bom.txt
-  row fa_i4_md1_set_bare_cr_after_comment_refused 2 = "=error: $(scr file 1)" -- "${ENC_SET[@]}" --from-md1-set s_cr_comment.txt
-  row fa_i4_md1_set_bom_after_first_char_refused 2 = "=error: $(sbom file 2)" -- "${ENC_SET[@]}" --from-md1-set s_bom_mid.txt
-  row fa_i4_md1_set_cr_only_refused 2 = "=error: $(scr file 1)" -- "${ENC_SET[@]}" --from-md1-set s_cr_only.txt
-  row fa_i4_md1_set_trailing_bare_cr_refused 2 = "=error: $(scr file 2)" -- "${ENC_SET[@]}" --from-md1-set s_trailing_cr.txt
-  row fa_i3_keys_line_separator_after_comment_refused 2 = "=error: $(klb --keys file 1 'line separator (U+2028)')" -- encode --keys k_ls_comment.txt --policy-id-stub deadbeef
-  row fa_i4_md1_set_nel_after_comment_refused 2 = "=error: $(slb file 1 'next-line character (U+0085)')" -- "${ENC_SET[@]}" --from-md1-set s_nel_comment.txt
-fi
-# Controls: identical in both modes, except the exit code of a refusal, which
+row fa_i3_keys_file_bare_cr_after_comment_refused 2 = "=error: $(kcr --keys file 1)" -- encode --keys k_cr_comment.txt --tie deadbeef
+row fa_i3_keys_file_bare_cr_after_comment_refused_json 2 "=$ENV1$(kcr --keys file 1)$ENV2" = -- encode --keys k_cr_comment.txt "${KEYS[@]}"
+STDIN=k_cr_comment.txt row fa_i3_keys_stdin_bare_cr_after_comment_refused 2 = "=error: $(kcr --keys '<stdin>' 1)" -- encode --keys - --tie deadbeef
+row fa_i3_in_file_bare_cr_after_comment_refused 2 = "=error: $(kcr --in file 1)" -- encode --in k_cr_comment.txt --tie deadbeef
+row fa_i3_keys_trailing_bare_cr_refused 2 = "=error: $(kcr --keys file 2)" -- encode --keys k_trailing_cr.txt --tie deadbeef
+row fa_i3_keys_bom_after_first_char_refused 2 = "=error: $(kbom --keys file 2)" -- encode --keys k_bom_mid.txt --tie deadbeef
+row fa_i4_md1_set_leading_bom_chunked_normalised 0 "@want_chunk.out" - -- "${ENC_V1[@]}" --from-md1-set c_bom.txt
+row fa_i4_md1_set_bare_cr_after_comment_refused 2 = "=error: $(scr file 1)" -- "${ENC_SET[@]}" --from-md1-set s_cr_comment.txt
+row fa_i4_md1_set_bom_after_first_char_refused 2 = "=error: $(sbom file 2)" -- "${ENC_SET[@]}" --from-md1-set s_bom_mid.txt
+row fa_i4_md1_set_cr_only_refused 2 = "=error: $(scr file 1)" -- "${ENC_SET[@]}" --from-md1-set s_cr_only.txt
+row fa_i4_md1_set_trailing_bare_cr_refused 2 = "=error: $(scr file 2)" -- "${ENC_SET[@]}" --from-md1-set s_trailing_cr.txt
+row fa_i3_keys_line_separator_after_comment_refused 2 = "=error: $(klb --keys file 1 'line separator (U+2028)')" -- encode --keys k_ls_comment.txt --tie deadbeef
+row fa_i4_md1_set_nel_after_comment_refused 2 = "=error: $(slb file 1 'next-line character (U+0085)')" -- "${ENC_SET[@]}" --from-md1-set s_nel_comment.txt
+# Controls. The exit-code spec changed some of their codes:
 # the exit-code spec (2026-11-26) moved from 64 to 2 after this FIX.
 # A later ruling also stopped mk printing a file path: green names it `file`.
-CR_ONLY_RC=2; CR_ONLY_NAME=file; [ "$MODE" = red ] && { CR_ONLY_RC=64; CR_ONLY_NAME=k_cr_only.txt; }
+CR_ONLY_RC=2; CR_ONLY_NAME=file
 row fa_control_keys_lf_mints_two 0 "$TWO" - -- encode --keys k_lf.txt "${KEYS[@]}"
 row fa_control_keys_crlf_mints_two 0 "$TWO" - -- encode --keys k_crlf.txt "${KEYS[@]}"
 row fa_control_keys_leading_bom_mints_two 0 "$TWO" - -- encode --keys k_bom.txt "${KEYS[@]}"
-row fa_control_keys_cr_only_text_unchanged "$CR_ONLY_RC" = "=error: --keys $CR_ONLY_NAME: the file uses CR-only line endings (classic Mac), so every record after the first would be read as part of line 1. Convert it to LF or CRLF." -- encode --keys k_cr_only.txt --policy-id-stub deadbeef
-row fa_control_md1_set_crlf_equals_lf 0 "@want_set.out" - -- "${ENC_SET[@]}" --from-md1-set s_crlf.txt
+row fa_control_keys_cr_only_text_unchanged "$CR_ONLY_RC" = "=error: --keys $CR_ONLY_NAME: the file uses CR-only line endings (classic Mac), so every record after the first would be read as part of line 1. Convert it to LF or CRLF." -- encode --keys k_cr_only.txt --tie deadbeef
+row fa_control_md1_set_crlf_equals_lf 0 "@want_chunk.out" - -- "${ENC_V1[@]}" --from-md1-set c_crlf.txt
 [ $FAIL = 0 ] && echo "ALL ROWS MATCH $MODE" || { echo "ROWS DIFFER FROM $MODE"; exit 1; }

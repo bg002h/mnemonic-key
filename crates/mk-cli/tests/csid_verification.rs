@@ -15,7 +15,7 @@
 //! - `SEED_plate_b_ef12f` -- its clean twin: byte-identical content, but
 //!   minted without `--chunk-set-id`, so declared == derived == `ef12f`.
 //! - `LZ1_derived_below_0x10000` -- a clean row whose id is `< 0x10000`
-//!   (`0191c`), exercising the `{:05x}` leading-zero rendering path.
+//!   (`05db8`), exercising the `{:05x}` leading-zero rendering path.
 //!
 //! Both seed cards' origin path is `48'/0'/0'/2'` (BIP-48 multisig
 //! cosigner), so `mk address` refuses them with exit 64 regardless of R2 --
@@ -253,7 +253,7 @@ fn inspect_prints_stamped_chunk_set_id_unconditionally() {
     assert_eq!(out_lz.status.code(), Some(0));
     let stdout_lz = String::from_utf8_lossy(&out_lz.stdout).to_string();
     assert!(
-        stdout_lz.contains("chunk_set_id:        0191c"),
+        stdout_lz.contains("chunk_set_id:        05db8"),
         "inspect must render the leading zero ({{:05x}}), not truncate to 4 digits; \
          stdout={stdout_lz:?}"
     );

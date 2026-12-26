@@ -4,9 +4,9 @@
 //! `mk encode --from-md1-set wallet.md1`, so this flag reads what `md` wrote.
 //!
 //! **The load-bearing property is EQUIVALENCE**, exactly as `--keys` is to a
-//! per-key loop: `--from-md1-set FILE` must bind the stub the way the repeated
+//! per-key loop: `--from-md1-set FILE` must bind the tie the way the repeated
 //! `--from-md1` it replaces does, byte for byte. A flag that merely "worked"
-//! could bind a different stub and mint a card that engraves fine and is refused
+//! could bind a different tie and mint a card that engraves fine and is refused
 //! at recovery.
 //!
 //! **And it must be independent of which era wrote the file.** Today `md encode`
@@ -20,7 +20,7 @@ use std::process::Command;
 use assert_cmd::cargo::CommandCargoExt;
 
 /// A REAL keyed wallet-policy md1, four chunks, minted by the primary
-/// `md encode --force-chunked` — the same fixture `template_id_stub.rs` uses.
+/// `md encode --force-chunked` — the same fixture `from_md1_chunk_sets.rs` uses.
 /// A keyed policy is 246 data symbols against a regular-code cap of 80, so it
 /// cannot arrive any other way.
 const KEYED_POLICY_A: [&str; 4] = [
@@ -40,7 +40,7 @@ const KEYED_POLICY_B: [&str; 4] = [
 ];
 
 /// `@0` of both policies. `mk encode` refuses to stamp a card with a KEYED
-/// policy's stub unless the xpub is one of that policy's cosigners, so the
+/// policy's tie unless the xpub is one of that policy's cosigners, so the
 /// fixture has to be a real member.
 const V1_XPUB: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const V1_FP: &str = "73c5da0a";
@@ -118,7 +118,7 @@ fn from_md1_set_equals_four_repeated_from_md1() {
 
     assert_eq!(
         via_set, via_repeat,
-        "--from-md1-set must bind the same stub"
+        "--from-md1-set must name the same wallet"
     );
     assert!(via_set.starts_with("mk1"));
 }
@@ -201,63 +201,37 @@ fn from_md1_set_accepts_grouped_and_ungrouped_alike() {
     );
 }
 
-/// Repeatable, and it composes with `--from-md1`: two policies are TWO stubs on
-/// one card, in the order given, however they were supplied.
+/// Repeatable, and it composes with `--from-md1`: two policies are TWO ties on
+/// one card, and the card is the same in whatever order and by whatever flag
+/// they were given (ties stand on the card in rising order).
 #[test]
 fn from_md1_set_is_repeatable_and_composes() {
     let d = tempfile::tempdir().unwrap();
-    let a = write(
-        d.path(),
-        "a.md1",
-        &format!("{}\n", KEYED_POLICY_A.join("\n")),
-    );
-    let b = write(
-        d.path(),
-        "b.md1",
-        &format!("{}\n", KEYED_POLICY_B.join("\n")),
-    );
+    let file = |name: &str, md1: &[&str]| write(d.path(), name, &format!("{}\n", md1.join("\n")));
+    let a = file("a.md1", &KEYED_POLICY_A);
+    let b = file("b.md1", &KEYED_POLICY_B);
 
-    let mut both = repeated(&KEYED_POLICY_A);
-    both.extend(repeated(&KEYED_POLICY_B));
-    let via_repeat = stdout_of(&run(&both));
-
-    assert_eq!(
-        stdout_of(&run(&set_args(&[&a, &b]))),
-        via_repeat,
-        "two --from-md1-set files equal eight repeated --from-md1"
-    );
-
-    // MIXING the two channels composes by FLAG, not by argv position:
-    // `--policy-id-stub` values first, then `--from-md1`, then
-    // `--from-md1-set`. That is the order `mk encode` already used for the first
-    // two, and clap does not preserve inter-flag argv order without asking for
-    // it. It is asserted rather than left implicit because stub ORDER is on the
-    // wire -- a different order is a different card -- so a reader must be able
-    // to predict it. (`mk verify` compares stubs as a multiset, so a card minted
-    // in either order still verifies, with a note.)
+    let mut repeat = repeated(&KEYED_POLICY_A);
+    repeat.extend(repeated(&KEYED_POLICY_B));
+    let mut reversed = repeated(&KEYED_POLICY_B);
+    reversed.extend(repeated(&KEYED_POLICY_A));
     let mut mixed = set_args(&[&a]);
     mixed.extend(repeated(&KEYED_POLICY_B));
-    let mut b_then_a = repeated(&KEYED_POLICY_B);
-    b_then_a.extend(repeated(&KEYED_POLICY_A));
-    assert_eq!(
-        stdout_of(&run(&mixed)),
-        stdout_of(&run(&b_then_a)),
-        "--from-md1 binds before --from-md1-set, whatever their argv positions"
-    );
-    assert_ne!(
-        stdout_of(&run(&mixed)),
-        via_repeat,
-        "...and that really is a different card, so the order is worth pinning"
-    );
+
+    let want = stdout_of(&run(&set_args(&[&a, &b])));
+    for args in [set_args(&[&b, &a]), repeat, reversed, mixed] {
+        assert_eq!(stdout_of(&run(&args)), want, "{args:?}");
+    }
+    assert_ne!(stdout_of(&run(&set_args(&[&a]))), want);
 }
 
 /// **A file with no md1 in it is REFUSED, not silently skipped to nothing.**
 ///
 /// "Skip every line that is not an md1 string" is what makes the flag tolerant
 /// of a header — and, unguarded, it is also what would make a mistyped path to a
-/// README bind zero stubs. `mk encode` would then fall through to
-/// "at least one of --policy-id-stub or --from-md1 is required" and name flags
-/// the operator did supply, or worse, mint against some other stub they did.
+/// README name no wallet. `mk encode` would then fall through to
+/// "say which wallet the card names" and list a flag the operator did supply,
+/// or worse, mint against some other wallet they did.
 #[test]
 fn from_md1_set_with_no_md1_lines_is_refused_naming_the_file() {
     let d = tempfile::tempdir().unwrap();

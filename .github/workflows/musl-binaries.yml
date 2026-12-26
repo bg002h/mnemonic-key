@@ -91,7 +91,7 @@ jobs:
       run_aarch64: true
       miniscript_rev: "ff4732e5f75aa555682343cb180fa72ee3e8e9d5"
       git_source_url: "https://github.com/bg002h/descriptor-mnemonic"
-      git_source_rev: "e78bfdbb50288506172292af3376ddee7e6c244b"
+      git_source_rev: "5be95b0443071c3e93a172de0874a53d12d98ec2"
       # Source the centralized recipe from the toolkit at the F-675 fix (4120af85,
       # toolkit master; contains 327f9a16). MUST match the `uses:` pin above.
       toolkit_ref: 4120af853ec68dc515cb4ac0eb7245a018a50c78
@@ -198,9 +198,9 @@ jobs:
             cross build --locked --offline --release \
               --target "$TARGET" -p mk-cli --bin mk \
               --config 'source.crates-io.replace-with="vendored-sources"' \
-              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".git="https://github.com/bg002h/descriptor-mnemonic"' \
-              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".rev="e78bfdbb50288506172292af3376ddee7e6c244b"' \
-              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".replace-with="vendored-sources"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".git="https://github.com/bg002h/descriptor-mnemonic"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".rev="5be95b0443071c3e93a172de0874a53d12d98ec2"' \
+              --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".replace-with="vendored-sources"' \
               --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
               --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
               --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \
@@ -264,9 +264,9 @@ jobs:
               cargo build --locked --offline --release \
                 --target "$TARGET" -p mk-cli --bin mk \
                 --config '"'"'source.crates-io.replace-with="vendored-sources"'"'"' \
-                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
-                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".rev="e78bfdbb50288506172292af3376ddee7e6c244b"'"'"' \
-                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=e78bfdbb50288506172292af3376ddee7e6c244b".replace-with="vendored-sources"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".rev="5be95b0443071c3e93a172de0874a53d12d98ec2"'"'"' \
+                --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=5be95b0443071c3e93a172de0874a53d12d98ec2".replace-with="vendored-sources"'"'"' \
                 --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
                 --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
                 --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \

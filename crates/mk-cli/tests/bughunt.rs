@@ -39,7 +39,7 @@ fn bughunt_mk_01_encode_without_fingerprint_flag_not_silent() {
             V1_XPUB,
             "--origin-path",
             "m/48'/0'/0'/2'",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
         ])
         .output()
@@ -64,13 +64,7 @@ fn bughunt_mk_01_keys_and_in_encode_need_no_fingerprint_flag() {
     std::fs::write(&f, format!("[73c5da0a/48'/0'/0'/2']{V1_XPUB}\n")).unwrap();
     for flag in ["--keys", "--in"] {
         let o = mk()
-            .args([
-                "encode",
-                flag,
-                f.to_str().unwrap(),
-                "--policy-id-stub",
-                "deadbeef",
-            ])
+            .args(["encode", flag, f.to_str().unwrap(), "--tie", "deadbeef"])
             .output()
             .unwrap();
         assert_eq!(o.status.code(), Some(0), "{flag}: {}", desc(&o));

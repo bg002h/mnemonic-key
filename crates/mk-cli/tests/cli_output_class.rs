@@ -84,7 +84,7 @@ fn encode_emits_watch_only_advisory() {
             V2_84_MAIN,
             "--origin-path",
             "m/84h/0h/0h",
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
         ])

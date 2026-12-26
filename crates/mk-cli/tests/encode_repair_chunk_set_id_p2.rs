@@ -101,7 +101,7 @@ fn encode(extra: &[&str]) -> std::process::Output {
         "aabbccdd",
         "--origin-path",
         "m/48'/0'/0'/2'",
-        "--policy-id-stub",
+        "--tie",
         "11223344",
         "--group-size",
         "0",
@@ -206,7 +206,7 @@ fn mint_pin_equal_to_derived_id_is_silent() {
 
 /// Pinned mismatch, one substitution in chunk 1. The input happens
 /// to be in header order. A reversed set is tested separately.
-const EXPECTED_REPAIR_JSON: &str = "{\"schema_version\":\"1\",\"kind\":\"mk1\",\"corrected_chunks\":[\"mk1qpzg69pqqsqsqrrhvket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawhtfl552clzu3rgv\",\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\"],\"repairs\":[{\"chunk_index\":1,\"input_index\":1,\"original_chunk\":\"mk1qpzg69ppjd334aa2pecffwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_chunk\":\"mk1qpzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397uhnqu3pd7wy4mw3\",\"corrected_positions\":[{\"position\":20,\"was\":\"f\",\"now\":\"g\"}]}]}";
+const EXPECTED_REPAIR_JSON: &str = "{\"schema_version\":\"1\",\"kind\":\"mk1\",\"corrected_chunks\":[\"mk1ppzg69pqpcqsqq68pket9v4jq5zg3vs7zqsrq9dlh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alh7lml0alhupawlj9spz9nvfpes55\",\"mk1ppzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397jmpgjn3c2xnlhau\"],\"repairs\":[{\"chunk_index\":1,\"input_index\":1,\"original_chunk\":\"mk1ppzg69ppjd334aa2pecffwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397jmpgjn3c2xnlhau\",\"corrected_chunk\":\"mk1ppzg69ppjd334aa2pecfgwwagl7qqxkdpvrjwectvecw5552eq7tqynlfth397jmpgjn3c2xnlhau\",\"corrected_positions\":[{\"position\":20,\"was\":\"f\",\"now\":\"g\"}]}]}";
 
 #[test]
 fn repair_blessed_damaged_pinned_card_warns_with_mint_time_clause() {

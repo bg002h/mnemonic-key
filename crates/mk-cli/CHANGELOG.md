@@ -9,6 +9,21 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-26
+
+Next release: 0.24.0
+
+**Breaking: `mk1` is at version 1. This release refuses the cards of earlier ones (`mk1 version 0 is not one this release reads (it reads 1)`) and earlier ones refuse its cards. Make a card again from its key.**
+
+### Changed
+
+- **`mk encode` asks which wallet the card names.** `--from-md1` and `--from-md1-set` need a policy card that holds every key, and work out the wallet's 4-byte tie; a policy card that lacks a key is refused (exit 2), where a template's id was written before. `--tie HEX` replaces `--policy-id-stub`, which is gone. The new `--untied` makes a shorter card that names no wallet. Without any of them: exit 64. A note on stderr says what the card names.
+- One tie from two sources is one tie; the refusal "is bound twice" is gone, and the order of the sources no longer changes the card.
+- **`mk verify`** takes `--tie`, `--untied` and the new `--from-md1-set`. A policy card must hold every key (exit 2). A card that names no wallet passes when its key and path are the policy's, and `mk` says that only they were compared. A further tie on the card is a note. In `--json`, `membership` rows are `wallet_tie` with `checked` or `key_only`.
+- `decode` and `inspect` print `wallet_ties` in place of `policy_id_stubs`, also in `--json`.
+- The chunk-set id is always the one of the card's content; the id that `mnemonic bundle` made from the old value and the slot number now gets the same warning as any other pinned id, and `bundle_stamped` is gone from `mk verify --json`.
+- md-codec is 0.54.0 with its `derive` feature, for `compute_wallet_tie`.
+
 ## [0.23.0] — 2026-12-24
 
 Next release: 0.23.0

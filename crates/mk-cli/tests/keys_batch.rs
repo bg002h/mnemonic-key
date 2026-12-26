@@ -31,7 +31,7 @@ const KEYS: [(&str, &str, &str); 3] = [
     ),
 ];
 
-const STUB: &str = "5b48af35";
+const TIE: &str = "5b48af35";
 
 /// Render key records as a `--keys` file body.
 fn keyfile_body(keys: &[(&str, &str, &str)]) -> String {
@@ -89,8 +89,8 @@ fn batch_matches_per_key_loop() {
                 "encode",
                 "--keys",
                 kf.to_str().unwrap(),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -111,8 +111,8 @@ fn batch_matches_per_key_loop() {
                     fp,
                     "--origin-path",
                     &format!("m/{path}"),
-                    "--policy-id-stub",
-                    STUB,
+                    "--tie",
+                    TIE,
                     "--group-size",
                     "0",
                 ])
@@ -153,13 +153,7 @@ fn stdout_carries_mk1_lines_only_and_stderr_labels_each_card() {
     let body = keyfile_body(&KEYS);
     let kf = write_keyfile(&body);
     let output = mk()
-        .args([
-            "encode",
-            "--keys",
-            kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
-        ])
+        .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", TIE])
         .output()
         .unwrap();
     let out = stdout_of(&output);
@@ -201,8 +195,8 @@ fn stdout_carries_mk1_lines_only_and_stderr_labels_each_card() {
                 KEYS[0].0,
                 "--origin-path",
                 &format!("m/{}", KEYS[0].1),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -234,8 +228,8 @@ fn comments_and_blanks_are_ignored() {
                 "encode",
                 "--keys",
                 write_keyfile(&annotated).to_str().unwrap(),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -248,8 +242,8 @@ fn comments_and_blanks_are_ignored() {
                 "encode",
                 "--keys",
                 write_keyfile(&plain).to_str().unwrap(),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -269,13 +263,7 @@ fn bad_record_names_the_line_number() {
     );
     let kf = write_keyfile(&body);
     let out = mk()
-        .args([
-            "encode",
-            "--keys",
-            kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
-        ])
+        .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", TIE])
         .output()
         .unwrap();
     assert!(
@@ -297,13 +285,7 @@ fn bad_record_names_the_line_number() {
 fn empty_keyfile_is_refused() {
     let kf = write_keyfile("# nothing but a comment\n\n");
     let out = mk()
-        .args([
-            "encode",
-            "--keys",
-            kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
-        ])
+        .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", TIE])
         .output()
         .unwrap();
     assert!(!out.status.success(), "an empty key list must not exit 0");
@@ -329,7 +311,7 @@ fn keys_refuses_single_card_flags() {
         vec!["--chunk-set-id", "0x1234"],
         vec!["--privacy-preserving"],
     ] {
-        let mut args = vec!["encode", "--keys", k, "--policy-id-stub", STUB];
+        let mut args = vec!["encode", "--keys", k, "--tie", TIE];
         args.extend(extra.iter().copied());
         let out = mk().args(&args).output().unwrap();
         assert!(
@@ -358,8 +340,8 @@ fn json_batch_wraps_the_single_card_object() {
                 "encode",
                 "--keys",
                 kf.to_str().unwrap(),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--json",
             ])
             .output()
@@ -386,8 +368,8 @@ fn json_batch_wraps_the_single_card_object() {
                     fp,
                     "--origin-path",
                     &format!("m/{path}"),
-                    "--policy-id-stub",
-                    STUB,
+                    "--tie",
+                    TIE,
                     "--json",
                 ])
                 .output()
@@ -434,8 +416,8 @@ fn record_order_follows_file_order() {
             "encode",
             "--keys",
             kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
+            "--tie",
+            TIE,
             "--group-size",
             "0",
         ])
@@ -467,8 +449,8 @@ fn record_order_follows_file_order() {
                 fp,
                 "--origin-path",
                 &format!("m/{path}"),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -508,34 +490,29 @@ fn short_coverage_of_a_keyed_policy_is_noted_not_refused() {
             "encode",
             "--keys",
             kf.to_str().unwrap(),
-            "--policy-id-stub",
-            STUB,
+            "--tie",
+            TIE,
             "--group-size",
             "0",
         ])
         .output()
         .unwrap();
-    // --policy-id-stub carries no cosigner list either, so this must be silent
+    // --tie carries no cosigner list either, so this must be silent
     // AND succeed: the note is only reachable via a KEYED --from-md1 policy.
     assert!(out.status.success(), "a short set must still mint");
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(
         !err.contains("cosigner"),
-        "a stub-only encode has no cosigner list to compare against: {err}"
+        "an encode with --tie alone has no cosigner list to compare against: {err}"
     );
 }
 
-/// `verify --from-md1` compares stubs as a MULTISET, so the same card checked
-/// against the same policies in a different argument order still passes — and
-/// a genuinely wrong stub still fails.
-///
-/// The ordered comparison this replaces returned exit 4 for a CORRECT card
-/// whose `--from-md1` groups were supplied in a different order (R1). A false
-/// negative on a verification tool invites re-engraving a good plate.
+/// The order in which `verify` is given ties does not matter, and a wrong tie
+/// still fails. A card may name further wallets: that is a note, not a failure.
 #[test]
-fn verify_stub_comparison_is_order_independent_but_not_blind() {
+fn verify_tie_comparison_is_order_independent_but_not_blind() {
     let (fp, path, x) = KEYS[0];
-    let mint = |stubs: &[&str]| -> Vec<String> {
+    let mint = |ties: &[&str]| -> Vec<String> {
         let mut args = vec![
             "encode".to_string(),
             "--xpub".into(),
@@ -547,8 +524,8 @@ fn verify_stub_comparison_is_order_independent_but_not_blind() {
             "--group-size".into(),
             "0".into(),
         ];
-        for s in stubs {
-            args.push("--policy-id-stub".into());
+        for s in ties {
+            args.push("--tie".into());
             args.push((*s).into());
         }
         stdout_of(&mk().args(&args).output().unwrap())
@@ -560,11 +537,11 @@ fn verify_stub_comparison_is_order_independent_but_not_blind() {
     let card = mint(&["5b48af35", "38bd7cec"]);
     assert!(!card.is_empty());
 
-    let verify = |stubs: &[&str]| -> Option<i32> {
+    let verify = |ties: &[&str]| -> Option<i32> {
         let mut args = vec!["verify".to_string()];
         args.extend(card.iter().cloned());
-        for s in stubs {
-            args.push("--policy-id-stub".into());
+        for s in ties {
+            args.push("--tie".into());
             args.push((*s).into());
         }
         mk().args(&args).output().unwrap().status.code()
@@ -574,20 +551,16 @@ fn verify_stub_comparison_is_order_independent_but_not_blind() {
     assert_eq!(
         verify(&["38bd7cec", "5b48af35"]),
         Some(0),
-        "swapped order, same binding"
+        "swapped order, same ties"
     );
-    // Still catches a genuinely different binding, and a short one.
+    // Still catches a wrong wallet.
     assert_eq!(
         verify(&["5b48af35", "deadbeef"]),
         Some(1),
-        "a wrong stub must fail"
+        "a wrong tie must fail"
     );
-    assert_eq!(verify(&["5b48af35"]), Some(1), "a missing stub must fail");
-    assert_eq!(
-        verify(&["5b48af35", "5b48af35"]),
-        Some(1),
-        "multiset, not set: a duplicated stub must not stand in for a distinct one"
-    );
+    assert_eq!(verify(&["5b48af35"]), Some(0), "one of the card's two");
+    assert_eq!(verify(&["5b48af35", "5b48af35"]), Some(0), "one tie twice");
 }
 
 /// The declared origin fingerprint is checked where the xpub PROVES it: at
@@ -623,8 +596,8 @@ fn origin_fingerprint_is_checked_where_the_xpub_proves_it() {
                 "encode",
                 "--keys",
                 kf.to_str().unwrap(),
-                "--policy-id-stub",
-                STUB,
+                "--tie",
+                TIE,
                 "--group-size",
                 "0",
             ])
@@ -663,7 +636,7 @@ fn origin_fingerprint_is_checked_where_the_xpub_proves_it() {
 fn malformed_record_refusal_gives_no_length() {
     let path = write_keyfile("abandon abandon abandon abandon about\n");
     let out = mk()
-        .args(["encode", "--policy-id-stub", STUB, "--keys"])
+        .args(["encode", "--tie", TIE, "--keys"])
         .arg(&path)
         .output()
         .unwrap();
@@ -684,7 +657,7 @@ fn bad_record_path_refusal_gives_a_data_free_reason() {
     let refusal = |path: &str| {
         let file = write_keyfile(&format!("[73c5da0a/{path}]{x}\n"));
         let out = mk()
-            .args(["encode", "--policy-id-stub", STUB, "--keys"])
+            .args(["encode", "--tie", TIE, "--keys"])
             .arg(&file)
             .output()
             .unwrap();

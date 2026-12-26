@@ -5,7 +5,7 @@ use assert_cmd::Command;
 fn equal_chunk_indexes_are_told_apart() {
     let mk = || Command::cargo_bin("mk").unwrap();
     let mut input = Vec::new();
-    for stub in ["deadbeef", "cafebabe"] {
+    for tie in ["deadbeef", "cafebabe"] {
         let o = mk()
             .args([
                 "encode",
@@ -14,8 +14,8 @@ fn equal_chunk_indexes_are_told_apart() {
                 "--privacy-preserving",
                 "--origin-path",
                 "m/84'/0'/0'",
-                "--policy-id-stub",
-                stub,
+                "--tie",
+                tie,
             ])
             .output()
             .unwrap();

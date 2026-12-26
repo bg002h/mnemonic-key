@@ -12,8 +12,9 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, fmt_fingerprint, fmt_stub, read_mk1_strings,
-    set_code_variant, warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, fmt_fingerprint, read_mk1_strings,
+    set_code_variant, wallet_ties_json, wallet_ties_text, warn_chunk_set_id_mismatch,
+    warn_corrections_applied, warn_if_invalid,
 };
 use crate::error::{CliError, Result};
 
@@ -42,7 +43,7 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only. Per
     // plan P1, seated here at this verb's own decode call -- deleting this
     // one line is the P1 mutation gate for `decode`.
-    warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card), &card);
+    warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card));
     crate::cmd::path_mark::note_card(&card.origin_path);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
@@ -70,19 +71,17 @@ fn emit_text(card: &KeyCard, chunks: usize, variant: &str) {
         None => println!("origin_fingerprint:  (omitted, privacy-preserving mode)"),
     }
     println!("origin_path:         {}", card.origin_path);
-    let stubs: Vec<String> = card.policy_id_stubs.iter().map(fmt_stub).collect();
-    println!("policy_id_stubs:     {}", stubs.join(", "));
+    println!("wallet_ties:         {}", wallet_ties_text(card));
     println!("chunks:              {chunks} ({variant})");
 }
 
 fn emit_json(card: &KeyCard, chunks: usize, variant: &str) -> Result<()> {
-    let stubs: Vec<String> = card.policy_id_stubs.iter().map(fmt_stub).collect();
     let envelope = json!({
         "schema_version": 1,
         "xpub": card.xpub.to_string(),
         "origin_fingerprint": card.origin_fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.origin_path.to_string(),
-        "policy_id_stubs": stubs,
+        "wallet_ties": wallet_ties_json(card),
         "chunks": chunks,
         "code_variant": variant,
     });

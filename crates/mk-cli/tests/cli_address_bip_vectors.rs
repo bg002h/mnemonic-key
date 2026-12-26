@@ -57,7 +57,7 @@ fn encode_card(xpub: &str, origin_path: &str) -> Vec<String> {
             xpub,
             "--origin-path",
             origin_path,
-            "--policy-id-stub",
+            "--tie",
             "deadbeef",
             "--privacy-preserving",
             "--group-size",

@@ -27,12 +27,12 @@ pub enum CliError {
     Codec(mk_codec::Error),
     /// md-codec rejected an `--from-md1` input.
     MdCodec(md_codec::Error),
-    /// `verify` mode with `--xpub` / `--origin-*` / `--policy-id-stub` /
-    /// `--from-md1` flags found a mismatch between the decoded card and
+    /// `verify` mode with `--xpub` / `--origin-*` / `--tie` /
+    /// `--untied` / `--from-md1` flags found a mismatch between the decoded card and
     /// the user-supplied expected value. Exit 1 (NO).
     ContentMismatch {
         /// Field name whose value disagreed (`xpub`, `origin_fingerprint`,
-        /// `origin_path`, `policy_id_stubs`, `cosigner`).
+        /// `origin_path`, `wallet_ties`, `cosigner`).
         field: String,
         /// Expected value, formatted for human display.
         expected: String,
@@ -44,7 +44,7 @@ pub enum CliError {
     /// `--count`). Exit 64; never combines.
     UsageError(String),
     /// An input is wrong for this verb whatever the flags: a malformed xpub,
-    /// fingerprint, path or stub value, a key file record, empty input, a card
+    /// fingerprint, path or tie value, a key file record, empty input, a card
     /// the verb cannot use. Exit 2 (INVALID).
     Invalid(String),
     /// The input is well-formed but does not match what it should (a key that
@@ -236,7 +236,9 @@ fn mk_codec_class(e: &mk_codec::Error) -> u8 {
         | E::UnsupportedVersion(_)
         | E::ReservedBitsSet
         | E::VersionDisagrees { .. }
-        | E::InvalidPolicyIdStubCount
+        | E::WalletTieCountZero
+        | E::WalletTiesNotAscending
+        | E::TooManyWalletTies(_)
         | E::InvalidPathIndicator(_)
         | E::PathTooDeep(_)
         | E::InvalidPathComponent(_)
@@ -323,7 +325,11 @@ fn md_codec_class(e: &md_codec::Error) -> u8 {
         | E::PayloadTooLongForSingleString { .. }
         | E::ChunkSymbolCountOutOfRange { .. }
         | E::StringSymbolCountOutOfRange { .. }
-        | E::MalformedPayloadPadding { .. } => crate::exit::INVALID,
+        | E::MalformedPayloadPadding { .. }
+        | E::MultisigKeyCount { .. }
+        | E::NotMiniscript { .. }
+        | E::WalletTieKeysMissing { .. }
+        | E::WalletTieNoAddress => crate::exit::INVALID,
     }
 }
 
@@ -345,7 +351,9 @@ pub(crate) fn mk_codec_error_kind(e: &mk_codec::Error) -> &'static str {
         mk_codec::Error::UnsupportedVersion(_) => "UnsupportedVersion",
         mk_codec::Error::ReservedBitsSet => "ReservedBitsSet",
         mk_codec::Error::VersionDisagrees { .. } => "VersionDisagrees",
-        mk_codec::Error::InvalidPolicyIdStubCount => "InvalidPolicyIdStubCount",
+        mk_codec::Error::WalletTieCountZero => "WalletTieCountZero",
+        mk_codec::Error::WalletTiesNotAscending => "WalletTiesNotAscending",
+        mk_codec::Error::TooManyWalletTies(_) => "TooManyWalletTies",
         mk_codec::Error::InvalidPathIndicator(_) => "InvalidPathIndicator",
         mk_codec::Error::PathTooDeep(_) => "PathTooDeep",
         mk_codec::Error::InvalidPathComponent(_) => "InvalidPathComponent",

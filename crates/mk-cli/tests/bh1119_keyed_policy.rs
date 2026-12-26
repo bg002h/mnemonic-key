@@ -1,6 +1,6 @@
 //! bughunt-1119 F-E (design/FIX_mk_fe_keyed_policy.md): `mk encode` keyed-policy
-//! membership, repeated key records and repeated stubs (bh-mk-I2, bh-mk-I15,
-//! sweep-1122 row 15, mk-dup-stub). Each test fn is named exactly as its row in the
+//! membership, repeated key records and repeated ties (bh-mk-I2, bh-mk-I15,
+//! sweep-1122 row 15). Each test fn is named exactly as its row in the
 //! FIX's section 5; the rows' shell twin is `scripts/mk-fe-keyed-policy-rows.sh`.
 //! Public keys only.
 
@@ -16,8 +16,6 @@ const TV1M: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2g
 const LEAFM: &str = "xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6QzvJsNBNF5QPBBBg1yVF2LKrcfGdJq86PeLWDMUCYatZPzQu8R";
 /// X0's chain code and key re-serialized at depth 0 (parent fp 00000000, child 0).
 const X0D0: &str = "xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s";
-/// Keyless `wpkh` template, stub 559e64b2.
-const TPL: &str = "md1pqqgqpssfl2l33x0yhyr7";
 const P0: &str = "48'/0'/0'/2'";
 const M0: &str = "m/48'/0'/0'/2'";
 const M1: &str = "m/48'/0'/1'/2'";
@@ -59,6 +57,10 @@ const SIGNET: [&str; 4] = [
     "md1p7jevsctlqmlvch5n4shwf72wvkp39rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwf9h02c9vwzk8s5",
     "md1p7jevsc0wq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3swujkjv9r7y8ge",
 ];
+
+/// The wallet of `A`, `NOFP`, `ELIDED` and `SIGNET`: `wsh(multi(2,X0,X1))`,
+/// whatever origins they state. From the spec's own script (`tie2.py`).
+const WALLET_A: &str = "7d0c6b00";
 
 struct Out {
     code: Option<i32>,
@@ -159,7 +161,7 @@ fn card<'a>(x: &'a str, path: &'a str, fp: &'a str, extra: &[&'a str]) -> Vec<&'
 
 /// The exit-code spec §3 class of each refusal text: a card whose origin
 /// contradicts its own keyed policy is a comparison that came out no (1, test
-/// 4); a repeated record, key, origin or stub, and a policy that repeats a key,
+/// 4); a repeated record, key or origin, and a policy that repeats a key,
 /// are invalid inputs (2).
 fn class_of(text: &str) -> (i32, &'static str) {
     if text.contains("contradicts its own policy") {
@@ -180,24 +182,24 @@ fn mints(o: &Out) {
     assert!(o.stdout.starts_with("mk1"), "stdout: {}", o.stdout);
 }
 
-fn t_path(x: &str, n: u32, stub: &str, policy: &str, card: &str) -> String {
+fn t_path(x: &str, n: u32, tie: &str, policy: &str, card: &str) -> String {
     format!(
-        "xpub {x} is @{n} of the wallet policy with stub {stub}, whose origin path for it is {policy}; the card declares {card}. A card whose origin contradicts its own policy is refused; no card was minted."
+        "xpub {x} is @{n} of the wallet policy with wallet tie {tie}, whose origin path for it is {policy}; the card declares {card}. A card whose origin contradicts its own policy is refused; no card was minted."
     )
 }
-fn t_path_std(x: &str, n: u32, stub: &str, policy: &str, card: &str) -> String {
+fn t_path_std(x: &str, n: u32, tie: &str, policy: &str, card: &str) -> String {
     format!(
-        "xpub {x} is @{n} of the wallet policy with stub {stub}, which states no origin path for it, so its policy id uses the standard origin path for its template, {policy}; the card declares {card}. A card whose origin contradicts its own policy is refused; no card was minted. If {card} is this key's origin, re-encode the md1 with the keys' real origins (md encode --path, or the origin in the template) and mint against the new md1."
+        "xpub {x} is @{n} of the wallet policy with wallet tie {tie}, which states no origin path for it, so its policy id uses the standard origin path for its template, {policy}; the card declares {card}. A card whose origin contradicts its own policy is refused; no card was minted. If {card} is this key's origin, re-encode the md1 with the keys' real origins (md encode --path, or the origin in the template) and mint against the new md1."
     )
 }
-fn t_fp(x: &str, n: u32, stub: &str, policy_fp: &str, card_fp: &str) -> String {
+fn t_fp(x: &str, n: u32, tie: &str, policy_fp: &str, card_fp: &str) -> String {
     format!(
-        "xpub {x} is @{n} of the wallet policy with stub {stub}, whose master fingerprint for it is {policy_fp}; the card declares {card_fp}. A card whose origin contradicts its own policy is refused; no card was minted."
+        "xpub {x} is @{n} of the wallet policy with wallet tie {tie}, whose master fingerprint for it is {policy_fp}; the card declares {card_fp}. A card whose origin contradicts its own policy is refused; no card was minted."
     )
 }
-fn t_repkey(stub: &str, x: &str, slots: &str) -> String {
+fn t_repkey(tie: &str, x: &str, slots: &str) -> String {
     format!(
-        "the wallet policy with stub {stub} holds xpub {x} at {slots}; BIP 388 requires the keys of a policy to be pairwise distinct, so the policy is refused and no card was minted."
+        "the wallet policy with wallet tie {tie} holds xpub {x} at {slots}; BIP 388 requires the keys of a policy to be pairwise distinct, so the policy is refused and no card was minted."
     )
 }
 fn t_rec(src: &str, j: u32, i: u32) -> String {
@@ -218,9 +220,10 @@ fn t_origin2(src: &str, j: u32, origin: &str, i: u32) -> String {
         if src == "<stdin>" { src } else { "file" }
     )
 }
-fn t_stub(stub: &str) -> String {
+/// M4 of the wallet tie spec: a policy card that lacks a key names no wallet.
+fn t_no_key(place: u8) -> String {
     format!(
-        "policy stub {stub} is bound twice; a card lists each policy once, so a stub repeated across --policy-id-stub, --from-md1 and --from-md1-set is refused and no card was minted."
+        "the policy card holds no key for @{place}, so the wallet has no name yet: it needs every key. Give the policy card with all keys, or make a card that names no wallet with --untied"
     )
 }
 fn json_err(text: &str) -> String {
@@ -235,7 +238,7 @@ fn json_err(text: &str) -> String {
 #[test]
 fn fe_i2_path_contradicts_policy() {
     let o = run(&card(X0, M9, "73c5da0a", &["--from-md1-set", "a.md1"]));
-    refused(&o, &t_path(X0, 0, "38bd7cec", M0, M9));
+    refused(&o, &t_path(X0, 0, WALLET_A, M0, M9));
 }
 
 #[test]
@@ -248,43 +251,51 @@ fn fe_i2_path_contradicts_policy_json() {
     ));
     assert_eq!(o.code, Some(1));
     assert_eq!(o.stderr, "");
-    assert_eq!(o.stdout, json_err(&t_path(X0, 0, "38bd7cec", M0, M9)));
+    assert_eq!(o.stdout, json_err(&t_path(X0, 0, WALLET_A, M0, M9)));
 }
 
 #[test]
 fn fe_i2_fingerprint_contradicts_policy() {
     let o = run(&card(X0, M0, "deadbeef", &["--from-md1-set", "a.md1"]));
-    refused(&o, &t_fp(X0, 0, "38bd7cec", "73c5da0a", "deadbeef"));
+    refused(&o, &t_fp(X0, 0, WALLET_A, "73c5da0a", "deadbeef"));
 }
 
 #[test]
 fn fe_i2_second_slot_contradicts_policy() {
     let o = run(&card(X1, M1, "73c5da0a", &["--from-md1-set", "a.md1"]));
-    refused(&o, &t_path(X1, 1, "38bd7cec", M0, M1));
+    refused(&o, &t_path(X1, 1, WALLET_A, M0, M1));
 }
 
+/// A policy card without every key is refused before the origin is compared.
 #[test]
-fn fe_i2_sparse_slot_contradicts_policy() {
-    let o = run(&card(X0, M9, "73c5da0a", &["--from-md1-set", "sparse.md1"]));
-    refused(&o, &t_path(X0, 0, "3a7f6520", M0, M9));
+fn fe_i2_sparse_policy_is_refused_for_its_missing_key() {
+    for path in [M0, M9] {
+        let o = run(&card(
+            X0,
+            path,
+            "73c5da0a",
+            &["--from-md1-set", "sparse.md1"],
+        ));
+        refused(&o, &t_no_key(1));
+    }
 }
 
 #[test]
 fn fe_i2_batch_record_contradicts_policy() {
     let o = run(&["encode", "--keys", "batch9.txt", "--from-md1-set", "a.md1"]);
-    refused(&o, &t_path(X0, 0, "38bd7cec", M0, M9));
+    refused(&o, &t_path(X0, 0, WALLET_A, M0, M9));
 }
 
 #[test]
 fn fe_i2_policy_repeats_key() {
     let o = run(&card(X0, M0, "73c5da0a", &["--from-md1-set", "rep.md1"]));
-    refused(&o, &t_repkey("58e73a11", X0, "@0, @1"));
+    refused(&o, &t_repkey("9235431a", X0, "@0, @1"));
 }
 
 #[test]
 fn fe_i2_elided_origin_path_contradicts_policy() {
     let o = run(&card(X0, M9, "73c5da0a", &["--from-md1-set", "elided.md1"]));
-    refused(&o, &t_path_std(X0, 0, "38bd7cec", M0, M9));
+    refused(&o, &t_path_std(X0, 0, WALLET_A, M0, M9));
 }
 
 #[test]
@@ -295,7 +306,7 @@ fn fe_i2_elided_origin_signet_card() {
         "73c5da0a",
         &["--from-md1-set", "elided.md1"],
     ));
-    refused(&o, &t_path_std(X0, 0, "38bd7cec", M0, MSIG));
+    refused(&o, &t_path_std(X0, 0, WALLET_A, M0, MSIG));
 }
 
 #[test]
@@ -310,44 +321,26 @@ fn fe_i2_elided_origin_master_card() {
         "--from-md1-set",
         "elided.md1",
     ]);
-    refused(&o, &t_path_std(X0D0, 0, "38bd7cec", M0, "m"));
+    refused(&o, &t_path_std(X0D0, 0, WALLET_A, M0, "m"));
 }
 
 // ---- sweep row 15: key-record set checks ----
 
 #[test]
 fn fe_keys_identical_record_twice() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "twice.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "twice.txt", "--tie", "deadbeef"]);
     refused(&o, &t_rec("twice.txt", 2, 1));
 }
 
 #[test]
 fn fe_keys_identical_record_h_spelling() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "twice_h.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "twice_h.txt", "--tie", "deadbeef"]);
     refused(&o, &t_rec("twice_h.txt", 3, 1));
 }
 
 #[test]
 fn fe_keys_one_key_two_origins() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "twoorigins.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "twoorigins.txt", "--tie", "deadbeef"]);
     refused(
         &o,
         &t_key2("twoorigins.txt", 2, 1, &format!("[73c5da0a/{P0}]")),
@@ -356,13 +349,7 @@ fn fe_keys_one_key_two_origins() {
 
 #[test]
 fn fe_keys_one_origin_two_keys() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "twokeys.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "twokeys.txt", "--tie", "deadbeef"]);
     refused(
         &o,
         &t_origin2("twokeys.txt", 3, &format!("[73c5da0a/{P0}]"), 1),
@@ -371,13 +358,7 @@ fn fe_keys_one_origin_two_keys() {
 
 #[test]
 fn fe_keys_one_origin_two_masters() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "twomasters.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "twomasters.txt", "--tie", "deadbeef"]);
     refused(&o, &t_origin2("twomasters.txt", 2, "[3442193e/]", 1));
 }
 
@@ -387,7 +368,7 @@ fn fe_keys_in_flag_and_stdin_same_checks() {
     let body = std::fs::read_to_string(d.path().join("twice.txt")).unwrap();
     let o = run_in(
         d.path(),
-        &["encode", "--in", "-", "--policy-id-stub", "deadbeef"],
+        &["encode", "--in", "-", "--tie", "deadbeef"],
         Some(&body),
     );
     // The record checks name the flag that read standard input (MKE-W2).
@@ -396,90 +377,37 @@ fn fe_keys_in_flag_and_stdin_same_checks() {
 
 #[test]
 fn fe_keys_identical_record_non_adjacent() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "rep13.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "rep13.txt", "--tie", "deadbeef"]);
     refused(&o, &t_rec("rep13.txt", 3, 1));
 }
 
-// ---- mk-dup-stub ----
+// ---- one tie from two sources ----
 
+/// Two sources with one tie are one tie (M7 of the wallet tie spec), and their
+/// order does not matter: the refusal "is bound twice" is gone.
 #[test]
-fn fe_stub_repeated_policy_id_stub() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &[
-            "--policy-id-stub",
-            "deadbeef",
-            "--policy-id-stub",
-            "deadbeef",
-        ],
-    ));
-    refused(&o, &t_stub("deadbeef"));
-}
-
-#[test]
-fn fe_stub_repeated_non_adjacent() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &[
-            "--policy-id-stub",
-            "deadbeef",
-            "--policy-id-stub",
-            "11111111",
-            "--policy-id-stub",
-            "deadbeef",
-        ],
-    ));
-    refused(&o, &t_stub("deadbeef"));
-}
-
-#[test]
-fn fe_stub_repeated_non_adjacent_tail() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &[
-            "--policy-id-stub",
-            "deadbeef",
-            "--policy-id-stub",
-            "11111111",
-            "--policy-id-stub",
-            "11111111",
-        ],
-    ));
-    refused(&o, &t_stub("11111111"));
-}
-
-#[test]
-fn fe_stub_repeated_from_md1() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &["--from-md1", TPL, "--from-md1", TPL],
-    ));
-    refused(&o, &t_stub("559e64b2"));
-}
-
-#[test]
-fn fe_stub_repeated_across_channels() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &["--policy-id-stub", "559e64b2", "--from-md1", TPL],
-    ));
-    refused(&o, &t_stub("559e64b2"));
+fn fe_tie_from_two_sources_is_one_tie() {
+    let mint = |extra: &[&str]| {
+        let o = run(&card(X0, M0, "73c5da0a", extra));
+        mints(&o);
+        o.stdout
+    };
+    let one = mint(&["--from-md1-set", "a.md1"]);
+    let a = ["--from-md1-set", "a.md1"];
+    let tie = ["--tie", WALLET_A];
+    for (x, y) in [
+        (a, a),
+        (a, tie),
+        (tie, tie),
+        (a, ["--from-md1-set", "nofp.md1"]),
+    ] {
+        assert_eq!(mint(&[x, y].concat()), one, "{x:?} {y:?}");
+    }
+    let dead = ["--tie", "deadbeef"];
+    let two = mint(&[tie, dead].concat());
+    assert_ne!(two, one);
+    assert_eq!(mint(&[dead, tie].concat()), two);
+    assert_eq!(mint(&[dead, a, dead].concat()), two);
 }
 
 // ---- controls: unchanged ----
@@ -517,12 +445,6 @@ fn fe_control_policy_without_fingerprints_mints() {
 }
 
 #[test]
-fn fe_control_sparse_unfilled_slot_mints() {
-    let o = run(&card(X1, M1, "73c5da0a", &["--from-md1-set", "sparse.md1"]));
-    mints(&o);
-}
-
-#[test]
 fn fe_control_complete_policy_nonmember_refused() {
     let o = run(&card(
         X2,
@@ -534,7 +456,7 @@ fn fe_control_complete_policy_nonmember_refused() {
     assert_eq!(o.stdout, "");
     assert!(
         o.stderr
-            .contains("is not a cosigner of the wallet policy with stub 38bd7cec"),
+            .contains("is not a cosigner of the wallet policy with wallet tie 7d0c6b00"),
         "{}",
         o.stderr
     );
@@ -542,13 +464,7 @@ fn fe_control_complete_policy_nonmember_refused() {
 
 #[test]
 fn fe_control_distinct_records_mint() {
-    let o = run(&[
-        "encode",
-        "--keys",
-        "distinct.txt",
-        "--policy-id-stub",
-        "deadbeef",
-    ]);
+    let o = run(&["encode", "--keys", "distinct.txt", "--tie", "deadbeef"]);
     mints(&o);
     assert!(o.stderr.contains("card 3 of 3"), "{}", o.stderr);
 }
@@ -572,41 +488,12 @@ fn fe_control_both_cosigners_mint() {
 }
 
 #[test]
-fn fe_control_two_distinct_stubs_mint() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &["--policy-id-stub", "deadbeef", "--from-md1", TPL],
-    ));
-    mints(&o);
-}
-
-#[test]
-fn fe_control_chunk_set_given_twice_unchanged() {
-    let o = run(&card(
-        X0,
-        M0,
-        "73c5da0a",
-        &["--from-md1-set", "a.md1", "--from-md1-set", "a.md1"],
-    ));
-    assert_eq!(o.code, Some(2), "{}", o.stderr);
-    assert_eq!(o.stdout, "");
-    assert!(
-        o.stderr
-            .contains("chunk set incomplete: got 8 chunks, expected 4"),
-        "{}",
-        o.stderr
-    );
-}
-
-#[test]
 fn fe_control_md_default_elided_origin_mints() {
     let o = run(&card(X0, M0, "73c5da0a", &["--from-md1-set", "elided.md1"]));
     mints(&o);
     assert!(
         o.stderr
-            .contains("policy 38bd7cec has 2 cosigner(s); 1 of them carded here, 1 not carded"),
+            .contains("wallet 7d0c6b00 has 2 cosigner(s); 1 of them carded here, 1 not carded"),
         "{}",
         o.stderr
     );
@@ -628,7 +515,7 @@ fn fe_control_signet_card_against_path_md1_mints() {
     mints(&o);
     assert!(
         o.stderr
-            .contains("policy 00912ee3 has 2 cosigner(s); 1 of them carded here, 1 not carded"),
+            .contains("wallet 7d0c6b00 has 2 cosigner(s); 1 of them carded here, 1 not carded"),
         "{}",
         o.stderr
     );
@@ -692,9 +579,9 @@ fn fe_i15_nonmember_of_complete_policy_is_refused() {
 }
 
 #[test]
-fn fe_i15_sparse_policy_admits_unfilled_slot_key() {
+fn fe_i15_sparse_policy_is_refused_for_every_key() {
     let ch = chunks_sparse();
-    assert_eq!(mint_from(X0, M0, &ch).code, Some(0));
-    let o = mint_from(X1, M1, &ch);
-    assert_eq!(o.code, Some(0), "{}", o.stderr);
+    for (key, path) in [(X0, M0), (X1, M1)] {
+        refused(&mint_from(key, path, &ch), &t_no_key(1));
+    }
 }

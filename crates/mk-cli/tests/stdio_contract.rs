@@ -19,6 +19,7 @@ use std::process::{Command, Stdio};
 
 const ROWS: &str = include_str!("../../../design/FIX_stdio_contract.rows.tsv");
 const NOTE: &str = "note: stdout is watch-only — public keys only, cannot spend\n";
+const TIED: &str = "note: the card names wallet deadbeef\n";
 const DEPRECATED: &str = "note: `mk repair` is deprecated and will be removed in a later release; use `mnemonic repair`, which takes the same mk1 strings and exits the same way.\n";
 const J2P_TAIL: &str = "both read stdin, and stdin can be read once. Give `-` once.";
 const J2_TAIL: &str =
@@ -201,7 +202,7 @@ fn stdio_r12_remedy_single_dash_reads_stdin() {
 fn stdio_r13_remedy_file_and_dash_reads_stdin() {
     let r = row("R13");
     assert_eq!(r.code, 0, "{r:?}");
-    assert!(r.stdout.starts_with("mk1q"), "{r:?}");
+    assert!(r.stdout.starts_with("mk1p"), "{r:?}");
     assert!(r.stdout.ends_with("remedy exit 0\n"), "{r:?}");
 }
 
@@ -387,7 +388,7 @@ fn stdio_r40_out_dash_is_stdout() {
     let r = row("R40");
     assert_eq!(r, row("O40"));
     assert_eq!(r.code, 0, "{r:?}");
-    assert!(r.stdout.starts_with("mk1q"), "{r:?}");
+    assert!(r.stdout.starts_with("mk1p"), "{r:?}");
     assert!(!r.stdout.contains("a file"), "{r:?}");
 }
 
@@ -448,8 +449,12 @@ fn stdio_r50_replaced_line_spec_row() {
 fn stdio_r51_replaced_line_encode() {
     let r = row("R51");
     assert_eq!(r.code, 0, "{r:?}");
-    assert!(r.stdout.starts_with("mk1q"), "{r:?}");
-    assert_eq!(r.stderr, format!("mk: replaced r.txt\n{NOTE}"), "{r:?}");
+    assert!(r.stdout.starts_with("mk1p"), "{r:?}");
+    assert_eq!(
+        r.stderr,
+        format!("mk: replaced r.txt\n{TIED}{NOTE}"),
+        "{r:?}"
+    );
 }
 
 #[test]
@@ -486,7 +491,9 @@ fn stdio_r57_replaced_line_before_card_lines() {
     assert_eq!(r.code, 0, "{r:?}");
     assert_eq!(
         r.stderr,
-        format!("mk: replaced r.txt\ncard 1 of 2: lines 1-2\ncard 2 of 2: lines 3-4\n{NOTE}"),
+        format!(
+            "mk: replaced r.txt\ncard 1 of 2: lines 1-2\ncard 2 of 2: lines 3-4\nnote: the 2 key cards name wallet deadbeef\n{NOTE}"
+        ),
         "{r:?}"
     );
 }
@@ -496,7 +503,11 @@ fn stdio_r58_replaced_line_with_json() {
     let r = row("R58");
     assert_eq!(r.code, 0, "{r:?}");
     assert!(r.stdout.starts_with("{\"card_count\":1"), "{r:?}");
-    assert_eq!(r.stderr, format!("mk: replaced r.txt\n{NOTE}"), "{r:?}");
+    assert_eq!(
+        r.stderr,
+        format!("mk: replaced r.txt\n{TIED}{NOTE}"),
+        "{r:?}"
+    );
 }
 
 #[test]
@@ -513,8 +524,12 @@ fn stdio_r59_in_equals_out_still_refused() {
 fn stdio_r60_stdin_is_never_the_same_file() {
     let r = row("R60");
     assert_eq!(r.code, 0, "{r:?}");
-    assert!(r.stdout.starts_with("mk1q"), "{r:?}");
-    assert_eq!(r.stderr, format!("mk: replaced k.txt\n{NOTE}"), "{r:?}");
+    assert!(r.stdout.starts_with("mk1p"), "{r:?}");
+    assert_eq!(
+        r.stderr,
+        format!("mk: replaced k.txt\n{TIED}{NOTE}"),
+        "{r:?}"
+    );
 }
 
 #[test]
@@ -533,7 +548,7 @@ fn stdio_r62_no_replaced_line_for_a_stream_name() {
     let r = row("R62");
     assert_eq!(r.code, 0, "{r:?}");
     assert_eq!(r.stdout, "", "{r:?}");
-    assert_eq!(r.stderr, NOTE, "{r:?}");
+    assert_eq!(r.stderr, format!("{TIED}{NOTE}"), "{r:?}");
 }
 
 #[test]
@@ -581,8 +596,15 @@ fn stdio_r66_stdout_same_as_stdin_still_refused() {
 fn stdio_r67_md1_set_stdin_is_never_the_same_file() {
     let r = row("R67");
     assert_eq!(r.code, 0, "{r:?}");
-    assert_eq!(r.stdout, "mk1q\n", "{r:?}");
-    assert_eq!(r.stderr, format!("mk: replaced m.txt\n{NOTE}"), "{r:?}");
+    assert_eq!(r.stdout, "mk1p\n", "{r:?}");
+    assert_eq!(
+        r.stderr,
+        format!(
+            "note: wallet 7d0c6b00 has 2 cosigner(s); 1 of them carded here, 1 not carded\n\
+             mk: replaced m.txt\nnote: the card names wallet 7d0c6b00\n{NOTE}"
+        ),
+        "{r:?}"
+    );
 }
 
 // ---- J10 leading-dash remedy ----

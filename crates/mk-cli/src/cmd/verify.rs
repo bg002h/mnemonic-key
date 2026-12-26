@@ -1,22 +1,17 @@
 //! `mk verify` — BCH check + optional content match against expected fields.
 //!
-//! Realizes SPEC §3.3 (the form-aware `policy_id_stub`, which the `--from-md1`
-//! comparison derives) and §5 (Linkage to MD, whose step 2 is the stub match
-//! this performs).
-//!
-//! Was `§3.5.4`, which does not exist -- the document's deepest heading is
-//! §3.7 and it has no `x.y.z` subsections. A 2026-06-10 audit repointed four
-//! phantom `§3.5.1` cites to §3.3; this is a fifth of the same class, missed
-//! then and found by an independent review 2026-08-21 (R6/F4).
+//! Realizes the reader's side of SPEC §3.3 (the wallet tie) and §5 (Linkage to
+//! MD): the texts and verdicts are `SPEC_mk1_optional_wallet_tie_v0_4` §5.5.
 
 use clap::Args;
 use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, decode_md1_card, fmt_fingerprint, fmt_stub,
-    group_md1_cards, parse_derivation_path, parse_fingerprint, parse_stub_hex,
-    parse_xpub_normalized, read_mk1_strings, warn_chunk_set_id_mismatch, warn_corrections_applied,
+    chunk_set_id_comparison, correction_counts, fmt_fingerprint, fmt_tie, fmt_ties,
+    parse_derivation_path, parse_fingerprint, parse_tie_hex, parse_xpub_normalized,
+    read_mk1_strings, read_policies, wallet_ties_json, warn_chunk_set_id_mismatch,
+    warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
 
@@ -44,18 +39,25 @@ pub struct VerifyArgs {
     #[arg(long)]
     pub origin_path: Option<String>,
 
-    /// Expected `policy_id_stub` (repeatable). Compared as a multiset, so the
-    /// order given need not match the order the card carries.
+    /// A wallet that the card must name, by its tie: 8 hex chars (repeatable). The order does not matter.
+    /// A further tie on the card is named in a note.
     #[arg(long)]
-    pub policy_id_stub: Vec<String>,
+    pub tie: Vec<String>,
 
-    /// Expected `policy_id_stub` derived from md1 strings (repeatable).
-    /// Compare stubs as a multiset. A matching keyed slot also checks the origin
-    /// and any shared fingerprint. A missing key in a complete list fails.
-    /// If membership is undecidable, only the stub is checked. See the
-    /// membership array in `--json` output.
+    /// The card must name no wallet.
+    #[arg(long)]
+    pub untied: bool,
+
+    /// An md1 string of a policy card that holds every key (repeatable). The card's key, its path and any shared
+    /// fingerprint are compared with the policy, and a card that names a wallet must name this one. A card that
+    /// names none is compared by its key and path. See the membership array in `--json` output.
     #[arg(long)]
     pub from_md1: Vec<String>,
+
+    /// Read md1 strings from FILE (repeatable), as `mk encode --from-md1-set` does: every line that is not an md1
+    /// string is skipped. `-` reads stdin; a file named `-` is `./-`.
+    #[arg(long, value_name = "FILE")]
+    pub from_md1_set: Vec<String>,
 
     /// Emit a JSON envelope on stdout instead of plain "OK"/error text.
     #[arg(long)]
@@ -64,6 +66,14 @@ pub struct VerifyArgs {
 
 /// Run `mk verify`.
 pub fn run(args: VerifyArgs) -> Result<u8> {
+    if args.untied && !args.tie.is_empty() {
+        return Err(CliError::UsageError(
+            "--untied asks that the card names no wallet, and --tie that it names one; give one \
+             of them"
+                .into(),
+        ));
+    }
+    refuse_two_stdin_places(&args)?;
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
     let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
     let card = mk_codec::decode(&refs)?;
@@ -71,7 +81,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     // the other four read verbs, AND report the pair on `emit_ok`'s own
     // stdout verdict / `--json` envelope below (contract 4 -- BOTH modes).
     let csid = chunk_set_id_comparison(&strings, &card);
-    warn_chunk_set_id_mismatch(csid, &card);
+    warn_chunk_set_id_mismatch(csid);
     crate::cmd::path_mark::note_card(&card.origin_path);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
@@ -131,82 +141,28 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
         }
     }
 
-    let mut expected_stubs: Vec<[u8; 4]> = Vec::new();
-    for s in &args.policy_id_stub {
-        expected_stubs.push(parse_stub_hex(s)?);
-    }
-    // One card per POLICY, not one per string: a keyed wallet policy always
-    // arrives as a chunk set, so the values are grouped by chunk-set id first
-    // and each GROUP contributes one stub.
-    // Same normalization `encode` does: `md` prints display-grouped strings and
-    // this CLI's own mk1 intake strips separators, so a grouped md1 must be
-    // accepted here too. The fold applied this to `encode` ONLY, leaving the
-    // two commands disagreeing about the same input (R7/B3).
-    let from_md1: Vec<String> = args
-        .from_md1
+    let mut from_md1 = args.from_md1.clone();
+    from_md1.extend(crate::cmd::encode::read_md1_sets(&args.from_md1_set)?);
+    let given = args
+        .tie
         .iter()
-        .map(|s| crate::format::strip_display_separators(s))
-        .collect();
-    // Decoded once: the stub feeds the comparison below, and the key list
-    // feeds the membership and origin checks after it (mk#2).
-    let mut policies: Vec<crate::cmd::Md1Card> = Vec::new();
-    crate::cmd::refuse_unread_md1_version(&from_md1)?;
-    for md1 in group_md1_cards(&from_md1) {
-        let policy = decode_md1_card(&md1)?;
-        expected_stubs.push(policy.stub);
-        policies.push(policy);
-    }
-    if !expected_stubs.is_empty() {
-        // Compare as a MULTISET, not as an ordered list.
-        //
-        // Stub order on the wire is mint order, which is argument order -- but
-        // the question `verify` answers is "is this card bound to these
-        // policies", and that does not depend on the order they were typed.
-        // The ordered comparison meant the SAME card checked against the SAME
-        // policies in a different `--from-md1` order returned a mismatch: a
-        // CORRECT card reported as failing (R1, 2026-08-21). A false negative
-        // here is expensive in a way a false positive is not -- it invites
-        // re-engraving a good plate, or distrusting a sound backup.
-        //
-        // Sorting a copy rather than the originals keeps the ORDER available
-        // for the note below, and multiset (not set) so a duplicated stub
-        // still has to appear the same number of times.
-        let mut want = expected_stubs.clone();
-        let mut got = card.policy_id_stubs.clone();
-        want.sort_unstable();
-        got.sort_unstable();
-        if want != got {
-            let expected_fmt: Vec<String> = expected_stubs.iter().map(fmt_stub).collect();
-            let actual_fmt: Vec<String> = card.policy_id_stubs.iter().map(fmt_stub).collect();
-            return Err(CliError::ContentMismatch {
-                field: "policy_id_stubs".into(),
-                expected: expected_fmt.join(","),
-                actual: actual_fmt.join(","),
-            });
-        }
-        // Same stubs, different order: not a failure, but say so. Re-minting
-        // with the chunk sets supplied in a different order produces a
-        // different card on the wire, and an operator comparing two cards
-        // byte-for-byte deserves to know why they differ.
-        if expected_stubs != card.policy_id_stubs {
-            eprintln!(
-                "note: the card carries these stubs in a different order ({} vs {} as given); \
-                 the binding is the same, but a re-mint in this order would be a different card",
-                card.policy_id_stubs
-                    .iter()
-                    .map(fmt_stub)
-                    .collect::<Vec<_>>()
-                    .join(","),
-                expected_stubs
-                    .iter()
-                    .map(fmt_stub)
-                    .collect::<Vec<_>>()
-                    .join(","),
-            );
-        }
-    }
+        .map(|s| parse_tie_hex(s))
+        .collect::<Result<Vec<_>>>()?;
+    let policies = read_policies(&from_md1, |i| {
+        format!(
+            "the policy card holds no key for @{i}; one key card cannot be compared with it. \
+             Give all key cards to md descriptor"
+        )
+    })?;
+    let also_named = check_ties(&card, args.untied, given, &policies)?;
 
     let membership = check_card_against_policies(&card, &policies)?;
+    if !also_named.is_empty() {
+        eprintln!("note: the card also names {}", fmt_ties(&also_named));
+    }
+    if card.wallet_ties.is_empty() && !policies.is_empty() {
+        eprintln!("note: the card names no wallet; only its key and path were compared");
+    }
 
     emit_ok(
         &card,
@@ -219,18 +175,81 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     Ok(0)
 }
 
-/// Bug hunt 2026-11-25 mk#2: the card against each `--from-md1` policy's keys,
-/// not only its stub -- the checks `mk encode` runs on the same input pair.
+/// Stdin can be read once: the mk1 strings (`--in -`, a positional `-`) and
+/// each `--from-md1-set -` are its places, in that order. Two mk1 places are
+/// [`read_mk1_strings`]' own refusal.
+fn refuse_two_stdin_places(args: &VerifyArgs) -> Result<()> {
+    use crate::stdio_contract::{j2_error, j2p_error, ordinal};
+    let sets = crate::cmd::encode::md1_set_stdin_places(&args.from_md1_set);
+    let Some(set) = sets.first() else {
+        return Ok(());
+    };
+    if args.in_file.as_deref() == Some("-") {
+        return Err(j2_error("--in", set));
+    }
+    if let Some(i) = args.mk1_strings.iter().position(|a| a == "-") {
+        let place = format!("the {} positional", ordinal(i + 1));
+        return Err(j2p_error(&place, set));
+    }
+    match sets.as_slice() {
+        [a, b, ..] => Err(j2_error(a, b)),
+        _ => Ok(()),
+    }
+}
+
+/// Compare the wallets the card names with what was asked for, and return the
+/// further ones it names.
 ///
-/// - The card's key in exactly one keyed slot: that slot's origin path and
+/// `--untied` asks for none, `--tie` for each value given, also of a card that
+/// names none. A policy asks for its tie only of a card that names a wallet;
+/// a policy without a computable address has none, so no such card fits it.
+fn check_ties(
+    card: &KeyCard,
+    untied: bool,
+    mut wanted: Vec<[u8; 4]>,
+    policies: &[crate::cmd::Md1Card],
+) -> Result<Vec<[u8; 4]>> {
+    let on_card = &card.wallet_ties;
+    let mismatch = |expected: String| CliError::ContentMismatch {
+        field: "wallet_ties".into(),
+        expected,
+        actual: list_or_none(on_card),
+    };
+    if !on_card.is_empty() {
+        if untied || policies.iter().any(|p| p.tie.is_none()) {
+            return Err(mismatch(list_or_none(&[])));
+        }
+        wanted.extend(policies.iter().filter_map(|p| p.tie));
+    }
+    if wanted.iter().any(|tie| !on_card.contains(tie)) {
+        return Err(mismatch(list_or_none(&wanted)));
+    }
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(on_card
+        .iter()
+        .copied()
+        .filter(|tie| !wanted.contains(tie))
+        .collect())
+}
+
+/// Ties in a mismatch: joined with `,`, or `none`.
+fn list_or_none(ties: &[[u8; 4]]) -> String {
+    if ties.is_empty() {
+        return "none".into();
+    }
+    ties.iter().map(fmt_tie).collect::<Vec<_>>().join(",")
+}
+
+/// Bug hunt 2026-11-25 mk#2: the card against each policy's keys, not only its
+/// tie -- the checks `mk encode` runs on the same input pair.
+///
+/// - The card's key in exactly one place: that place's origin path and
 ///   master fingerprint must be the card's (a missing fingerprint on either
 ///   side is not compared), else exit 1.
-/// - The key in no slot of a COMPLETE key list: not a cosigner, exit 1.
-/// - The key in no slot and the list is NOT complete (a keyless template, or
-///   keys for only some slots): membership cannot be decided -- a partial list
-///   is never proof either way -- so only the stub was compared, and a stderr
-///   note says so rather than letting the OK line imply more.
-/// - The key in two slots: BIP 388 keys are pairwise distinct, exit 1.
+/// - The key in no place: not a cosigner, exit 1.
+/// - The key in two places: BIP 388 keys are pairwise distinct, exit 1.
 fn check_card_against_policies(
     card: &KeyCard,
     policies: &[crate::cmd::Md1Card],
@@ -244,34 +263,23 @@ fn check_card_against_policies(
             bitcoin::bip32::ChildNumber::Hardened { index } => (true, *index),
         })
         .collect();
-    let mut notes: Vec<String> = Vec::new();
     let mut membership = Vec::with_capacity(policies.len());
     for policy in policies {
-        let stub = fmt_stub(&policy.stub);
+        let name = policy.name();
         let slots: Vec<&crate::cmd::KeyedSlot> =
             policy.keyed.iter().filter(|s| s.key == ident).collect();
         match slots.as_slice() {
-            [] => match &policy.cosigners {
-                Some(cosigners) => {
-                    return Err(CliError::ContentMismatch {
-                        field: "cosigner".into(),
-                        expected: format!(
-                            "one of the {} key(s) of the wallet policy with stub {stub}",
-                            cosigners.len()
-                        ),
-                        actual: format!(
-                            "xpub {} is not a cosigner of that policy (a card stamped with a \
-                             policy it is not in is refused at recovery)",
-                            card.xpub
-                        ),
-                    });
-                }
-                None => notes.push(format!(
-                    "note: the --from-md1 policy with stub {stub} carries no complete key list \
-                     (a keyless template, or keys for only some of its slots), so only its stub \
-                     was compared; that does not show this card's key is one of its cosigners"
-                )),
-            },
+            [] => {
+                return Err(CliError::ContentMismatch {
+                    field: "cosigner".into(),
+                    expected: format!("one of the {} key(s) of the {name}", policy.keyed.len()),
+                    actual: format!(
+                        "xpub {} is not a cosigner of that policy (a card stamped with a \
+                         policy it is not in is refused at recovery)",
+                        card.xpub
+                    ),
+                });
+            }
             [slot] => {
                 let n = slot.idx;
                 if card_path != slot.origin {
@@ -286,8 +294,7 @@ fn check_card_against_policies(
                     return Err(CliError::ContentMismatch {
                         field: "origin_path".into(),
                         expected: format!(
-                            "{} (the origin of @{n} of the wallet policy with stub \
-                             {stub}{std_note})",
+                            "{} (the origin of @{n} of the {name}{std_note})",
                             crate::cmd::encode::fmt_origin_path(&slot.origin)
                         ),
                         actual: crate::cmd::encode::fmt_origin_path(&card_path),
@@ -299,8 +306,7 @@ fn check_card_against_policies(
                         return Err(CliError::ContentMismatch {
                             field: "origin_fingerprint".into(),
                             expected: format!(
-                                "{} (the master fingerprint of @{n} of the wallet policy with \
-                                 stub {stub})",
+                                "{} (the master fingerprint of @{n} of the {name})",
                                 hex::encode(pfp)
                             ),
                             actual: fmt_fingerprint(cfp),
@@ -317,21 +323,16 @@ fn check_card_against_policies(
                 return Err(CliError::ContentMismatch {
                     field: "cosigner".into(),
                     expected: "a wallet policy whose keys are pairwise distinct (BIP 388)".into(),
-                    actual: format!(
-                        "the wallet policy with stub {stub} holds this card's xpub at {list}"
-                    ),
+                    actual: format!("the {name} holds this card's xpub at {list}"),
                 });
             }
         }
-        // The error arms above have returned. A sparse list can still have
-        // one explicit matching slot. Only that slot has been checked.
+        // The error arms above have returned: the key and its origin are the
+        // policy's, and a card that names a wallet names this one.
         membership.push(json!({
-            "policy_id_stub": stub,
-            "result": if slots.is_empty() { "stub_only" } else { "checked" },
+            "wallet_tie": policy.tie.as_ref().map(fmt_tie),
+            "result": if card.wallet_ties.is_empty() { "key_only" } else { "checked" },
         }));
-    }
-    for note in notes {
-        eprintln!("{note}");
     }
     Ok(membership)
 }
@@ -352,9 +353,9 @@ fn emit_ok(
             // correction, so the exit status has 16 set.
             "corrected": corrected,
             "chunks": strings.len(),
-            "policy_id_stubs": card.policy_id_stubs.iter().map(fmt_stub).collect::<Vec<_>>(),
+            "wallet_ties": wallet_ties_json(card),
         });
-        // Bare stubs do not imply a policy was supplied or checked.
+        // Bare ties do not imply a policy was supplied or checked.
         if !membership.is_empty() {
             envelope["membership"] = serde_json::Value::Array(membership);
         }
@@ -368,7 +369,6 @@ fn emit_ok(
                 "declared": format!("{declared:05x}"),
                 "derived": format!("{derived:05x}"),
                 "matches": declared == derived,
-                "bundle_stamped": crate::cmd::is_bundle_stamped(declared, card),
             });
         }
         let s = serde_json::to_string(&envelope)
@@ -390,7 +390,7 @@ fn emit_ok(
         // STDOUT too (not just the stderr R2 warning above) -- same frozen
         // content (R6), so a consumer reading only stdout still sees it.
         if let Some((declared, derived)) = csid {
-            if crate::cmd::chunk_set_id_warns(declared, derived, card) {
+            if declared != derived {
                 println!(
                     "{}",
                     crate::cmd::chunk_set_id_mismatch_warning(declared, derived)
@@ -401,6 +401,11 @@ fn emit_ok(
     Ok(())
 }
 
-fn expected_match_suffix(_card: &KeyCard) -> &'static str {
-    " (and any --xpub / --origin-* / --policy-id-stub / --from-md1 inputs match)"
+/// What was compared. A card that names no wallet never reads "match".
+fn expected_match_suffix(card: &KeyCard) -> &'static str {
+    if card.wallet_ties.is_empty() {
+        ". The card names no wallet; only the values you gave were compared with it"
+    } else {
+        " (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)"
+    }
 }

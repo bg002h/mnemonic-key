@@ -27,7 +27,7 @@ fn encode(extra: &[&str]) -> std::process::Output {
         "aabbccdd",
         "--origin-path",
         "m/48'/0'/0'/2'",
-        "--policy-id-stub",
+        "--tie",
         "11223344",
         "--group-size",
         "0",

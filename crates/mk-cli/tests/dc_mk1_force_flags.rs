@@ -13,7 +13,7 @@ use assert_cmd::cargo::CommandCargoExt;
 use serde_json::Value;
 
 const TPUB: &str = "tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPyuQ8YQY19QjtrzkfkZSXwqCcb7XArtid1iLq8Vy55Ydfm4giZh6X";
-const STUB: &str = "deadbeef";
+const TIE: &str = "deadbeef";
 const MSG_FC: &str = "--force-chunked has no effect: mk encode picks single-string or chunked output from the card's size; drop the flag";
 const MSG_FLC: &str = "--force-long-code has no effect: mk encode picks the regular or long BCH code from each string's length; drop the flag";
 const MISSING: &str = "/nonexistent/mk-dc-mk1/missing.txt";
@@ -40,8 +40,8 @@ fn encode(extra: &[&str]) -> (Option<i32>, String, String) {
         "73c5da0a",
         "--origin-path",
         "m/84'/1'/0'",
-        "--policy-id-stub",
-        STUB,
+        "--tie",
+        TIE,
     ];
     args.extend_from_slice(extra);
     mk(&args)
@@ -82,7 +82,7 @@ fn both_force_flags_name_force_chunked() {
 #[test]
 fn force_flags_refused_before_input_is_read() {
     for (flag, msg) in [("--force-chunked", MSG_FC), ("--force-long-code", MSG_FLC)] {
-        let (code, out, err) = mk(&["encode", "--in", MISSING, "--policy-id-stub", STUB, flag]);
+        let (code, out, err) = mk(&["encode", "--in", MISSING, "--tie", TIE, flag]);
         assert_eq!(code, Some(64), "{flag}: exit; stderr={err:?}");
         assert!(out.is_empty(), "{flag}: stdout {out:?}");
         assert_eq!(err, format!("error: {msg}\n"), "{flag}: stderr");

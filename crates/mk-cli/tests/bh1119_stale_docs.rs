@@ -75,12 +75,12 @@ fn ff_i5_docs_print_no_xpub_concat_recipe() {
 }
 
 #[test]
-fn ff_i5_recovery_step4_names_wallet_policy_id() {
+fn ff_i5_recovery_step5_names_wallet_policy_id() {
     let spec = between(
         &read("design/SPEC_mk_v0_1.md"),
         "## §5. Linkage to MD",
-        "4. ",
         "5. ",
+        "6. ",
     );
     let bip = between(
         &read("bip/bip-mnemonic-key.mediawiki"),
@@ -88,7 +88,7 @@ fn ff_i5_recovery_step4_names_wallet_policy_id() {
         "# Reconstruct the full descriptor",
         "# Reject if mismatch",
     );
-    for (n, t) in [("SPEC §5 step 4", spec), ("BIP recovery step 4", bip)] {
+    for (n, t) in [("SPEC §5 step 5", spec), ("BIP recovery step 5", bip)] {
         assert!(
             t.contains("compute_wallet_policy_id"),
             "{n} does not name compute_wallet_policy_id:\n{t}"
@@ -132,6 +132,39 @@ fn ff_i14_guide_pins_no_stale_tag() {
     );
 }
 
+/// The guide's examples name wallet ties. mk-codec 0.8.0 and older do not have
+/// them, and write a card of version 0, which this release refuses.
+#[test]
+fn guide_manifest_names_a_codec_of_version_1() {
+    let guide = read("docs/MK_CODEC_RUST_API.md");
+    let manifest = between(&guide, "## Cargo dependency", "[dependencies]", "```");
+    let line = manifest
+        .lines()
+        .find(|l| l.starts_with("mk-codec = "))
+        .expect("the mk-codec line");
+    if line.contains("branch = \"main\"") {
+        return;
+    }
+    let tag = line
+        .split("mk-codec-v")
+        .nth(1)
+        .and_then(|t| t.split('"').next())
+        .unwrap_or_else(|| panic!("neither main nor a tag: {line}"));
+    let mut parts = tag.split('.').map(|n| n.parse::<u32>().unwrap());
+    let version = (parts.next().unwrap(), parts.next().unwrap());
+    assert!(version > (0, 8), "the guide pins mk-codec {tag}: {line}");
+}
+
+/// A policy card that holds keys never fits one string, so the example that
+/// works out a tie must read the strings of a whole card.
+#[test]
+fn guide_works_the_tie_out_of_a_whole_card() {
+    let guide = read("docs/MK_CODEC_RUST_API.md");
+    let example = between(&guide, "## Naming a wallet with md-codec", "```rust", "```");
+    assert!(example.contains("md_codec::reassemble(md1)?"), "{example}");
+    assert!(!example.contains("decode_md1_string"), "{example}");
+}
+
 #[test]
 fn ff_i14_guide_manifest_names_bitcoin() {
     let guide = read("docs/MK_CODEC_RUST_API.md");
@@ -168,16 +201,16 @@ fn ff_i14_guide_example_xpub_encodes() {
     assert_eq!(mk_codec::decode(&refs).unwrap().xpub, xpub);
 }
 
-/// I-2 (architect-mk-ff-i2): step 4 names where an `@N`'s fingerprint comes from and what to do
+/// I-2 (architect-mk-ff-i2): step 5 names where an `@N`'s fingerprint comes from and what to do
 /// when no card supplies the one the expected identity was computed with; the fact behind the
 /// fallback is that the fingerprints change the identity but not the addresses.
 #[test]
-fn ff_i5_step4_names_fingerprint_source() {
+fn ff_i5_step5_names_fingerprint_source() {
     let spec = between(
         &read("design/SPEC_mk_v0_1.md"),
         "## §5. Linkage to MD",
-        "4. ",
         "5. ",
+        "6. ",
     );
     let bip = between(
         &read("bip/bip-mnemonic-key.mediawiki"),
@@ -185,7 +218,7 @@ fn ff_i5_step4_names_fingerprint_source() {
         "# Reconstruct the full descriptor",
         "# Reject if mismatch",
     );
-    for (n, t) in [("SPEC §5 step 4", spec), ("BIP recovery step 4", bip)] {
+    for (n, t) in [("SPEC §5 step 5", spec), ("BIP recovery step 5", bip)] {
         for want in [
             "origin_fingerprint",
             "they differ, reject the assembly",

@@ -25,7 +25,7 @@ fn encode_and_decode_json_agree_on_code_variant() {
         "73c5da0a",
         "--origin-path",
         "m/84'/0'/0'",
-        "--policy-id-stub",
+        "--tie",
         "deadbeef",
         "--json",
     ]);

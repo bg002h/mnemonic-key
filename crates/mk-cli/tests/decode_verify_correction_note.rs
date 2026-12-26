@@ -32,8 +32,8 @@ fn generate_valid_mk1_chunks() -> Vec<String> {
     let xpub = Xpub::from_str(V1_XPUB).unwrap();
     let fp = Fingerprint::from([0xaa, 0xbb, 0xcc, 0xdd]);
     let path = DerivationPath::from_str(V1_PATH).unwrap();
-    let stub = [0x11u8, 0x22, 0x33, 0x44];
-    let card = KeyCard::new(vec![stub], Some(fp), path, xpub);
+    let tie = [0x11u8, 0x22, 0x33, 0x44];
+    let card = KeyCard::new(vec![tie], Some(fp), path, xpub);
     mk_codec::encode(&card).expect("encode V1 KeyCard")
 }
 
@@ -167,11 +167,11 @@ fn verify_damaged_input_warns_with_per_chunk_counts_exit_16() {
     // "cleanly" for a corrected card; the rest of the line is the same.
     assert_eq!(
         c_stdout,
-        "OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --policy-id-stub / --from-md1 inputs match)\n"
+        "OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)\n"
     );
     assert_eq!(
         d_stdout,
-        "OK: mk1 string(s) decode after BCH correction (and any --xpub / --origin-* / --policy-id-stub / --from-md1 inputs match)\n"
+        "OK: mk1 string(s) decode after BCH correction (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)\n"
     );
 }
 

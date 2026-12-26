@@ -23,7 +23,7 @@ const ENCODE: [&str; 9] = [
     "m/84'/0'/0'",
     "--origin-fingerprint",
     "aabbccdd",
-    "--policy-id-stub",
+    "--tie",
     "11223344",
 ];
 const FULL: &str = "mk: cannot write the output: No space left on device (os error 28)";

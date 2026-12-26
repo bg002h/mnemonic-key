@@ -122,7 +122,7 @@ fn check(r: &Row) -> Result<(), String> {
             let (code, _, err) = mk("decode", &r.strings);
             (code == 0).then_some(()).ok_or(err)
         }
-        "version" | "mismatch" | "kind" | "reserved" => refused(&r.strings, r.sentence),
+        "version" | "mismatch" | "kind" | "reserved" | "tie" => refused(&r.strings, r.sentence),
         // Refused with a text of before the version rule.
         "any" => {
             let (code, out, err) = mk("decode", &r.strings);
@@ -143,7 +143,7 @@ fn check(r: &Row) -> Result<(), String> {
 #[test]
 fn versioning_mk_vectors() {
     let rows = rows();
-    assert_eq!(rows.len(), 109);
+    assert_eq!(rows.len(), 120);
     let wrong: Vec<String> = rows
         .iter()
         .filter_map(|r| check(r).err().map(|e| format!("{}: {e}", r.id)))
@@ -167,14 +167,14 @@ fn damage(s: &str, at: usize) -> String {
 
 #[test]
 fn versioning_repair_unread_set() {
-    let r = row("mk1-version-1-set");
+    let r = row("mk1-version-2-set");
     assert!(r.strings.len() > 1);
     let mut damaged = r.strings.clone();
     damaged[0] = damage(&damaged[0], 20);
     repaired_but(
         &damaged,
         &r.strings,
-        "mk1 version 1 is not one this release reads (it reads 0)",
+        "mk1 version 2 is not one this release reads (it reads 1)",
     )
     .unwrap();
 }
@@ -182,12 +182,12 @@ fn versioning_repair_unread_set() {
 /// A string that needed no correction: the plain refusal (R28). No plan row.
 #[test]
 fn mk_repair_of_a_clean_unread_set_is_a_plain_refusal() {
-    let r = row("mk1-version-1-set");
+    let r = row("mk1-version-2-set");
     let (code, out, err) = mk("repair", &r.strings);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
     assert!(
         err.lines()
-            .any(|l| l.ends_with("mk1 version 1 is not one this release reads (it reads 0)")),
+            .any(|l| l.ends_with("mk1 version 2 is not one this release reads (it reads 1)")),
         "{err}"
     );
     assert!(t6(&err).is_empty(), "{err}");
@@ -201,7 +201,7 @@ fn mk_repair_of_a_clean_unread_set_is_a_plain_refusal() {
 /// A string-header type that is not 0 or 1 (T4). No vector row has one.
 #[test]
 fn mk_type_is_named() {
-    let mut data = vec![0u8, 2];
+    let mut data = vec![1u8, 2];
     data.extend(bytes_to_5bit(&[0u8; 8]));
     let s = vec![encode_5bit_to_string(&data).unwrap()];
     let sentence = "mk1 type 2 is not one this release reads (it reads 0, 1)";
@@ -213,7 +213,7 @@ fn mk_type_is_named() {
 /// printed, where a set that does not reassemble is not. No plan row.
 #[test]
 fn mk_repair_of_a_set_with_another_content_version_says_corrected_but() {
-    let r = row("mk1-content-version-1");
+    let r = row("mk1-content-version-2");
     let mut damaged = r.strings.clone();
     damaged[0] = damage(&damaged[0], 20);
     repaired_but(&damaged, &r.strings, r.sentence).unwrap();
@@ -236,7 +236,7 @@ fn miscorrected(s: &str, at: usize) -> String {
 fn versioning_repair_complete_group_still_checked() {
     let good = row("mk1-ok-set").strings;
     let unread = row("mk1-version-2-set").strings[0].clone();
-    let sentence = "mk1 version 2 is not one this release reads (it reads 0)";
+    let sentence = "mk1 version 2 is not one this release reads (it reads 1)";
 
     let mut bad = good.clone();
     bad[0] = damage(&miscorrected(&good[0], 40), 20);
@@ -255,8 +255,13 @@ fn versioning_repair_complete_group_still_checked() {
     repaired_but(&typed, &corrected, sentence).unwrap();
 }
 
-/// `@0` of an `md1` card that is a template only: it binds any key.
-const MD1: &str = "md1pqpm6j8pqqxqqn59f2l6ztspjm";
+/// A policy card with two keys; the test key is its `@0`.
+const MD1: [&str; 4] = [
+    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
+    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
+    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
+    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
+];
 
 /// `mk <verb>` with the BIP-84 test key and the `md1` strings: (code, stdout, stderr).
 fn mk_with_md1(verb: &str, extra: &[String], md1: &[String]) -> (i32, String, String) {
@@ -287,7 +292,7 @@ const OLD_MD1: &str = "md1yqpqqxzq2qwfv8urt848e";
 /// verbs that take an `md1`.
 #[test]
 fn versioning_mk_reads_new_md1() {
-    let good = [MD1.to_string()];
+    let good = MD1.map(str::to_string);
     let (code, out, err) = mk_with_md1("encode", &[], &good);
     assert_eq!(code, 0, "{err}");
     let card = printed(&out);
@@ -349,7 +354,7 @@ fn orders(strings: &[String]) -> Vec<Vec<String>> {
 /// version names both numbers. Both are refused with exit 2 and no stdout.
 #[test]
 fn versioning_mk_md1_set_versions() {
-    let good = [MD1.to_string()];
+    let good = MD1.map(str::to_string);
     let (code, out, err) = mk_with_md1("encode", &[], &good);
     assert_eq!(code, 0, "{err}");
     let card = printed(&out);
@@ -379,7 +384,7 @@ fn versioning_mk_md1_set_versions() {
 
 #[test]
 fn unread_header_has_position_but_no_chunk_index() {
-    let mut damaged = row("mk1-version-1-set").strings;
+    let mut damaged = row("mk1-version-2-set").strings;
     damaged[0] = damage(&damaged[0], 20);
     let (_, text, _) = mk("repair", &damaged);
     assert!(text.contains("string 1 of the input"), "{text}");

@@ -20,7 +20,7 @@ use assert_cmd::cargo::CommandCargoExt;
 /// The public testnet account key (mk-cli fixture `V15_84_TEST`), as one record.
 const KEYS: &str = "[73c5da0a/84'/1'/0']tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPyuQ8YQY19QjtrzkfkZSXwqCcb7XArtid1iLq8Vy55Ydfm4giZh6X\n";
 const MD1: &str = "md1pqqgqpssfl2l33x0yhyr7\n";
-const NOTE: &str = "note: stdout is watch-only — public keys only, cannot spend";
+const NOTE: &str = "note: the card names wallet deadbeef\nnote: stdout is watch-only — public keys only, cannot spend";
 /// `R` of the FIX document: the X1 tail.
 const R: &str = "so writing the card would replace the input mk is reading. Write to a new name.";
 /// `S` of the FIX document: the X2 tail.
@@ -137,9 +137,9 @@ impl Env {
         c.output().expect("run mk")
     }
 
-    /// `mk encode --in keys --policy-id-stub deadbeef` plus `extra`.
+    /// `mk encode --in keys --tie deadbeef` plus `extra`.
     fn enc(&self, extra: &[&str], out: Out, fsize8: bool) -> Output {
-        let mut a = vec!["encode", "--in", "keys", "--policy-id-stub", "deadbeef"];
+        let mut a = vec!["encode", "--in", "keys", "--tie", "deadbeef"];
         a.extend_from_slice(extra);
         self.run(&a, out, None, fsize8)
     }
@@ -302,13 +302,7 @@ fn i6_out_same_file_as_keys_refuses() {
     let e = Env::fresh();
     let o = e.run(
         &[
-            "encode",
-            "--keys",
-            "keys",
-            "--policy-id-stub",
-            "deadbeef",
-            "--out",
-            "./keys",
+            "encode", "--keys", "keys", "--tie", "deadbeef", "--out", "./keys",
         ],
         Out::Pipe,
         None,
@@ -350,22 +344,14 @@ fn i6_out_same_file_as_stdin_replaces() {
     let e = Env::fresh();
     std::fs::write(e.p("keys-copy"), KEYS).unwrap();
     let want = e.run(
-        &["encode", "--in", "-", "--policy-id-stub", "deadbeef"],
+        &["encode", "--in", "-", "--tie", "deadbeef"],
         Out::Pipe,
         Some("keys-copy"),
         false,
     );
     assert_eq!(code(&want), Some(0));
     let o = e.run(
-        &[
-            "encode",
-            "--in",
-            "-",
-            "--policy-id-stub",
-            "deadbeef",
-            "--out",
-            "keys",
-        ],
+        &["encode", "--in", "-", "--tie", "deadbeef", "--out", "keys"],
         Out::Pipe,
         Some("keys"),
         false,
@@ -425,7 +411,7 @@ fn i6_stdout_truncating_in_refuses() {
 fn i6_stdout_and_stdin_one_file_refuses() {
     let e = Env::fresh();
     let o = e.run(
-        &["encode", "--in", "-", "--policy-id-stub", "deadbeef"],
+        &["encode", "--in", "-", "--tie", "deadbeef"],
         Out::Append("keys"),
         Some("keys"),
         false,
@@ -537,14 +523,7 @@ fn i6_json_usage_error_never_appends_to_in() {
     let e = Env::fresh();
     let o = e.run(
         &[
-            "encode",
-            "--in",
-            "keys",
-            "--policy-id-stub",
-            "zz",
-            "--json",
-            "--out",
-            "G",
+            "encode", "--in", "keys", "--tie", "zz", "--json", "--out", "G",
         ],
         Out::Append("keys"),
         None,
