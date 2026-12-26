@@ -116,11 +116,8 @@ pub fn run(args: AddressArgs) -> Result<u8> {
 
     // The addresses below are those of the wallet of this key alone. A card that
     // names its wallets says whether that is one of them; no flag waives it.
-    if !card.wallet_ties.is_empty()
-        && !card
-            .wallet_ties
-            .contains(&single_key_wallet_tie(&card.xpub, addr_type)?)
-    {
+    let own_wallet = single_key_wallet_tie(&card.xpub, addr_type)?;
+    if !card.wallet_ties.is_empty() && !card.wallet_ties.contains(&own_wallet) {
         return Err(CliError::Invalid(format!(
             "the card names wallet {}, and that is not the {} wallet of this key alone; its \
              addresses would not match the wallet. {WALLET_ADDRESSES}",
@@ -159,6 +156,15 @@ pub fn run(args: AddressArgs) -> Result<u8> {
              card with md address.",
             addr_type.label(),
             network.label()
+        );
+    } else if card.wallet_ties.len() > 1 {
+        eprintln!(
+            "note: the card names {} wallets: these are the addresses of {}, the {} wallet of \
+             this key alone. The others have other addresses; take those from their policy cards \
+             with md address.",
+            card.wallet_ties.len(),
+            fmt_ties([&own_wallet]),
+            addr_type.label(),
         );
     }
 

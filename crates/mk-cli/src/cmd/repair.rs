@@ -237,7 +237,8 @@ struct RepairOutcome {
 }
 
 fn corrected_but(e: &mk_codec::Error) -> String {
-    format!("mk: repair: corrected, but {e}")
+    let note = crate::cmd::codec_note(e).map_or(String::new(), |note| format!("\n{note}"));
+    format!("mk: repair: corrected, but {e}{note}")
 }
 
 /// Whether `e` is a refusal of the version rule: an unread version or type, a

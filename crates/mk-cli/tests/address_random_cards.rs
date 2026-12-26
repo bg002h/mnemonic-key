@@ -462,6 +462,42 @@ fn a_card_of_a_wallet_of_two_keys_never_gives_an_address() {
     }
 }
 
+/// A card may name the wallet of its key alone and others beside it. The
+/// addresses are of the first, and the person hears which one that is.
+#[test]
+fn a_card_of_several_wallets_says_whose_addresses_these_are() {
+    let path = DerivationPath::from_str("m/84h/1h/0h").unwrap();
+    let mut r = Rng::new(8);
+    let (key, other) = (
+        r.key(NetworkKind::Test, &path),
+        r.key(NetworkKind::Test, &path),
+    );
+    let own = tie_alone(&key, "p2wpkh");
+    let both = [own, tie_of_two(&key, &other)];
+    for (named, note) in [(1, false), (2, true)] {
+        let mut ties = both[..named].to_vec();
+        ties.sort();
+        let card = KeyCard::new(ties, None, path.clone(), key);
+        let mut args = vec!["address".to_string()];
+        args.extend(mk_codec::encode(&card).unwrap());
+        for json in [false, true] {
+            if json {
+                args.push("--json".into());
+            }
+            let (code, out, err) = mk(&args);
+            assert_eq!(code, 0, "{err}");
+            assert!(out.contains("tb1q"), "{out}");
+            let line = format!(
+                "note: the card names 2 wallets: these are the addresses of {}, the p2wpkh \
+                 wallet of this key alone. The others have other addresses; take those from \
+                 their policy cards with md address.\n",
+                hex::encode(own)
+            );
+            assert_eq!(err.contains(&line), note, "{err}");
+        }
+    }
+}
+
 /// M12: the note of a card that names no wallet says the kind and the network.
 #[test]
 fn an_untied_card_says_whose_addresses_these_are() {

@@ -292,3 +292,28 @@ fn m6_every_negative_vector_names_its_error() {
         assert!(names.contains(new), "{new}");
     }
 }
+
+/// A reader that leaves out one rule must read the vector of that rule, or the
+/// vector proves nothing: without its needless byte N28 is a card.
+#[test]
+fn n28_breaks_no_other_rule() {
+    use mk_codec::string_layer::{bch, decode_string};
+    let doc: serde_json::Value = serde_json::from_str(mk_codec::test_vectors::V0_1_JSON).unwrap();
+    let vectors = doc["vectors"].as_array().unwrap();
+    let n28 = vectors
+        .iter()
+        .find(|v| v["name"] == "N28_needless_leb128_byte")
+        .unwrap();
+    let mut content = Vec::new();
+    for s in n28["input"]["strings"].as_array().unwrap() {
+        let d = decode_string(s.as_str().unwrap()).unwrap();
+        let (_, used) = StringLayerHeader::from_5bit_symbols(d.data()).unwrap();
+        content.extend(bch::five_bit_to_bytes(&d.data()[used..]).unwrap());
+    }
+    content.truncate(content.len() - 4); // the hash over the whole card
+    // fe, the number of steps, then 0 in two bytes.
+    let written = |w: &[u8]| w[0] == 0xfe && w[2..] == [0x80, 0x00];
+    let path = content.windows(4).position(written).unwrap();
+    content.remove(path + 2);
+    mk_codec::bytecode::decode_bytecode(&content).unwrap();
+}

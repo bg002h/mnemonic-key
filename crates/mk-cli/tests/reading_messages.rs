@@ -210,11 +210,9 @@ fn strings_of_several_cards_are_said_to_be_that() {
     assert_eq!(v["error"]["kind"], "ChunkSetIdMismatch");
 }
 
-/// The strings of a card with version 0 in each: refused by every verb, and the
-/// person hears that the plate is good and what reads it.
-#[test]
-fn a_version_0_card_is_called_good() {
-    let old: Vec<String> = card("m/84h/1h/0h", 1)
+/// The strings of a card with version 0 in each.
+fn old_card() -> Vec<String> {
+    card("m/84h/1h/0h", 1)
         .iter()
         .map(|s| {
             let d = mk_codec::string_layer::decode_string(s).unwrap();
@@ -222,11 +220,19 @@ fn a_version_0_card_is_called_good() {
             symbols[0] = 0;
             mk_codec::string_layer::bch::encode_5bit_to_string(&symbols).unwrap()
         })
-        .collect();
+        .collect()
+}
+
+/// The strings of a card with version 0 in each: refused by every verb, and the
+/// person hears what reads it. One string of two, and a string that had to be
+/// mended, get the same line, so it never calls the card good.
+#[test]
+fn a_version_0_card_is_not_called_good_or_bad() {
+    let old = old_card();
     // The sentence is the one of every tool, so the rest has a line of its own.
     let sentence = "mk1 version 0 is not one this release reads (it reads 1)";
-    let note = "note: this card is good. It was made by an mk before 0.24.0, and mk 0.23.0 reads \
-        it.\n";
+    let note = "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 \
+        reads them, and says whether this card is whole.\n";
     for verb in VERBS {
         for strings in [&old[..], &old[..1]] {
             let strings: Vec<&str> = strings.iter().map(String::as_str).collect();
@@ -240,6 +246,27 @@ fn a_version_0_card_is_called_good() {
             assert_eq!(v["error"]["message"], sentence, "{verb:?}");
         }
     }
+}
+
+/// `mk repair` mends a character of a version 0 card, and says what reads it.
+#[test]
+fn a_mended_version_0_card_says_what_reads_it() {
+    let good = &old_card()[0];
+    let c = if good.as_bytes()[42] == b'q' {
+        'p'
+    } else {
+        'q'
+    };
+    let (code, out, err) = mk(&["repair", &put(good, 40, c)]);
+    assert_eq!(code, 22, "{err}");
+    assert!(out.contains(good.as_str()), "{out}");
+    assert!(
+        err.contains(
+            "(it reads 1)\nnote: cards made before mk 0.24.0 have version 0. That is no fault: \
+             mk 0.23.0 reads them, and says whether this card is whole.\n"
+        ),
+        "{err}"
+    );
 }
 
 /// Three plates written by hand: a depth-0 key with a parent, and depth-0 and

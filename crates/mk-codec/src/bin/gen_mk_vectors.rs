@@ -1092,12 +1092,13 @@ fn n27_table_path_written_out() -> FixtureSpec {
 }
 
 fn n28_needless_leb128_byte() -> FixtureSpec {
+    // Two steps: at depth 1 the baseline's fingerprint would break a key rule too.
     FixtureSpec {
         name: "N28_needless_leb128_byte",
-        description: "The path m/0 is written fe 01 80 00; its one form is fe 01 00.",
+        description: "The path m/0/0 is written fe 02 80 00 00; its one form is fe 02 00 00.",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: wrap_bytecode_in_mk1(
-                &bytecode_with_path(&[0xFE, 0x01, 0x80, 0x00]),
+                &bytecode_with_path(&[0xFE, 0x02, 0x80, 0x00, 0x00]),
                 0x12345,
             ),
             expected_error: "invalid path component: LEB128 number with a needless zero byte"

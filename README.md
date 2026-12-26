@@ -87,7 +87,7 @@ If `man mk` can't find them (older `man-db`, or macOS/BSD `man` that doesn't aut
 
 ## An older plate
 
-A plate made by an `mk` before 0.24.0 has version 0 (its strings begin `mk1q`). It is good, and `mk` 0.23.0 reads it. Newer releases refuse it by its number and say so. To have a card of version 1, read the old one with `mk` 0.23.0 and make a new one with `mk encode` from its key, path and fingerprint.
+A plate made by an `mk` before 0.24.0 has version 0 (its strings begin `mk1q`). That is no fault: `mk` 0.23.0 reads it. Newer releases refuse it by its number and say so. To have a card of version 1, read the old one with `mk` 0.23.0 and make a new one with `mk encode` from its key, path and fingerprint; `mk encode` asks which wallet the new card names.
 
 ## What's NOT in scope
 

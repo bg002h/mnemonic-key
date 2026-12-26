@@ -202,10 +202,13 @@ fn why_unread(strings: &[String], e: &mk_codec::Error) -> Option<String> {
 }
 
 /// The line that goes with a refusal by the version rule ([`CliError::note`]).
+/// It is said on the version alone, before the strings are put together, so it
+/// must not call the card good: one string of two gets it as well.
 pub fn codec_note(e: &mk_codec::Error) -> Option<&'static str> {
     match e {
         mk_codec::Error::UnsupportedVersion(0) => Some(
-            "note: this card is good. It was made by an mk before 0.24.0, and mk 0.23.0 reads it.",
+            "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads \
+             them, and says whether this card is whole.",
         ),
         mk_codec::Error::ReservedBitsSet => {
             Some("note: the card may come from a newer mk than this one.")

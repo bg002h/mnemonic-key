@@ -55,8 +55,8 @@ absent without a policy. Treat a missing result as unknown.
 is added). With 5 or more, a string can rarely be read as another valid one; a hash
 over the whole card stands behind that. Compare what `mk` reads with the wallet.
 
-A plate made by an `mk` before 0.24.0 (its strings begin `mk1q`) is good, and `mk`
-0.23.0 reads it. Newer releases refuse it and say so.
+A plate made by an `mk` before 0.24.0 (its strings begin `mk1q`) has version 0.
+That is no fault: `mk` 0.23.0 reads it. Newer releases refuse it and say so.
 
 ## License
 

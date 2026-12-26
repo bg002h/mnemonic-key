@@ -109,7 +109,7 @@ char 6:    total_chunks     (5 bits, semantic range 1..=32, encoded as count −
 char 7:    chunk_index      (5 bits, range 0..total_chunks)
 ```
 
-The version in the string header and the version in the content (§3.1) MUST be the same number.
+The version in the string header and the version in the content (§3.1) MUST be the same number. A decoder MUST refuse a card where they differ (`Error::VersionDisagrees`).
 
 **Wire encoding for `total_chunks`:** the 5-bit field carries `count − 1` so the semantic range `1..=32` maps onto the wire range `0..=31`. Encoders MUST emit `count − 1`; decoders MUST add 1 after reading the 5-bit field. (A literal "1..=32" wire encoding is impossible because a 5-bit field holds 32 distinct values whose minimum is 0, not 1.)
 
@@ -175,7 +175,7 @@ bit 0:    reserved         (1 bit)   — MUST be 0
 | `0x08`, `0x0c` | untied, without / with fingerprint |
 | `0x0a`, `0x0e` | tied, without / with fingerprint |
 
-Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied. The plate is good all the same: it was made by an `mk` before 0.24.0, and `mk` 0.23.0 reads it. `mk` says so beside the refusal, on a line of its own, because the refusal's sentence is the same in every tool.
+Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied. The version is no fault of the plate: it was made by an `mk` before 0.24.0, and `mk` 0.23.0 reads it and says whether the card is whole. `mk` says so beside the refusal, never that the card is good (it has not put the strings together), on a line of its own, because the refusal's sentence is the same in every tool.
 
 ### 3.2 Payload field order
 
