@@ -129,7 +129,10 @@ fn bughunt_mk_05_non_ascii_error_variant_and_position() {
                 );
                 assert_eq!(
                     e.unwrap().to_string(),
-                    format!("invalid character {p} at position {i}")
+                    format!(
+                        "invalid character {p} at position {}, counted from 1 after mk1",
+                        i + 1
+                    )
                 );
             }
         }

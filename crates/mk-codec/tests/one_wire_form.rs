@@ -37,7 +37,10 @@ fn a_table_path_written_out_is_refused() {
         let path = DerivationPath::from_str(text).unwrap();
         assert_eq!(read(&[*indicator]).unwrap(), path);
         assert!(
-            matches!(read(&written_out(&path)), Err(Error::InvalidPathComponent(_))),
+            matches!(
+                read(&written_out(&path)),
+                Err(Error::InvalidPathComponent(_))
+            ),
             "{text}: the written-out form was read"
         );
     }
@@ -61,8 +64,18 @@ fn a_needless_leb128_byte_is_refused() {
 #[test]
 fn what_the_encoder_writes_is_still_read() {
     for text in [
-        "m", "m/0", "m/127", "m/128", "m/16384", "m/2147483647", "m/0'", "m/2147483647'",
-        "m/48'/0'/0'", "m/48'/0'/0'/2'/0", "m/84'/0'/1'", "m/0/1/2/3/4/5/6/7/8/9",
+        "m",
+        "m/0",
+        "m/127",
+        "m/128",
+        "m/16384",
+        "m/2147483647",
+        "m/0'",
+        "m/2147483647'",
+        "m/48'/0'/0'",
+        "m/48'/0'/0'/2'/0",
+        "m/84'/0'/1'",
+        "m/0/1/2/3/4/5/6/7/8/9",
     ] {
         let path = DerivationPath::from_str(text).unwrap();
         let bytes = encode_path(&path).unwrap();

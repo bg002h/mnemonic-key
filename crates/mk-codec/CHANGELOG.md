@@ -18,8 +18,16 @@ there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 - **A card names its wallets by wallet ties, or names none.** The content header is `[version:5][fingerprint:1][tie:1][reserved:1]`. With the tie bit set, a count byte (1 to 255) and that many 4-byte ties follow in strictly ascending order; without it, neither is there, and the card is 5 bytes shorter than one with a tie. The version-0 policy id stubs are gone.
 
+- **Each origin path has one form.** A path of the standard table that is written out, and a component that is not in its shortest LEB128, are refused (`Error::InvalidPathComponent`). Every card this crate writes reads as before.
+- **A card that breaks a key rule at depth 0 or 1 is refused by `decode`** with the error that `encode` gives (`Error::MasterParentFingerprintNonzero`, `Error::MasterFingerprintMismatch`, `Error::OriginParentFingerprintMismatch`). No encoder of version 1 writes one.
+- **A string of a chunked card that carries no content is refused** (`Error::ChunkedHeaderMalformed`). Any other division of a card into strings is read.
+
 ### Changed (public API)
 
+- New `Error::name()`: the name of the variant, for a machine-readable output.
+- `Error::InvalidChar` counts the position from 1 after `mk1` and shows a control character as its code. `Error::XpubOriginPathMismatch` says the depth and the last step of the key and of the path in words.
+- `KeyCard::canonical_payload_bytes` applies every rule of `encode`.
+- `GENERATOR_FAMILY` and the token of both corpora are `mk-codec 0.10`; 0.6 to 0.9 name corpora or releases of version 0. Every vector has `expected_error_name` (null in a good one); new N27 to N33 (a table path written out, a needless LEB128 byte, a string without content, the three key rules, a needless zero symbol).
 - `KeyCard::policy_id_stubs` is `KeyCard::wallet_ties`; an empty list makes an untied card. `encode` sorts the ties, drops a repeated one, and refuses more than 255 (`Error::TooManyWalletTies`).
 - `Error::InvalidPolicyIdStubCount` is replaced by `Error::WalletTieCountZero`; new `Error::WalletTiesNotAscending`.
 - New constants `WIRE_VERSION` (1) and `WALLET_TIE_BYTES` (4). `POLICY_ID_STUB_BYTES` and `string_layer::header::VERSION_V0_1` are gone.

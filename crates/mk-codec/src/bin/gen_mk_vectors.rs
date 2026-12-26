@@ -113,8 +113,9 @@ struct NegativeInput {
     /// The mk1 strings to feed to `mk_codec::decode`. Empty list is
     /// permitted (used by `N23_empty_input`).
     input_strings: Vec<String>,
-    /// The expected `Error::Display` rendering. Pinned byte-exact;
-    /// downstream conformance harnesses match against this string.
+    /// The expected `Error::Display` rendering, pinned byte-exact for this
+    /// library. Another implementation matches `expected_error_name`, which is
+    /// written from the error itself.
     expected_error: String,
     /// One-line rationale of what malformation the input contains.
     why: &'static str,
@@ -420,7 +421,7 @@ fn fixtures() -> Vec<FixtureSpec> {
             seed_byte: 0x15,
             chunk_set_id: 0x56CDE,
         },
-        // ── Negative vectors N1..N26 (closing decoder-error-variant-parity) ──
+        // ── Negative vectors N1..N33 (closing decoder-error-variant-parity) ──
         //
         // One per `Error` variant reachable from `mk_codec::decode`'s
         // string-input path. `Error::CardPayloadTooLarge` is encoder-
@@ -452,6 +453,13 @@ fn fixtures() -> Vec<FixtureSpec> {
         n24_content_version_differs(),
         n25_wallet_ties_out_of_order(),
         n26_wallet_tie_twice(),
+        n27_table_path_written_out(),
+        n28_needless_leb128_byte(),
+        n29_string_without_content(),
+        n30_depth0_parent_fingerprint(),
+        n31_depth0_foreign_fingerprint(),
+        n32_depth1_foreign_fingerprint(),
+        n33_needless_zero_symbol(),
     ]
 }
 
@@ -601,7 +609,8 @@ fn n4_invalid_char() -> FixtureSpec {
         description: "Data part contains `b`, which is not in the bech32 alphabet.",
         kind: FixtureKind::Negative(NegativeInput {
             input_strings: vec![perturbed],
-            expected_error: "invalid character b at position 2".to_string(),
+            expected_error: "invalid character b at position 3, counted from 1 after mk1"
+                .to_string(),
             why: "Bech32 alphabet is `qpzry9x8gf2tvdw0s3jn54khce6mua7l`; 'b' is not in it.",
         }),
     }
@@ -1055,6 +1064,175 @@ fn n23_empty_input() -> FixtureSpec {
     }
 }
 
+/// The baseline content with `path` (its bytes on the wire) in place of its
+/// path indicator.
+fn bytecode_with_path(path: &[u8]) -> Vec<u8> {
+    let baseline = baseline_valid_bytecode();
+    let at = baseline.len() - 73 - 1;
+    [&baseline[..at], path, &baseline[at + 1..]].concat()
+}
+
+fn n27_table_path_written_out() -> FixtureSpec {
+    // m/84'/0'/0' is 0x03 in the table; here it is written with 0xFE.
+    let mut path = vec![0xFEu8, 3];
+    path.extend([0xd4, 0x80, 0x80, 0x80, 0x08]);
+    path.extend([0x80, 0x80, 0x80, 0x80, 0x08].repeat(2));
+    FixtureSpec {
+        name: "N27_table_path_written_out",
+        description: "The path m/84'/0'/0' is written out with 0xFE although the standard \
+            table has it as 0x03.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode_with_path(&path), 0x12345),
+            expected_error: "invalid path component: the path is written out, but the table has \
+                it as 0x03"
+                .to_string(),
+            why: "SPEC §4 rule 6 — each origin path has one form on the wire.",
+        }),
+    }
+}
+
+fn n28_needless_leb128_byte() -> FixtureSpec {
+    FixtureSpec {
+        name: "N28_needless_leb128_byte",
+        description: "The path m/0 is written fe 01 80 00; its one form is fe 01 00.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(
+                &bytecode_with_path(&[0xFE, 0x01, 0x80, 0x00]),
+                0x12345,
+            ),
+            expected_error: "invalid path component: LEB128 number with a needless zero byte"
+                .to_string(),
+            why: "SPEC §4 rule 6 — a LEB128 number is written with as few bytes as it needs.",
+        }),
+    }
+}
+
+fn n29_string_without_content() -> FixtureSpec {
+    // The content of the baseline card, divided 53 + 0 + rest.
+    let mut stream = baseline_valid_bytecode();
+    let hash = <bitcoin::hashes::sha256::Hash as bitcoin::hashes::Hash>::hash(&stream);
+    stream.extend_from_slice(&bitcoin::hashes::Hash::to_byte_array(hash)[..4]);
+    let parts = [&stream[..53], &[], &stream[53..]];
+    let input_strings = parts
+        .iter()
+        .enumerate()
+        .map(|(i, fragment)| {
+            let header = StringLayerHeader::Chunked {
+                version: WIRE_VERSION,
+                chunk_set_id: 0x12345,
+                total_chunks: 3,
+                chunk_index: i as u8,
+            };
+            let mut data_5bit = header.to_5bit_symbols();
+            data_5bit.extend(bytes_to_5bit(fragment));
+            encode_5bit_to_string(&data_5bit).expect("encode")
+        })
+        .collect();
+    FixtureSpec {
+        name: "N29_string_without_content",
+        description: "Three strings of one card; the second has its header and no content. \
+            Without it the other two would make the card.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings,
+            expected_error: "chunked-header malformed: the string with chunk_index 1 carries no \
+                content"
+                .to_string(),
+            why: "SPEC §4 rule 16 — any division into strings is read, but each string carries \
+                at least one byte.",
+        }),
+    }
+}
+
+/// A key of `depth` 0 or 1 (`m`, `m/0`) under `origin_fingerprint`, its content
+/// written by hand: the encoder refuses it.
+fn bytecode_of_a_bad_key(
+    depth: u8,
+    parent: [u8; 4],
+    origin_fingerprint: Option<[u8; 4]>,
+) -> Vec<u8> {
+    let mut xpub = synthetic_xpub(NetworkKind::Main, 0xFDu8, &DerivationPath::master());
+    xpub.parent_fingerprint = Fingerprint::from(parent);
+    let mut bytecode = vec![if origin_fingerprint.is_some() {
+        0x0c
+    } else {
+        0x08
+    }];
+    bytecode.extend(origin_fingerprint.iter().flatten());
+    bytecode.extend([0xFE, depth]);
+    bytecode.extend(vec![0; depth as usize]);
+    let compact = mk_codec::bytecode::XpubCompact::from_xpub(&xpub);
+    mk_codec::bytecode::encode_xpub_compact(&compact, &mut bytecode);
+    bytecode
+}
+
+fn n30_depth0_parent_fingerprint() -> FixtureSpec {
+    let bytecode = bytecode_of_a_bad_key(0, [1; 4], None);
+    FixtureSpec {
+        name: "N30_depth0_parent_fingerprint",
+        description: "A key without a path (depth 0) whose parent fingerprint is 01010101.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "depth-0 key has parent fingerprint 01010101; BIP 32 requires \
+                00000000 for a master key"
+                .to_string(),
+            why: "SPEC §4 rule 15 — a master key has no parent.",
+        }),
+    }
+}
+
+fn n31_depth0_foreign_fingerprint() -> FixtureSpec {
+    let own = synthetic_xpub(NetworkKind::Main, 0xFDu8, &DerivationPath::master()).fingerprint();
+    let bytecode = bytecode_of_a_bad_key(0, [0; 4], Some([0xDE, 0xAD, 0xBE, 0xEF]));
+    FixtureSpec {
+        name: "N31_depth0_foreign_fingerprint",
+        description: "A key without a path (depth 0) whose origin fingerprint is not its own.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: format!(
+                "origin fingerprint deadbeef is not the depth-0 key's own fingerprint {own}"
+            ),
+            why: "SPEC §4 rule 15 — a master key is its own origin.",
+        }),
+    }
+}
+
+fn n32_depth1_foreign_fingerprint() -> FixtureSpec {
+    let bytecode =
+        bytecode_of_a_bad_key(1, [0x75, 0x1E, 0x76, 0xE8], Some([0xDE, 0xAD, 0xBE, 0xEF]));
+    FixtureSpec {
+        name: "N32_depth1_foreign_fingerprint",
+        description: "A key at m/0 (depth 1) whose origin fingerprint is not its parent's.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings: wrap_bytecode_in_mk1(&bytecode, 0x12345),
+            expected_error: "origin fingerprint deadbeef is not the depth-1 key's parent \
+                fingerprint 751e76e8; at depth 1 the parent is the master"
+                .to_string(),
+            why: "SPEC §4 rule 15 — the parent of a depth-1 key is the master.",
+        }),
+    }
+}
+
+fn n33_needless_zero_symbol() -> FixtureSpec {
+    // The last string of the baseline card with one more symbol of zeros
+    // before its checksum: 56 content symbols carry 35 bytes exactly.
+    let mut input_strings = baseline_clean_strings(0x12345);
+    let last = input_strings.pop().expect("a card has strings");
+    let mut data_5bit = decode_string(&last).expect("decode").data().to_vec();
+    data_5bit.push(0);
+    input_strings.push(encode_5bit_to_string(&data_5bit).expect("encode"));
+    FixtureSpec {
+        name: "N33_needless_zero_symbol",
+        description: "The last string of a card has one symbol of zeros more than its content \
+            needs.",
+        kind: FixtureKind::Negative(NegativeInput {
+            input_strings,
+            expected_error: "malformed payload padding (5-bit symbols don't byte-align)"
+                .to_string(),
+            why: "SPEC §4 rule 14 — fewer than 5 bits are left over, and they are 0.",
+        }),
+    }
+}
+
 /// Build a deterministic synthetic xpub for a fixture.
 ///
 /// The resulting xpub is a valid BIP 32 extended public key (real
@@ -1143,6 +1321,7 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
         "name": name,
         "description": description,
         "expected_error": Value::Null,
+        "expected_error_name": Value::Null,
         "input": {
             "chunk_set_id": input.chunk_set_id,
             "network": match input.network {
@@ -1164,10 +1343,15 @@ fn clean_fixture_to_value(name: &str, description: &str, input: &CleanInput) -> 
 }
 
 fn negative_fixture_to_value(name: &str, description: &str, input: &NegativeInput) -> Value {
+    // The name is what another program matches; the sentence is this library's.
+    let strings: Vec<&str> = input.input_strings.iter().map(String::as_str).collect();
+    let error = mk_codec::decode(&strings).expect_err("a negative vector is refused");
+    assert_eq!(error.to_string(), input.expected_error, "[{name}]");
     json!({
         "name": name,
         "description": description,
         "expected_error": input.expected_error,
+        "expected_error_name": error.name(),
         "input": {
             "strings": input.input_strings,
             "why": input.why,

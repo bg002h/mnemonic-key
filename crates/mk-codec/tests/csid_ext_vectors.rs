@@ -43,7 +43,7 @@ use sha2::{Digest, Sha256};
 ///
 /// SEPARATE from `tests/vectors.rs::V0_1_SHA256` — the legacy corpus is
 /// untouched by this cycle (plan P0).
-const CSID_EXT_SHA256: &str = "8674e2b58539e40acd4a4bdb16431b3a3b6c5af679695cf361f9267e431e8e17";
+const CSID_EXT_SHA256: &str = "8df51d49b8bfca7c226f8e3243db3e0ba10e9ed0698ac95483cdf643e999ed58";
 
 fn doc() -> Value {
     serde_json::from_str(CSID_EXT_JSON).expect("parse csid_ext_v0.1.json")

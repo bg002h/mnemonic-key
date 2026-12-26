@@ -38,7 +38,7 @@ use sha2::{Digest, Sha256};
 /// round-trip equality. Drift here means the vector corpus was modified;
 /// any such change is a wire-format-relevant event and MUST be
 /// reviewed before landing.
-const V0_1_SHA256: &str = "2ac5d0881abe0d4f4696cc56db1beaf895c2b7158f0d148a2de618d3d4d451d3";
+const V0_1_SHA256: &str = "50493b69184927cc949963b6fb2668badc4158a35a16319c80b1bd73109601a0";
 
 /// On-disk path to the canonical mk-codec vector corpus.
 ///
@@ -130,7 +130,7 @@ fn schema_metadata_pinned() {
     assert_eq!(doc["schema"], Value::from(2u64), "schema version drift");
     assert_eq!(
         doc["family_token"].as_str().unwrap_or(""),
-        "mk-codec 0.6",
+        "mk-codec 0.10",
         "family_token drift — see consts.rs::GENERATOR_FAMILY"
     );
 }
