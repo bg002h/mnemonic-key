@@ -154,7 +154,15 @@ fn decode_explicit_path(cursor: &mut &[u8]) -> Result<DerivationPath> {
         };
         components.push(cn);
     }
-    Ok(DerivationPath::from(components))
+    let path = DerivationPath::from(components);
+    // One path, one form on the wire: a path the table names is written by its
+    // indicator only.
+    if let Some(indicator) = lookup_path(&path) {
+        return Err(Error::InvalidPathComponent(format!(
+            "the path is written out, but the table has it as 0x{indicator:02x}"
+        )));
+    }
+    Ok(path)
 }
 
 fn leb128_encode(mut value: u32, out: &mut Vec<u8>) {
@@ -178,6 +186,12 @@ fn leb128_decode_u32(cursor: &mut &[u8]) -> Result<u32> {
         let byte = read_u8(cursor)?;
         result |= ((byte & 0x7F) as u64) << shift;
         if byte & 0x80 == 0 {
+            // One number, one form on the wire: a last byte of zero adds nothing.
+            if byte == 0 && shift > 0 {
+                return Err(Error::InvalidPathComponent(
+                    "LEB128 number with a needless zero byte".to_string(),
+                ));
+            }
             break;
         }
         shift += 7;

@@ -262,7 +262,7 @@ Each component encodes a u32 BIP 32 child number (hardened bit set in the high b
 
 Encoders MUST reject a component whose BIP 32 index (the 31-bit value, without the hardened marker) is 2³¹ or more, in either the normal or the hardened form, with `Error::InvalidPathComponent` (`component <n> index <i> is out of the BIP 32 range 0..2^31`, n counted from 1). Such a value cannot be written as one u32 without colliding with the hardened marker: a normal index 2³¹+1 would be written as the hardened component 1' and decode as a different path (mk-codec 0.6.0+).
 
-Encoders MUST emit each component in minimal LEB128 (no trailing `0x80`-continued zero groups). Decoders accept a non-minimal component of at most 5 bytes and decode it to the same u32; only overflow is refused (§4 rule 6).
+Each origin path has one form on the wire. Encoders MUST emit each component in minimal LEB128 (the last byte is not `0x00` unless it is the only byte), and MUST write a path of the standard table by its indicator, never with `0xFE`. Decoders MUST refuse every other form (§4 rule 6).
 
 **Component-byte sizing.** LEB128 of a u32 takes 1–5 bytes depending on the encoded value: any u32 with bit 28 or higher set (which includes every hardened component, since the hardened-marker is bit 31) requires the full 5 bytes; non-hardened components < 2²⁸ take 1–4 bytes. The closure design's and implementation plan's worst-case bound `1 + 1 + 5N B` is the upper limit for an N-component explicit path; for typical BIP-style paths (which are mostly hardened), this bound is also the typical case. Concretely: `m/48'/0'/0'/2'` (4 components, all hardened) explicit-encodes to `1 + 1 + 4×5 = 22 bytes` — though such a path would normally use the 1-byte standard-table indicator `0x05` instead. The `5N` shorthand in §3.2 below uses this worst-case bound.
 
@@ -312,7 +312,7 @@ A decoder MUST reject mk1 bytecode that:
 3. Has the tie flag set and `tie_count == 0` (`Error::WalletTieCountZero`), or ties that are not strictly ascending (`Error::WalletTiesNotAscending`).
 4. Has an origin path indicator outside the defined table (`Error::InvalidPathIndicator`).
 5. Has an explicit path with `component_count > 10` (`Error::PathTooDeep`). `component_count == 0` is **valid** as of v0.4.0 (no-path / depth-0 key; see §3.6).
-6. Has any path component with the BIP 32 child-number high bits set in invalid ways, or LEB128 overflow (`Error::InvalidPathComponent`).
+6. Has a path component that overflows a u32 or is not in minimal LEB128, or an explicit (`0xFE`) path that the standard table names (`Error::InvalidPathComponent`).
 7. Has xpub version bytes that don't match a known network's xpub prefix (`Error::InvalidXpubVersion`).
 8. Has xpub `public_key` bytes that do not parse as a valid compressed secp256k1 point (`Error::InvalidXpubPublicKey`). Realistically unreachable for inputs that pass BCH verification, but required for hand-constructed inputs fed directly to the bytecode decoder.
 9. Truncates anywhere mid-field (`Error::UnexpectedEnd`).
