@@ -9,13 +9,12 @@ This chapter covers the public API surface for direct Rust use.
 
 ```toml
 [dependencies]
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", branch = "main" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.9.0" }
 bitcoin = "0.32"
 ```
 
-Pin a tag as soon as one newer than `mk-codec-v0.8.0` exists. mk-codec 0.8.0
-and older write and read `mk1` version 0 only: this version refuses their cards,
-and they refuse its cards.
+mk-codec 0.8.0 and older write and read `mk1` version 0 only: this version
+refuses their cards, and they refuse its cards.
 
 ## Public surface
 
