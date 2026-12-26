@@ -2,8 +2,13 @@
 //! `Exit status:` line, no core file, no output that is lost with exit 0, and
 //! no file outside the directory that a verb was given.
 
+#[cfg(unix)]
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::Command;
+#[cfg(unix)]
+use std::process::Output;
+#[cfg(target_os = "linux")]
+use std::process::Stdio;
 
 fn mk() -> Command {
     Command::new(env!("CARGO_BIN_EXE_mk"))
