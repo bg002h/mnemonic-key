@@ -229,7 +229,7 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
         (
             args(&["derive", K1, "--path", "m/zqhunter2"]),
             64,
-            "error: --path invalid derivation path (not echoed): invalid child number format\n".to_string(),
+            "error: --path invalid derivation path (not echoed); write it as m/0/5\n".to_string(),
         ),
         (
             args(&["decode", "--in", "zqhunter2.txt"]),
@@ -317,6 +317,15 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
                 )
         } else {
             r.stderr.clone()
+        };
+        // A phrase or an ms1 string on the command line also gets the argv warning first
+        // (`argv_secret_warning.rs`); the error after it is what this row pins.
+        let got = match got.find("\nerror: ") {
+            Some(i) if got.starts_with("warning: argument ") => {
+                assert!(!got[..i].contains("abandon"), "mk {a:?}: {got}");
+                got[i + 1..].to_string()
+            }
+            _ => got,
         };
         assert_eq!(got, want, "mk {a:?}");
     }

@@ -13,8 +13,8 @@ use serde_json::json;
 
 use crate::cmd::derive_support::{fixed_key_refusal, is_fixed_key_card, secp_verify};
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, fmt_fingerprint, read_mk1_strings,
-    warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, corrections_json, decode_card, fmt_fingerprint,
+    read_mk1_strings, warn_chunk_set_id_mismatch, warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
 
@@ -67,19 +67,18 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
     };
 
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
-    let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
-    let card = mk_codec::decode(&refs)?;
+    let card = decode_card(&strings)?;
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only.
     warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card));
     crate::cmd::path_mark::note_card(&card.origin_path);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
-    warn_corrections_applied(&correction_counts(&strings));
+    let corrections = correction_counts(&strings);
+    warn_corrections_applied(&corrections);
     // bh-mk-C1: a fixed-key card has no child keys any wallet watches; refuse first.
     if is_fixed_key_card(&card.xpub) {
         return Err(fixed_key_refusal(&card.xpub, None, None));
     }
-    let invalid = warn_if_invalid(&card);
-    super::coin_type::warn_derive(&card.origin_path, &card.xpub);
+    super::coin_type::warn_card(&card);
 
     let secp = secp_verify();
     let child = card
@@ -102,6 +101,8 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
             "child_fingerprint": fmt_fingerprint(&child.fingerprint()),
             "depth": child.depth,
             "network": network,
+            "corrected": !corrections.is_empty(),
+            "corrections": corrections_json(&corrections),
         });
         let s = serde_json::to_string(&envelope)
             .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;
@@ -122,14 +123,16 @@ pub fn run(args: DeriveArgs) -> Result<u8> {
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
     );
-    Ok(invalid)
+    Ok(0)
 }
 
 /// Parse a relative derivation path and reject any hardened component (an xpub
 /// cannot derive hardened children — it has no private key).
 fn parse_relative_unhardened(s: &str) -> Result<DerivationPath> {
-    let path = DerivationPath::from_str(s).map_err(|e| {
-        CliError::UsageError(format!("--path invalid derivation path (not echoed): {e}"))
+    let path = DerivationPath::from_str(s).map_err(|_| {
+        CliError::UsageError(
+            "--path invalid derivation path (not echoed); write it as m/0/5".into(),
+        )
     })?;
     if path.as_ref().is_empty() {
         return Err(CliError::UsageError(

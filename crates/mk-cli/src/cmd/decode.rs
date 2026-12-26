@@ -12,9 +12,9 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, fmt_fingerprint, read_mk1_strings,
-    set_code_variant, wallet_ties_json, wallet_ties_text, warn_chunk_set_id_mismatch,
-    warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, corrections_json, decode_card, fmt_fingerprint,
+    read_mk1_strings, set_code_variant, wallet_ties_json, wallet_ties_text,
+    warn_chunk_set_id_mismatch, warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
 
@@ -38,22 +38,22 @@ pub struct DecodeArgs {
 /// Run `mk decode`.
 pub fn run(args: DecodeArgs) -> Result<u8> {
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
-    let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
-    let card = mk_codec::decode(&refs)?;
+    let card = decode_card(&strings)?;
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only. Per
     // plan P1, seated here at this verb's own decode call -- deleting this
     // one line is the P1 mutation gate for `decode`.
     warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card));
     crate::cmd::path_mark::note_card(&card.origin_path);
+    crate::cmd::coin_type::warn_card(&card);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
     // independently deletable (mutation gate: delete this one line).
-    warn_corrections_applied(&correction_counts(&strings));
-    let invalid = warn_if_invalid(&card);
+    let corrections = correction_counts(&strings);
+    warn_corrections_applied(&corrections);
     let variant = set_code_variant(&strings);
 
     if args.json {
-        emit_json(&card, strings.len(), variant)?;
+        emit_json(&card, strings.len(), variant, &corrections)?;
     } else {
         emit_text(&card, strings.len(), variant);
     }
@@ -61,7 +61,7 @@ pub fn run(args: DecodeArgs) -> Result<u8> {
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
     );
-    Ok(invalid)
+    Ok(0)
 }
 
 fn emit_text(card: &KeyCard, chunks: usize, variant: &str) {
@@ -75,7 +75,12 @@ fn emit_text(card: &KeyCard, chunks: usize, variant: &str) {
     println!("chunks:              {chunks} ({variant})");
 }
 
-fn emit_json(card: &KeyCard, chunks: usize, variant: &str) -> Result<()> {
+fn emit_json(
+    card: &KeyCard,
+    chunks: usize,
+    variant: &str,
+    corrections: &[(usize, usize)],
+) -> Result<()> {
     let envelope = json!({
         "schema_version": 1,
         "xpub": card.xpub.to_string(),
@@ -84,6 +89,8 @@ fn emit_json(card: &KeyCard, chunks: usize, variant: &str) -> Result<()> {
         "wallet_ties": wallet_ties_json(card),
         "chunks": chunks,
         "code_variant": variant,
+        "corrected": !corrections.is_empty(),
+        "corrections": corrections_json(corrections),
     });
     let s = serde_json::to_string(&envelope)
         .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;

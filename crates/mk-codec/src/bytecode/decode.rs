@@ -5,6 +5,7 @@
 
 use bitcoin::bip32::Fingerprint;
 
+use crate::bytecode::encode::check_key_rules;
 use crate::bytecode::header::BytecodeHeader;
 use crate::bytecode::path::decode_path;
 use crate::bytecode::xpub_compact::{decode_xpub_compact, reconstruct_xpub};
@@ -52,12 +53,14 @@ pub fn decode_bytecode(bytes: &[u8]) -> Result<KeyCard> {
         return Err(Error::TrailingBytes);
     }
 
-    Ok(KeyCard {
+    let card = KeyCard {
         wallet_ties,
         origin_fingerprint,
         origin_path,
         xpub,
-    })
+    };
+    check_key_rules(&card)?;
+    Ok(card)
 }
 
 fn read_u8(cursor: &mut &[u8]) -> Result<u8> {

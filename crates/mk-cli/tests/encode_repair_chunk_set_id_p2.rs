@@ -174,15 +174,15 @@ fn mint_pinned_mismatch_warns_stderr_exit0_strings_still_mint() {
         "stderr must name the actual derived id ({derived}); stderr={stderr:?}"
     );
     assert!(
-        stderr.contains("drop --chunk-set-id entirely"),
+        stderr.contains("leave --chunk-set-id out"),
         "stderr must carry the drop-the-flag remedy; stderr={stderr:?}"
     );
     assert!(
-        stderr.contains("Do not re-type the derived value into the flag"),
+        stderr.contains("Do not type the derived id into the flag"),
         "stderr must carry the anti-transcription clause (W14); stderr={stderr:?}"
     );
     assert!(
-        stderr.contains("never engrave this on a real plate"),
+        stderr.contains("for test fixtures, not for a plate"),
         "stderr must carry the test-fixtures-only clause; stderr={stderr:?}"
     );
 }

@@ -285,7 +285,12 @@ fn card_refuses_ties_out_of_order() {
     for first in [0x0d, 0x0f] {
         let mut bytes = content(if first == 0x0d { &UNTIED_A } else { &TIED_A });
         bytes[0] = first;
-        decode_content(&bytes).refused(2, "mk1: reserved bits are not 0");
+        let o = decode_content(&bytes);
+        assert_eq!((o.code, o.stdout.as_str()), (2, ""));
+        assert_eq!(
+            o.stderr,
+            "error: mk1: reserved bits are not 0\nnote: the card may come from a newer mk than this one.\n"
+        );
     }
 }
 
@@ -296,10 +301,11 @@ fn card_of_version_0_is_refused() {
         if verb == "derive" {
             args.extend(["--index", "0"]);
         }
-        let o = mk(&args);
-        o.refused(
+        mk(&args).refused(
             2,
-            "mk1 version 0 is not one this release reads (it reads 1)",
+            "mk1 version 0 is not one this release reads (it reads 1)\nnote: cards made \
+             before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads them, and says \
+             whether this card is whole.",
         );
     }
     let o = mk(&["repair", VERSION_0_A[0], VERSION_0_A[1]]);
@@ -485,7 +491,7 @@ fn encode_tie_zero() {
     assert_eq!(o.code, 2);
     assert!(
         o.stderr
-            .starts_with("error: --tie: invalid hex (not echoed): ")
+            .starts_with("error: --tie: invalid hex (not echoed); ")
     );
     // The old name is gone, without an alias.
     assert_eq!(encode(A, &["--policy-id-stub", ONE_TIE]).code, 64);

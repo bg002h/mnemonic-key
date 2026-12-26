@@ -192,7 +192,7 @@ Error correction operates on the same residue: <code>polymod(hrp_expand("mk") ||
 
 =====Code selection (length thresholds)=====
 
-The regular and long codes are selected by data-part length; the encoder and decoder sides MUST agree. A "≤ 93 → regular, else long" shortcut is '''wrong''' (vector V1's chunk 0 has a 93-symbol pre-checksum data part that takes the '''long''' code — <code>93 + 15 = 108</code> — not the regular code):
+The regular and long codes are selected by data-part length; the encoder and decoder sides MUST agree. The limits 93 and 96 are those of BIP 93, but the count is not: BIP 93 counts the expanded human-readable part (5 symbols) as well, MK counts the data part alone. A BIP 93 library that chooses the code by its own count takes the wrong one near the limit. A "≤ 93 → regular, else long" shortcut is '''wrong''' (vector V1's chunk 0 has a 93-symbol pre-checksum data part that takes the '''long''' code — <code>93 + 15 = 108</code> — not the regular code):
 
 * '''Encoder.''' Given a pre-checksum data part of <code>d</code> 5-bit symbols: if <code>d + 13</code> lies in <code>14..=93</code>, use the regular code (append 13 checksum symbols); else if <code>d + 15</code> lies in <code>96..=108</code>, use the long code (append 15); otherwise the data part is unencodable — too short, in the reserved 94–95 gap, or too long for v0.1 (<code>Error::InvalidStringLength</code>). Equivalently: pre-checksum data of 1–80 symbols → regular, 81–93 → long, > 93 invalid.
 * '''Decoder.''' Given a received data part (payload + checksum) of total length <code>L</code>: <code>L</code> in <code>14..=93</code> → regular code; <code>L</code> in <code>94..=95</code> → '''reserved-invalid''' (<code>Error::InvalidStringLength</code>); <code>L</code> in <code>96..=108</code> → long code; any other <code>L</code> → invalid (<code>Error::InvalidStringLength</code>). The minimum valid data-part length is 14 symbols; there is no <code>L < 14</code> valid string.
@@ -247,6 +247,10 @@ Same bech32 alphabet as BIP 93 / BIP 173 / [https://github.com/bg002h/descriptor
 
 The alphabet excludes <code>1</code>, <code>b</code>, <code>i</code>, <code>o</code>, and uppercase variants thereof to avoid common transcription confusables.
 
+====Strings on a plate====
+
+A string MAY be written on a plate in groups with blanks between them, and over several lines. The blanks and the line ends are no part of the string: they carry nothing, and neither the length nor the checksum counts them. A program that takes a string from a person MUST take blanks out before it decodes, and has to be told where one string ends and the next begins, best by its beginning <code>mk1</code>. Groups SHOULD be parted by blanks alone, since not every reader takes hyphens or commas out. The strings of a card can be read in any order, because each carries its number.
+
 ====Length envelope====
 
 Same chunk-length conventions as MD (mirroring [https://github.com/bg002h/descriptor-mnemonic/blob/main/bip/bip-mnemonic-descriptor.mediawiki MD §"Length envelope"]):
@@ -260,16 +264,16 @@ Maximum 32 chunks per MK card. With long-code chunked encoding plus the 4-byte c
 
 ====Error-correction guarantees====
 
-Both codes are BCH codes with minimum distance ≥ 9 (which is what permits both t = 4 substitution correction and detection of any error pattern affecting up to 8 characters; "8" is the detection radius, '''not''' the minimum distance). The normative correction guarantee is:
+Both codes are BCH codes with minimum distance ≥ 9. A decoder can use that distance in one of two ways: to correct up to 4 wrong characters, or, without correcting anything, to detect any 8. It has not both at once. The normative correction guarantee is:
 
 * '''Correction of up to 4 character substitutions''' (both codes; the full <code>t = 4</code> capacity of BCH(93,80) and BCH(108,93)). Conformant decoders MUST correct any received string within Hamming distance 4 of a valid codeword.
 
 Detection and erasure behaviour follow from the minimum distance and are informative code-capability notes, '''not''' v0.1 conformance requirements:
 
-* Detection of any error pattern affecting up to 8 characters within a single string (a detection radius of 8, following from the minimum distance ≥ 9).
+* '''A decoder that does not correct''' detects every error pattern of up to 8 characters within a single string (a detection radius of 8, following from the minimum distance ≥ 9).
+* '''A decoder that corrects''', as every conformant one does, has no such guarantee past 4: a string with 5 or more wrong characters can, rarely, be read as another valid string. In a measurement with 60000 random strings each, of the regular code at 93 characters, 12 strings with 5 wrong characters were read as another valid string, 1 with 8 wrong characters and none with 20; of the long code at 108 characters, none with 5, 8 or 20.
+* Behind that stands the 4-byte cross-chunk hash over the whole card (§"Cross-chunk integrity hash"): a card with a string that was read as another one is refused, but for a chance of about 1 in 4 thousand million. A person SHOULD still compare what is read with the wallet, and SHOULD do so whenever a decoder reports that it corrected characters.
 * The code distance would in principle permit correction of up to 8 erasures (positions known to be damaged), or up to 13 (regular) / 15 (long) consecutive erasures (burst damage), if an erasure-aware decoder were implemented. '''The mk-codec reference implements no erasure decoding''': <code>decode_string</code> rejects any non-alphabet character (<code>Error::InvalidChar</code>), so an erasure position cannot even be marked on input. Erasure and burst correction are therefore capabilities of the code, not guarantees of any conforming v0.1 decoder. See FOLLOWUP <code>impl-bch-erasure-decoding-md-mk</code>.
-
-Detection of error patterns affecting more than 8 characters is probabilistic. The expected probability that a randomly damaged string of more than 8 errors decodes to a valid codeword is bounded by approximately 2<sup>−65</sup> (regular code) or 2<sup>−75</sup> (long code).
 
 Decoders SHOULD report which correction was applied. The reference decoder reports one of <code>clean</code> / <code>N substitutions corrected</code> / <code>failed</code> (<code>Error::BchUncorrectable</code>); the richer states named in the sibling [https://github.com/bg002h/descriptor-mnemonic/blob/main/bip/bip-mnemonic-descriptor.mediawiki MD §"Decoder reporting"] — <code>N erasures corrected</code>, <code>structure-aided</code> / guided recovery, and confidence-tier reporting — are '''informative and unimplemented in mk-codec v0.1'''; they are not conformance requirements. See FOLLOWUPs <code>impl-guided-recovery-md-mk</code> and <code>impl-confidence-tier-reporting-md-mk</code>. This downgrade is symmetric with the sibling MD BIP.
 
@@ -294,7 +298,7 @@ Mirrors MD exactly. Two variants:
   char 7:    chunk_index      (5 bits, range 0..total_chunks)
 </pre>
 
-The version in the string header and the version in the content MUST be the same number.
+The version in the string header and the version in the content MUST be the same number. A decoder MUST refuse a card where they differ (<code>Error::VersionDisagrees</code>).
 
 '''Wire encoding for <code>total_chunks</code>:''' the 5-bit field carries <code>count − 1</code> so the semantic range <code>1..=32</code> maps onto the wire range <code>0..=31</code>. Encoders MUST emit <code>count − 1</code>; decoders MUST add 1 after reading the 5-bit field. (A literal "1..=32" wire encoding is impossible because a 5-bit field holds 32 distinct values whose minimum is 0, not 1.)
 
@@ -354,13 +358,13 @@ Encoder procedure:
 # For each fragment, build the chunk's data part as the 8-symbol chunked header (§"String-layer header") followed by the fragment's bytes repacked 8→5-bit (MSB-first, with the final 5-bit symbol zero-padded if the fragment's bit count is not a multiple of 5).
 # BCH-checksum each chunk's data part with the code variant '''auto-selected by that chunk's data-part length''' (§"Checksum", code selection). A full 53-byte fragment yields a 93-symbol data part → long code; a shorter final fragment may yield a regular-code data part. '''Mixed-code chunk sets (some long, some regular) are the normal shape''' — do not assume all chunks share a code variant.
 
-Decoders MUST accept '''any''' byte-level fragment division that reassembles — concatenating the per-fragment bytes in <code>chunk_index</code> order — to the same <code>bytecode || cross_chunk_hash</code> stream, then re-verifies the cross-chunk hash. The 53-byte fragment size is the encoder's emit policy, not a decode-time constraint.
+Decoders MUST accept '''any''' byte-level fragment division that reassembles — concatenating the per-fragment bytes in <code>chunk_index</code> order — to the same <code>bytecode || cross_chunk_hash</code> stream, and then re-verify the cross-chunk hash. The 53-byte fragment size is the encoder's emit policy, not a decode-time constraint. One division is not valid: a string whose fragment is empty carries nothing of the card, and decoders MUST reject it (<code>Error::ChunkedHeaderMalformed</code>).
 
 '''Contrast with MD (do not cross-import).''' MK and MD both frame chunks at '''byte''' boundaries — neither uses sub-byte / bit-boundary framing. They differ in the '''encoder emit policy''': MK emits a '''fixed 53-byte''' fragment per chunk (one xpub-sized record, each independently 8→5-bit repacked and checksummed), whereas MD emits '''variable, near-equal whole-byte slices''' sized from the assembled payload and a per-chunk bit budget (MD BIP §"Chunking"; MD's split is deterministic, not encoder-chosen, and is '''not''' a fixed 53-byte size). An MK implementation MUST use the fixed 53-byte emit policy; applying MD's variable near-equal-slice sizing to MK (or MK's fixed 53-byte size to MD) produces non-reproducible strings.
 
 ====Payload byte-alignment====
 
-Decoders MUST reject any MK string whose 5-bit payload symbols, after successful BCH checksum verification, do not byte-align — i.e., where the trailing pad bits of the final 5-bit symbol are non-zero. Such inputs are well-formed at the BCH layer but cannot have been produced by a conforming encoder. The reference implementation surfaces this rejection as <code>Error::MalformedPayloadPadding</code>; cross-implementations MUST surface a semantically equivalent rejection — distinguishable from generic checksum failure and from generic bytecode-parse failure — so that conformance tests can pin the error path.
+Decoders MUST reject any MK string whose 5-bit payload symbols, after successful BCH checksum verification, do not byte-align — i.e., where the trailing pad bits of the final 5-bit symbol are non-zero, or where there are 5 or more of them (a whole symbol that is not needed). Such inputs are well-formed at the BCH layer but cannot have been produced by a conforming encoder. The reference implementation surfaces this rejection as <code>Error::MalformedPayloadPadding</code>; cross-implementations MUST surface a semantically equivalent rejection — distinguishable from generic checksum failure and from generic bytecode-parse failure — so that conformance tests can pin the error path.
 
 ===Bytecode layer===
 
@@ -419,6 +423,18 @@ If header bit 1 is set, a count byte (1 to 255) and that many ties follow; if it
 
 Two policies give the same bytes to the hash exactly when they are one wallet: the same number of alternatives, and in each the same scriptPubKey at every index. One wallet therefore has one tie however its policy is written; the tie does not depend on fingerprints, on written key paths, on the network name, or on whether the MD card holds keys. Of a wallet, only the order inside a sorted multisig changes from index to index, which is what the second index shows.
 
+The tie leaves out the network and the key paths '''on purpose''': the same keys in the same scripts are the same wallet on every network, and a path is no part of a script. The network and the path stand in the card's own fields, so a tie that agrees says nothing about them.
+
+One worked value: the policy <code>wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*,@2/<0;1>/*))</code> with the three keys
+
+<pre>
+  @0 tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ
+  @1 tpubDEfobrrtptRTbKf4gysDhoabneABDTAcdj3Vbn4XwPsLE2pmqpizSPRG6zHsbAMuiSgWmWPsYCLHTKTPpyrGJ5rAoTpKoQNZcxodiPf2tSJ
+  @2 tpubDEwqCvJxKwKWX9xvRe48uofWJn1Y89Jn8UeH1Efrjb1UEVjUDy3URYTiqWaVCW7WdvHrL8XrSihHEhTwv5H3VDJoakjuCHiAnr6xcF2Xm4s
+</pre>
+
+has the tie <code>7cb27ebf</code>. The file [https://github.com/bg002h/mnemonic-key/blob/main/vendor/md-codec/tests/vectors/tie-vectors-mk1-v0_4.tsv <code>tie-vectors-mk1-v0_4.tsv</code>] has it with the bytes that are hashed, and rows for the other kinds of policy.
+
 A tie needs every key of the wallet. Without them an encoder MUST NOT make a tied card, and MUST NOT write another identity, such as a template's, in the tie's place.
 
 A tie is a name, not a proof. A chance match is 1 in 4 thousand million. It shows a mix-up of cards, not a forgery: a person who has the other public keys can make a card with any tie, and can search for a key that gives a wanted one (about 2<sup>32</sup> tries). Because the keys are in the hash, a finder of one multisig card cannot search the block chain for its wallet by the tie.
@@ -428,6 +444,10 @@ A tie is a name, not a proof. A chance match is 1 in 4 thousand million. It show
 The 4-byte BIP 32 master fingerprint, identifying the seed from which the xpub was derived. Verbatim from the BIP 380 origin-notation <code>[fp/...]</code> prefix.
 
 '''Present only if bytecode-header bit 2 is set; otherwise omitted from the payload entirely.''' Encoders MUST set the fingerprint flag if and only if <code>origin_fingerprint</code> is present in the payload. The invariant is structurally undetectable at decode time — no length prefix lets the decoder distinguish "flag set, fp present" from "flag unset, fp omitted" — so it is enforced as an encoder-side contract; decoders follow the flag verbatim. A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent <code>KeyCard</code>; detection happens at the §"Linkage to MD and recovery flow" Wallet Instance ID check. See §"Decoder validity rules" for the full statement of the encoder-side invariant.
+
+The value <code>00000000</code> means '''not known''': some wallet software writes it for a key whose master it has not seen. It names no master, so a match on it says nothing. At a path of two steps or more a reader SHOULD warn that the fingerprint is not known. (At depth 0 and 1 §"xpub encoding (compact-73)" decides.) An encoder that does not know the fingerprint SHOULD leave the field out.
+
+A reader SHOULD also warn when the network of the key and the coin type of the path disagree: an <code>xpub</code> at coin type <code>1'</code>, or a <code>tpub</code> at coin type <code>0'</code>. The card itself is valid.
 
 The optional-fingerprint mode supports cosigners who want maximum privacy at the per-card level. See §"Privacy considerations" for guidance.
 
@@ -471,7 +491,7 @@ Indicator-byte standard-table dictionary plus a <code>0xFE</code> explicit-path 
 
 Mainnet entries occupy <code>0x01</code>..<code>0x07</code>; testnet entries occupy <code>0x11</code>..<code>0x17</code> (the upper-nibble bit identifies testnet). The 14-entry table above is the canonical source of truth and is mk1-internal — future entries are an mk1-side decision. Reference-implementation cross-link: [https://github.com/bg002h/mnemonic-key/blob/main/crates/mk-codec/src/bytecode/path.rs <code>crates/mk-codec/src/bytecode/path.rs::STANDARD_PATHS</code>].
 
-'''Path dictionary divergence note (v0.2.2):''' earlier drafts of this BIP described this table as mirroring MD's <code>Tag::SharedPath</code> table byte-for-byte under a path-dictionary-mirror-stewardship contract. md-codec v0.10.0 (with <code>Tag::OriginPaths = 0x36</code>) carried a compatible table; md-codec v0.11 then dropped path dictionaries from md1 entirely as part of the v0.11 wire-format cleanup (per [https://github.com/bg002h/descriptor-mnemonic/blob/main/design/SPEC_v0_11_wire_format.md <code>descriptor-mnemonic/design/SPEC_v0_11_wire_format.md</code> §1.4]). As of mk-codec v0.2.2, mk1's standard-table dictionary is '''standalone''' — mk1-internal, not a sibling mirror.
+'''Path dictionary divergence note (v0.2.2):''' earlier drafts of this BIP described this table as mirroring MD's <code>Tag::SharedPath</code> table byte-for-byte under a path-dictionary-mirror-stewardship contract. md-codec v0.10.0 carried a compatible table; md-codec v0.11 then dropped path dictionaries from md1 entirely as part of the v0.11 wire-format cleanup (per [https://github.com/bg002h/descriptor-mnemonic/blob/main/design/SPEC_v0_11_wire_format.md <code>descriptor-mnemonic/design/SPEC_v0_11_wire_format.md</code> §1.4]). As of mk-codec v0.2.2, mk1's standard-table dictionary is '''standalone''' — mk1-internal, not a sibling mirror.
 
 Note on indicator <code>0x16</code> (history): mk1 v0.1.x reserved <code>0x16</code> awaiting alignment with md1's then-corresponding dictionary entry. md-codec v0.9.0 / v0.10.x carried a compatible table; mk-codec v0.2.0 added <code>(0x16, m/48'/1'/0'/1')</code> at that time. The change is wire-additive: v0.1.x decoders reject <code>0x16</code> with <code>Error::InvalidPathIndicator(0x16)</code>; v0.2+ decoders accept and resolve to the BIP 48 testnet nested-segwit path. md-codec v0.11+ has since dropped path dictionaries entirely (see divergence note above).
 
@@ -487,7 +507,7 @@ Path-component cap: '''10''' (closure Q-3 lock). BIP 32 itself allows depth ≤ 
 
 <code>component_count == 0</code> is the '''no-path / depth-0''' case: a root or non-HD key that has no derivation path (e.g. an xpub built from a raw WIF, or a master key). As of mk-codec v0.4.0 this is a valid card. An empty path carries zero on-wire component bytes (the escape is exactly the two bytes <code>0xFE 0x00</code>), and the decoder reconstructs <code>depth = 0</code> and <code>child_number = Normal{0}</code> (the BIP 32 master convention) — see §"xpub encoding (compact-73)". A card whose <code>origin_path</code> maps to a standard-table indicator never uses the escape at all, so <code>component_count == 0</code> only ever arises via the <code>0xFE</code> explicit form.
 
-LEB128 of a u32 takes 1–5 bytes. Any u32 with bit 28 or higher set (which includes every hardened component, since the hardened-marker is bit 31) requires the full 5 bytes; non-hardened components < 2²⁸ take 1–4 bytes. For typical BIP-style paths (which are mostly hardened), 5 bytes per component is the typical case as well as the worst-case bound.
+LEB128 of a u32 takes 1–5 bytes. Any u32 with bit 28 or higher set (which includes every hardened component, since the hardened-marker is bit 31) requires the full 5 bytes; non-hardened components < 2²⁸ take 1–4 bytes. For typical BIP-style paths (which are mostly hardened), 5 bytes per component is the typical case as well as the worst-case bound. Encoders MUST emit minimal LEB128 and MUST write a path of the standard table by its indicator, never with <code>0xFE</code>.
 
 An encoder MUST reject a path component whose BIP 32 index (the 31-bit value, without the hardened marker) is 2<sup>31</sup> or more, in either the normal or the hardened form (<code>Error::InvalidPathComponent</code>). Such a value cannot be written as one u32 without colliding with the hardened marker: a normal index 2<sup>31</sup>+1 would be written as the hardened component <code>1'</code> and decode as a different path.
 
@@ -522,7 +542,7 @@ For a standard-table indicator, both come from the dictionary entry. For the exp
 
 '''Encoder-side invariant (compact-73 consistency).''' Because the decoder reconstructs <code>depth</code>/<code>child_number</code> solely from <code>origin_path</code>, an encoder MUST reject any card whose supplied <code>xpub.depth</code> or <code>xpub.child_number</code> disagrees with <code>origin_path</code>. Concretely, let <code>path_depth = component_count(origin_path)</code> and <code>expected_child = last_component(origin_path)</code>, or <code>Normal{0}</code> when <code>origin_path</code> is empty (the depth-0 / no-path case). The encoder MUST reject with <code>Error::XpubOriginPathMismatch</code> unless <code>xpub.depth == path_depth</code> '''and''' <code>xpub.child_number == expected_child</code>. Equivalently: a card encodes iff it survives the compact-drop and reconstruction unchanged. This check is '''not''' a decoder rule — the disagreement is structurally undetectable at decode time (no on-wire depth to compare against) — so it is an encoder contract. A hand-crafted bytecode that violates it decodes to a wrong-but-internally-consistent xpub whose reconstructed 78-byte serialization then fails the Wallet Instance ID check at recovery (§"Linkage to MD and recovery flow"), or silently imports wrong metadata where no external anchor exists.
 
-'''Encoder-side invariant (depth-0 and depth-1 key origin).''' For a depth-0 card (empty <code>origin_path</code>), an encoder MUST reject an <code>xpub.parent_fingerprint</code> other than <code>00000000</code> (<code>Error::MasterParentFingerprintNonzero</code>): BIP 32 serializes a master key with a zero parent fingerprint. When <code>origin_fingerprint</code> is present, the encoder MUST also reject one that differs from the key's own fingerprint, the first 4 bytes of HASH160 of <code>xpub.public_key</code> (<code>Error::MasterFingerprintMismatch</code>). The second rule has one exception: a key with an all-zero chain code (the depth-0 form built from a raw WIF, which has no master) may carry origin fingerprint <code>00000000</code>. The first rule has none. For a depth-1 card (one <code>origin_path</code> component), when <code>origin_fingerprint</code> is present, the encoder MUST reject one that differs from <code>xpub.parent_fingerprint</code> (<code>Error::OriginParentFingerprintMismatch</code>): the parent of a depth-1 key is the master. These three conditions are visible to a decoder, but a decoder MUST NOT reject them, because cards minted by earlier encoders may carry them. A reader SHOULD report such a card as invalid and MAY still display its fields.
+'''Key rules (depth-0 and depth-1 key origin).''' Encoders and decoders alike MUST reject a card that breaks one of these three rules. For a depth-0 card (empty <code>origin_path</code>), they reject an <code>xpub.parent_fingerprint</code> other than <code>00000000</code> (<code>Error::MasterParentFingerprintNonzero</code>): BIP 32 serializes a master key with a zero parent fingerprint. When <code>origin_fingerprint</code> is present, they also reject one that differs from the key's own fingerprint, the first 4 bytes of HASH160 of <code>xpub.public_key</code> (<code>Error::MasterFingerprintMismatch</code>). The second rule has one exception: a key with an all-zero chain code (the depth-0 form built from a raw WIF, which has no master) may carry origin fingerprint <code>00000000</code>. The first rule has none. For a depth-1 card (one <code>origin_path</code> component), when <code>origin_fingerprint</code> is present, they reject one that differs from <code>xpub.parent_fingerprint</code> (<code>Error::OriginParentFingerprintMismatch</code>): the parent of a depth-1 key is the master. No encoder of version 1 ever wrote such a card, so a decoder refuses it and shows nothing of it.
 
 '''Limit-of-detection note (carries into §"Privacy considerations"):''' under compact-73, an operator who picks the wrong standard-table path indicator while engraving the right xpub bytes produces a card that decodes without error and reconstructs an xpub claiming the wrong derivation path. The card's <code>chain_code</code> and <code>public_key</code> are correct (addresses derive correctly), but the path embedded in the reconstructed BIP 32 serialization is wrong. Detection of this class of error happens at the §"Linkage to MD and recovery flow" Wallet Instance ID check — only when the user has an externally-anchored expected wallet identity to compare against. The §"Privacy considerations" section recommends out-of-band first-address verification as a mitigation.
 
@@ -537,11 +557,12 @@ A conformant MK decoder MUST reject input that:
 # Has the tie flag set and <code>tie_count == 0</code> (<code>Error::WalletTieCountZero</code>), or ties that are not strictly ascending (<code>Error::WalletTiesNotAscending</code>).
 # Has an origin path indicator outside the defined table or in the reserved ranges (<code>Error::InvalidPathIndicator</code>).
 # Has an explicit path with <code>component_count > 10</code> (<code>Error::PathTooDeep</code>). <code>component_count == 0</code> is '''valid''' (the no-path / depth-0 case, mk-codec v0.4.0+); only <code>> 10</code> is rejected.
-# Has any path component with the BIP 32 child-number high bits set in invalid ways, or LEB128 overflow (<code>Error::InvalidPathComponent</code>).
+# Has a path component that overflows a u32 or is not in minimal LEB128 (the last byte is <code>0x00</code> and is not the only byte), or an explicit (<code>0xFE</code>) path that the standard table names (<code>Error::InvalidPathComponent</code>). Each origin path has exactly one form on the wire.
 # Has xpub version bytes outside the accepted wire set <code>{0x0488B21E (mainnet xpub), 0x043587CF (testnet tpub)}</code> (<code>Error::InvalidXpubVersion</code>). SLIP-0132 prefixes (ypub/zpub/…) never appear on the wire; the reference mk-cli normalizes them to the canonical BIP 32 prefix on input (see §"xpub encoding (compact-73)").
 # Has xpub <code>public_key</code> bytes that do not parse as a valid compressed secp256k1 point (<code>Error::InvalidXpubPublicKey</code>). Unreachable for inputs that pass BCH verification, but required for hand-constructed inputs fed directly to the bytecode decoder.
 # Truncates anywhere mid-field (<code>Error::UnexpectedEnd</code>).
 # Has trailing bytes after the xpub (<code>Error::TrailingBytes</code>).
+# Breaks a key rule of §"xpub encoding (compact-73)" at depth 0 or 1 (<code>Error::MasterParentFingerprintNonzero</code>, <code>Error::MasterFingerprintMismatch</code>, <code>Error::OriginParentFingerprintMismatch</code>).
 
 Encoder-side invariant (not a decoder rule): encoders MUST set the bytecode-header fingerprint flag (bit 2) if and only if <code>origin_fingerprint</code> is present in the payload. The invariant is structurally undetectable at decode time (no length prefix distinguishes "flag set, fp present" from "flag unset, fp omitted"); decoders follow the flag verbatim. A hand-crafted bytecode that violates the invariant decodes to a wrong-but-internally-consistent <code>KeyCard</code>; detection happens at the §"Linkage to MD and recovery flow" Wallet Instance ID check. (No dedicated <code>Error</code> variant: this rule is an encoder contract, not a decoder reject path.)
 
@@ -552,7 +573,7 @@ Per-string BCH / string-layer decoder rules (applied to each input string before
 # A data-part character outside the bech32 alphabet (<code>Error::InvalidChar</code>).
 # A data-part length outside the valid BCH envelope — below '''14''', in the reserved '''94–95''' gap, or above 108 (<code>Error::InvalidStringLength</code>). The minimum valid data-part length is 14 symbols; totals 94–95 are reserved-invalid to keep code-variant selection unambiguous (§"Checksum", code selection).
 # A checksum that cannot be repaired within the BCH <code>t = 4</code> substitution radius (<code>Error::BchUncorrectable</code>).
-# Empty input, or a declared-chunked string too short to carry its 8-symbol header (<code>Error::ChunkedHeaderMalformed</code>).
+# Empty input (<code>Error::ChunkedHeaderMalformed</code>), or a string too short to carry its header (<code>Error::UnexpectedEnd</code>).
 # An assembled bytecode exceeding the chunk-capacity bound <code>32 × 53 − 4 = 1692</code> bytes (<code>Error::CardPayloadTooLarge</code>).
 
 Additional decoder rules at the string/chunking layer:
@@ -561,6 +582,7 @@ Additional decoder rules at the string/chunking layer:
 # For multi-string input: the supplied list mixes <code>SingleString</code> and <code>Chunked</code> header variants (e.g., a <code>SingleString</code> followed by additional strings, or a <code>Chunked</code> set with one or more <code>SingleString</code> entries interleaved); such inputs MUST be rejected (<code>Error::MixedHeaderTypes</code>). Distinct from <code>ChunkedHeaderMalformed</code>, which covers issues ''within'' a declared-chunked set.
 # For chunked input: chunks share a common <code>chunk_set_id</code>; mismatched values MUST be rejected (<code>Error::ChunkSetIdMismatch</code>).
 # For chunked input: <code>chunk_index</code> values cover <code>0..total_chunks</code> exactly once; gaps, duplicates, or out-of-range values MUST be rejected (<code>Error::ChunkedHeaderMalformed</code>).
+# For chunked input: every string carries at least one byte of the stream; a string with an empty fragment MUST be rejected (<code>Error::ChunkedHeaderMalformed</code>).
 # For chunked input: reassembled bytecode's trailing <code>cross_chunk_hash</code> MUST equal <code>SHA-256(canonical_bytecode)[0..4]</code> (<code>Error::CrossChunkHashMismatch</code>).
 # 5-bit payload symbols, after BCH verification, MUST byte-align (<code>Error::MalformedPayloadPadding</code>).
 
@@ -586,7 +608,7 @@ Step 4 finds a mix-up of cards. Step 5 is the cryptographic per-instance check. 
 
 ====Authority precedence (MK ↔ MD path information)====
 
-MD's wire format optionally carries per-<code>@N</code> origin paths (allocated to <code>Tag::OriginPaths = 0x36</code> in [https://github.com/bg002h/descriptor-mnemonic/releases/tag/md-codec-v0.10.0 md-codec v0.10.0]; see MD's BIP §"Per-<code>@N</code> path declaration"). When both an MK card and an MD card with per-<code>@N</code> paths participate in recovery for the same wallet:
+MD's wire format optionally carries per-<code>@N</code> origin paths (see MD's BIP §"Per-<code>@N</code> path declaration"). When both an MK card and an MD card with per-<code>@N</code> paths participate in recovery for the same wallet:
 
 * MK's <code>origin_path</code> is '''authoritative''' for the xpub's derivation. (It is the actual provenance of the xpub on the card.)
 * MD's per-<code>@N</code> path is the policy's ''expected'' path. (It is descriptive — the slot's intended derivation shape.)
@@ -654,7 +676,7 @@ The fingerprint reveals master-seed identity, which links the xpub on this card 
 
 ===Why not just use a Coldcard <code>.txt</code> multisig config?===
 
-Coldcard's multisig config is ASCII text, not BCH-checksummed. Engraving it on steel is feasible but the recovery story is "transcribe by hand and hope you got every character right." MK gives you BCH error-correction guarantees: up to 4 character substitutions per string recoverable in '''both''' the regular and long codes (8 is the long code's error-detection radius, not correction). For durable physical media that may degrade or be partially obscured, that's a meaningful difference.
+Coldcard's multisig config is ASCII text, not BCH-checksummed. Engraving it on steel is feasible but the recovery story is "transcribe by hand and hope you got every character right." MK gives you BCH error-correction guarantees: up to 4 character substitutions per string recoverable in '''both''' the regular and long codes (more than 4 can, rarely, be read as another valid string; the hash over the whole card stands behind that, see §"Error-correction guarantees"). For durable physical media that may degrade or be partially obscured, that's a meaningful difference.
 
 ===Why not embed xpubs in the MD policy card?===
 
@@ -682,13 +704,13 @@ A Base58Check xpub is ~111 ASCII characters, with no error correction. MK's code
 
 ==Backwards Compatibility==
 
-This document specifies version 1. Version 0 was used in pre-release software only; it carried one or more "Policy ID stubs" in the place of the wallet ties. A decoder of version 1 MUST refuse version 0, as any other version, by its number, and MUST NOT read its stubs as ties.
+This document specifies version 1. Version 0 was used in pre-release software only; it carried one or more "Policy ID stubs" in the place of the wallet ties. A decoder of version 1 MUST refuse version 0, as any other version, by its number, and MUST NOT read its stubs as ties. The version is no fault of the plate: it was made by an <code>mk</code> before 0.24.0, and <code>mk</code> 0.23.0 reads it. A reader SHOULD say so beside the refusal, and MUST NOT call the card good on its version alone: a string may be missing or of another card.
 
 MK is designed to coexist with MD: the two formats share the codex32 BCH plumbing (same polynomials, same alphabet), but each has its own HRP, its own NUMS-derived target constants, and its own bytecode-layer payload structure. A decoder receiving a string MUST dispatch by HRP and reject any string whose HRP does not match the format the decoder implements.
 
 ==Test Vectors==
 
-The conformance corpus ships with the reference implementation at <code>crates/mk-codec/src/test_vectors/v0.1.json</code> (surfaced by <code>mk vectors</code>). It follows the schema convention used by MD: a JSON file listing '''positive''' vectors (canonical encode/decode round-trips) and '''negative''' vectors (one per <code>Error</code> variant the decoder can produce).
+The conformance corpus ships with the reference implementation at <code>crates/mk-codec/src/test_vectors/v0.1.json</code> (surfaced by <code>mk vectors</code>). It follows the schema convention used by MD: a JSON file listing '''positive''' vectors (canonical encode/decode round-trips) and '''negative''' vectors (at least one per <code>Error</code> variant the decoder can produce). Every negative vector names its variant in <code>expected_error_name</code>; the field is null in a positive one.
 
 Each positive vector pins, at minimum:
 
@@ -697,9 +719,9 @@ Each positive vector pins, at minimum:
 * the deterministic <code>chunk_set_id</code> and <code>total_chunks</code>;
 * the decoder correction state (e.g. <code>clean</code>).
 
-The corpus covers untied cards and cards with one and several ties, mainnet and testnet (<code>tpub</code>), fingerprint-present and privacy (no-fingerprint) modes, standard-table and explicit-path origins, multi-chunk cards (including 3-chunk cards), and — added in this cycle — a '''depth-0 / no-path''' card exercising the <code>component_count == 0</code> rule (§"Origin path encoding"). Vector <code>V1_bip48_mainnet_1_tie_with_fp</code> is the card walked through in §"Checksum" above. The negative table pins one reject per decoder-reachable <code>Error</code> variant. The depth-0 card is a valid BIP 32 master (parent fingerprint <code>00000000</code>, origin fingerprint equal to the key's own), as regenerated under the <code>mk-codec 0.6</code> token.
+The corpus covers untied cards and cards with one and several ties, mainnet and testnet (<code>tpub</code>), fingerprint-present and privacy (no-fingerprint) modes, standard-table and explicit-path origins, multi-chunk cards (including 3-chunk cards), and — added in this cycle — a '''depth-0 / no-path''' card exercising the <code>component_count == 0</code> rule (§"Origin path encoding"). Vector <code>V1_bip48_mainnet_1_tie_with_fp</code> is the card walked through in §"Checksum" above. The negative table pins at least one reject per decoder-reachable <code>Error</code> variant, and the second forms that the format refuses: a table path written out, a needless LEB128 byte, a needless zero symbol, a string without content, and the three key rules. The depth-0 card is a valid BIP 32 master (parent fingerprint <code>00000000</code>, origin fingerprint equal to the key's own).
 
-The corpus is anchored by a family-stable SHA-256 under a token of the form <code>mk-codec X.Y</code>. '''Patch'''-version bumps preserve the byte-stable SHA; '''minor'''-version bumps roll the token. (Honesty note: the token tracks the decode-family, not the crate patch level. The v0.3 and v0.4 minor bumps '''missed''' their token rolls; this cycle corrects the token to <code>mk-codec 0.4</code> in the same regeneration that adds the depth-0 vector — that card decodes only under mk-codec v0.4.0+, so the corpus must not carry an older family token.) The exact pinned SHA-256 and the embedded per-vector values are those of the reference corpus as regenerated in this cycle.
+The corpus is anchored by a family-stable SHA-256 under a token of the form <code>mk-codec X.Y</code>. '''Patch'''-version bumps preserve the byte-stable SHA; '''minor'''-version bumps roll the token. The corpus of version 1 carries the token <code>mk-codec 0.10</code>. The pinned SHA-256 is <code>V0_1_SHA256</code> in <code>crates/mk-codec/tests/vectors.rs</code>.
 
 A pre-submission '''Error-variant ↔ negative-vector parity audit''' is required before formal BIP submission: every reject case in §"Decoder validity rules" MUST map to a uniquely-named <code>Error</code> variant in the reference crate, and every variant MUST have at least one planned negative test vector. This mirrors md-codec's 30-negative-vectors-one-per-Error-variant conformance contract.
 

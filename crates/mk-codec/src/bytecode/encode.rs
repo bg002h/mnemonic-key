@@ -26,8 +26,7 @@ use crate::key_card::KeyCard;
 ///
 /// Refuses a card that fails `KeyCard::validate`.
 pub fn encode_bytecode(card: &KeyCard) -> Result<Vec<u8>> {
-    check_structure(card)?;
-    check_key_rules(card)?;
+    validate_card(card)?;
     serialize(card)
 }
 
@@ -36,13 +35,6 @@ pub fn encode_bytecode(card: &KeyCard) -> Result<Vec<u8>> {
 pub(crate) fn validate_card(card: &KeyCard) -> Result<()> {
     check_structure(card)?;
     check_key_rules(card)
-}
-
-/// Canonical payload of a card, valid or legacy: the structural checks and the
-/// serialization, without the key-origin rules (`KeyCard::canonical_payload_bytes`).
-pub(crate) fn encode_canonical_payload(card: &KeyCard) -> Result<Vec<u8>> {
-    check_structure(card)?;
-    serialize(card)
 }
 
 /// The ties in ascending order, each once: what the card carries.
@@ -80,8 +72,9 @@ fn check_structure(card: &KeyCard) -> Result<()> {
     Ok(())
 }
 
-/// R2, R3 on a depth-0 card; R4 on a depth-1 card.
-fn check_key_rules(card: &KeyCard) -> Result<()> {
+/// R2, R3 on a depth-0 card; R4 on a depth-1 card. The decoder makes the same
+/// checks (SPEC §4 rule 15).
+pub(crate) fn check_key_rules(card: &KeyCard) -> Result<()> {
     let xpub = &card.xpub;
     if xpub.depth == 0 {
         // R2: unconditional; an all-zero chain code does not exempt a key.

@@ -15,7 +15,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, Output, Stdio};
 
 const XPUB: &str = "xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUjRJ1BGzk84SFVHgLcd61Vcnhr8petHexjjn5WbQ9PriVrRhphw4oCp2z6a";
-const ENCODE: [&str; 9] = [
+const ENCODE: [&str; 8] = [
     "encode",
     "--xpub",
     XPUB,
@@ -23,8 +23,7 @@ const ENCODE: [&str; 9] = [
     "m/84'/0'/0'",
     "--origin-fingerprint",
     "aabbccdd",
-    "--tie",
-    "11223344",
+    "--untied",
 ];
 const FULL: &str = "mk: cannot write the output: No space left on device (os error 28)";
 

@@ -664,9 +664,9 @@ fn repair_short_set_is_16_and_json_marks_incomplete() {
 }
 
 // ──────────────────────────────────────────────────────────────────────────
-// Final review M-1: repair validates the card it decodes, as every other
-// verb does. A card that fails `KeyCard::validate()` is still printed, at 2
-// (clean) or 18 (corrected).
+// Final review M-1: repair refuses a card that breaks the key rules, as every
+// other verb does: nothing is printed, and a corrected set of it is one that
+// does not reassemble.
 // ──────────────────────────────────────────────────────────────────────────
 const LEGACY_I8: [&str; 2] = [
     "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
@@ -674,16 +674,19 @@ const LEGACY_I8: [&str; 2] = [
 ];
 
 #[test]
-fn repair_of_an_invalid_card_is_2_or_18_and_printed() {
-    let out = run_repair(&LEGACY_I8);
-    assert_eq!(out.status.code(), Some(2));
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    assert!(stdout.contains(LEGACY_I8[0]) && stdout.contains(LEGACY_I8[1]));
-    assert!(String::from_utf8_lossy(&out.stderr).contains("this card is invalid"));
+fn repair_of_an_invalid_card_is_2_and_prints_nothing() {
     let a = flip_at(LEGACY_I8[1], 10);
-    let out = run_repair(&[LEGACY_I8[0], &a]);
-    assert_eq!(out.status.code(), Some(18));
-    assert!(String::from_utf8_lossy(&out.stdout).contains(LEGACY_I8[1]));
+    for (second, why) in [
+        (LEGACY_I8[1], "does not decode as an mk1 card"),
+        (&a, "the set does not reassemble"),
+    ] {
+        let out = run_repair(&[LEGACY_I8[0], second]);
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stdout.is_empty());
+        let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+        assert!(stderr.contains(why), "{stderr}");
+        assert!(stderr.contains("BIP 32 requires 00000000"), "{stderr}");
+    }
 }
 
 /// Final review M-3: `--json` at 22 names why the string is not a card.

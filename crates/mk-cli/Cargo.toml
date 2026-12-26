@@ -1,6 +1,6 @@
 [package]
 name = "mk-cli"
-version = "0.24.0"
+version = "0.25.0-dev"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -40,11 +40,14 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 bitcoin = "0.32"
 hex = "0.4"
+# The argv warning (`src/argv_warn.rs`): which words are a phrase.
+bip39 = { version = "2", features = ["all-languages"] }
+unicode-normalization = "0.1"
 
 # P3's boundary table: `mk` ADOPTs items from the shared constellation IO crate --
 # `write::write_private`, which `mk encode --out FILE` uses to create its artifact owner-only, and (since 0.1.3,
 # FIX_bh1119_mk_out_writes) `write::same_file` with `write::Endpoint`, which `mk encode` uses to refuse an
-# output that is one of its inputs. The other ten items of the 0.1.0 surface are declined (see the plan).
+# output that is one of its inputs; `src/argv_warn.rs` uses `remedy::history_purge_block`. The other items are declined (see the plan).
 #
 # TAKEN FROM THE REGISTRY, not by `path =`: a path does not resolve in a fresh
 # CI checkout and this constellation exists at more than one filesystem

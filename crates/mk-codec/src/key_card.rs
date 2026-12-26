@@ -101,12 +101,9 @@ impl KeyCard {
     }
 
     /// Check this card against every rule `encode` enforces
-    /// (`design/SPEC_mk_v0_1.md` §4, encoder-side invariants), including the
-    /// depth-0 and depth-1 key rules
-    /// a decoder does not reject. A card returned by
-    /// `decode` can fail it: cards minted before mk-codec 0.6.0 may carry an
-    /// key that breaks either depth's rules. Readers report that (`mk verify` exits 1,
-    /// `mk decode` warns) rather than refuse to read the card.
+    /// (`design/SPEC_mk_v0_1.md` §4), including the depth-0 and depth-1 key
+    /// rules. A card that `decode` returned always passes; this is for a card
+    /// put together with [`KeyCard::new`].
     pub fn validate(&self) -> Result<()> {
         crate::bytecode::encode::validate_card(self)
     }
@@ -126,16 +123,11 @@ impl KeyCard {
     ///
     /// # Errors
     ///
-    /// Surfaces the encoder-side invariants of
-    /// [`crate::bytecode::encode_bytecode`] (e.g.
-    /// [`crate::Error::TooManyWalletTies`],
+    /// A card that [`KeyCard::validate`] refuses has no canonical bytes: this
+    /// returns the same error (e.g. [`crate::Error::TooManyWalletTies`],
     /// [`crate::Error::XpubOriginPathMismatch`]).
-    ///
-    /// Unlike `encode`, this does not apply the depth-0 and depth-1 key rules of
-    /// [`KeyCard::validate`], so a decoded legacy card still has a canonical
-    /// identity.
     pub fn canonical_payload_bytes(&self) -> Result<Vec<u8>> {
-        crate::bytecode::encode::encode_canonical_payload(self)
+        crate::bytecode::encode_bytecode(self)
     }
 
     /// Reconstruct a `KeyCard` from its canonical pre-chunking bytecode.
@@ -178,6 +170,11 @@ pub fn encode_with_chunk_set_id(card: &KeyCard, chunk_set_id: u32) -> Result<Vec
 }
 
 /// Decode one or more `mk1`-prefixed strings into a `KeyCard`.
+///
+/// Up to four wrong characters in each string are corrected, and this function
+/// does not say so. A caller that shows the card to a person reads the count
+/// from [`crate::string_layer::decode_string`] (`corrections_applied`) for each
+/// string and reports it, as `mk` does.
 pub fn decode(strings: &[&str]) -> Result<KeyCard> {
     crate::string_layer::decode(strings)
 }

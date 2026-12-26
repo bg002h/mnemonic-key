@@ -13,13 +13,19 @@ use serde_json::json;
 
 use crate::cmd::derive_support::{
     AddressType, AddressTypeInference, CliNetwork, fixed_key_refusal, infer_address_type,
-    is_fixed_key_card, render_address, secp_verify,
+    is_fixed_key_card, render_address, secp_verify, single_key_wallet_tie,
 };
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, read_mk1_strings, warn_chunk_set_id_mismatch,
-    warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, corrections_json, decode_card, fmt_ties,
+    read_mk1_strings, warn_chunk_set_id_mismatch, warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
+
+/// How to get the addresses of a wallet that is not one key alone.
+const WALLET_ADDRESSES: &str = "Derive the wallet's addresses from its md1 policy card and every \
+     cosigner's mk1 card: `md address <MD1>... --from-mk1-file FILE`, where <MD1>... is the policy \
+     card and FILE holds the cosigners' mk1 strings, one per line. If md refuses to seat the cards, \
+     it prints why and how to fix it: follow that and run the command again";
 
 /// `mk address` arguments.
 #[derive(Args, Debug)]
@@ -89,13 +95,13 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     // command line alone, so a bad one is 64 before any input is read.
     let indices = resolve_indices(args.count, args.range.as_deref())?;
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
-    let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
-    let card = mk_codec::decode(&refs)?;
+    let card = decode_card(&strings)?;
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only.
     warn_chunk_set_id_mismatch(chunk_set_id_comparison(&strings, &card));
     crate::cmd::path_mark::note_card(&card.origin_path);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
-    warn_corrections_applied(&correction_counts(&strings));
+    let corrections = correction_counts(&strings);
+    warn_corrections_applied(&corrections);
     // bh-mk-C1: a fixed-key card has no child keys any wallet watches; refuse first.
     if is_fixed_key_card(&card.xpub) {
         return Err(fixed_key_refusal(
@@ -104,10 +110,21 @@ pub fn run(args: AddressArgs) -> Result<u8> {
             args.network,
         ));
     }
-    let invalid = warn_if_invalid(&card);
 
     let addr_type = resolve_address_type(&card.origin_path, args.address_type)?;
     let network = resolve_network(&card.xpub, args.network)?;
+
+    // The addresses below are those of the wallet of this key alone. A card that
+    // names its wallets says whether that is one of them; no flag waives it.
+    let own_wallet = single_key_wallet_tie(&card.xpub, addr_type)?;
+    if !card.wallet_ties.is_empty() && !card.wallet_ties.contains(&own_wallet) {
+        return Err(CliError::Invalid(format!(
+            "the card names wallet {}, and that is not the {} wallet of this key alone; its \
+             addresses would not match the wallet. {WALLET_ADDRESSES}",
+            fmt_ties(&card.wallet_ties),
+            addr_type.label(),
+        )));
+    }
 
     // I2 depth advisory: addresses are derived relative to the card's xpub; if it is
     // not at the canonical single-sig account depth (3), they may not match a wallet.
@@ -132,6 +149,24 @@ pub fn run(args: AddressArgs) -> Result<u8> {
         args.accept_coin_type_mismatch,
         args.json,
     )?;
+    if card.wallet_ties.is_empty() {
+        eprintln!(
+            "note: the card names no wallet: these are the addresses of its key alone ({}, {}). A \
+             wallet with more keys or other rules has other addresses; take those from its policy \
+             card with md address.",
+            addr_type.label(),
+            network.label()
+        );
+    } else if card.wallet_ties.len() > 1 {
+        eprintln!(
+            "note: the card names {} wallets: these are the addresses of {}, the {} wallet of \
+             this key alone. The others have other addresses; take those from their policy cards \
+             with md address.",
+            card.wallet_ties.len(),
+            fmt_ties([&own_wallet]),
+            addr_type.label(),
+        );
+    }
 
     let secp = secp_verify();
 
@@ -163,7 +198,7 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     }
 
     if args.json {
-        emit_json(&card, addr_type, network, &rows)?;
+        emit_json(&card, addr_type, network, &rows, &corrections)?;
     } else {
         emit_text(args.chain, &rows);
     }
@@ -171,7 +206,7 @@ pub fn run(args: AddressArgs) -> Result<u8> {
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
     );
-    Ok(invalid)
+    Ok(0)
 }
 
 /// §3.1 address-type resolution: multisig-refuse FIRST, then explicit, then
@@ -183,12 +218,8 @@ fn resolve_address_type(
     match infer_address_type(origin_path) {
         // The card is wrong for this verb and no flag waives it: INVALID.
         AddressTypeInference::Multisig => Err(CliError::Invalid(format!(
-            "card origin {origin_path} is a multisig cosigner xpub (BIP-48/BIP-87); single-key \
-             addresses would not match the wallet. Derive the wallet's addresses from its md1 \
-             policy card and every cosigner's mk1 card: `md address <MD1>... --from-mk1-file \
-             FILE`, where <MD1>... is the policy card and FILE holds the cosigners' mk1 \
-             strings, one per line. If md refuses to seat the cards, it prints why and how to \
-             fix it: follow that and run the command again"
+            "card origin {origin_path} is a multisig cosigner xpub (BIP-45/BIP-48/BIP-87); \
+             single-key addresses would not match the wallet. {WALLET_ADDRESSES}"
         ))),
         inference => {
             if let Some(t) = explicit {
@@ -313,6 +344,7 @@ fn emit_json(
     addr_type: AddressType,
     network: CliNetwork,
     rows: &[(u32, u32, String)],
+    corrections: &[(usize, usize)],
 ) -> Result<()> {
     let addresses: Vec<_> = rows
         .iter()
@@ -325,6 +357,8 @@ fn emit_json(
         "address_type": addr_type.label(),
         "network": network.label(),
         "addresses": addresses,
+        "corrected": !corrections.is_empty(),
+        "corrections": corrections_json(corrections),
     });
     let s = serde_json::to_string(&envelope)
         .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;

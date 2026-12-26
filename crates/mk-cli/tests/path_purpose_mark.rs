@@ -58,8 +58,7 @@ fn encode_args(path: &str) -> Vec<String> {
         &fp,
         "--origin-path",
         path,
-        "--tie",
-        TIE,
+        "--untied",
     ]
     .map(String::from)
     .to_vec()
@@ -85,16 +84,19 @@ fn card(path: &str) -> Vec<String> {
 }
 
 /// Refused (2) with nothing on stdout; with `--path-exact` the card is made and
-/// one line says so.
-fn refused(typed: &str, read: &str, what: &str, meant: &str) {
+/// one line says so. `guess` is the path with every mark put in by rule: it may
+/// not be the wallet's, so the text does not hold it.
+fn refused(typed: &str, read: &str, what: &str, guess: &str) {
     let (code, out, err) = encode(typed, false);
     assert_eq!((code, out.as_str()), (2, ""), "{typed}: {err}");
     let want = format!(
         "error: the path {read} {what}, so nothing was made. A shell takes a ' away when the \
-         path is not in quotes. The path is probably {meant}: h means the same as ' and needs \
-         no quotes. If {read} is right as it stands, add --path-exact.\n"
+         path is not in quotes. Look up the path of this key in the wallet's own software and \
+         type it with h, which means the same as ' and needs no quotes. If the wallet shows \
+         {read} as it stands, add --path-exact.\n"
     );
     assert_eq!(err, want, "{typed}");
+    assert!(!err.contains(guess), "{typed}: {err}");
     let (code, out, err) = encode(typed, true);
     assert_eq!(code, 0, "{typed}: {err}");
     assert!(out.starts_with("mk1"), "{typed}: {out}");
@@ -205,7 +207,10 @@ fn encode_names_the_lost_mark_before_the_key() {
     ];
     let (code, out, err) = run(&args);
     assert_eq!((code, out.as_str()), (2, ""), "{err}");
-    assert!(err.contains("probably m/48h/1h/0h/2h"), "{err}");
+    assert!(
+        err.contains("begins with 48 without its hardening mark"),
+        "{err}"
+    );
 }
 
 /// `--keys` and `--in`, from a file and from stdin.
@@ -236,10 +241,10 @@ fn encode_refuses_a_key_record_without_its_marks() {
         let (code, out, err) = run_with(&args, stdin);
         assert_eq!(code, 0, "{flag} {source}: {err}");
         assert!(out.starts_with("mk1"), "{out}");
-        let want = "warning: --path-exact: key @1: the path m/48/1/0/2 begins with 48 without \
+        let want = "warning: --path-exact: key 2 of 2: the path m/48/1/0/2 begins with 48 without \
                     its hardening mark; the card is made at it as it stands.\n";
         assert_eq!(err.matches(want).count(), 1, "{flag} {source}: {err}");
-        assert!(!err.contains("key @0:"), "{err}");
+        assert!(!err.contains("key 1 of 2:"), "{err}");
     }
 }
 
@@ -372,7 +377,7 @@ fn the_rule_holds_with_every_way_to_name_the_wallet() {
     let other = file("path-mark-other.md1", policy_at(lost, kept));
     let make = |source: &[&str], exact: &[&str]| {
         let mut args = encode_args(lost);
-        args.truncate(args.len() - 2);
+        args.truncate(args.len() - 1);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         run(&[&args, source, exact].concat())
     };

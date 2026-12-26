@@ -51,8 +51,10 @@ pub enum Error {
     /// 32-character bech32 alphabet (`qpzry9x8gf2tvdw0s3jn54khce6mua7l`).
     /// The offending character and its 0-indexed position within the
     /// data part are reported so a higher-level decoder report can
-    /// surface a precise location for transcription-error feedback.
-    #[error("invalid character {ch} at position {position}")]
+    /// surface a precise location for transcription-error feedback. The
+    /// sentence counts from 1, and shows a character that does not print
+    /// (an escape, a zero-width one) as `\u{..}`.
+    #[error("invalid character {} at position {}, counted from 1 after mk1", shown(*ch), position + 1)]
     InvalidChar {
         /// The character that was not in the bech32 alphabet.
         ch: char,
@@ -204,8 +206,10 @@ pub enum Error {
     /// on-wire depth) — see `design/SPEC_mk_v0_1.md` §4 (encoder-side
     /// invariant) and `design/SPEC_mk_depth_child_enforcement.md`.
     #[error(
-        "xpub origin-path mismatch: xpub depth {xpub_depth} / child {xpub_child} \
-         vs origin_path depth {path_depth} / last {path_child:?}"
+        "xpub origin-path mismatch: the key was not made at this path. The key is at depth \
+         {xpub_depth} and its last step is {}; the path has {}",
+        step(xpub_child),
+        path_end(*path_depth, path_child.as_ref())
     )]
     XpubOriginPathMismatch {
         /// `xpub.depth` as supplied.
@@ -220,8 +224,7 @@ pub enum Error {
 
     /// A depth-0 key whose parent fingerprint is not 00000000 (BIP 32
     /// serializes a master key with a zero parent fingerprint). Refused at
-    /// mint and reported by `KeyCard::validate`. A decoder still reads such a
-    /// card (cards minted before mk-codec 0.6.0 may carry it).
+    /// mint, at decode and by `KeyCard::validate`.
     #[error(
         "depth-0 key has parent fingerprint {parent_fingerprint}; \
          BIP 32 requires 00000000 for a master key"
@@ -233,8 +236,8 @@ pub enum Error {
 
     /// A depth-0 card whose origin fingerprint is not the key's own. The one
     /// accepted exception is an all-zero chain code with origin fingerprint
-    /// 00000000 (a key built from a raw WIF). Refused at mint, reported by
-    /// `KeyCard::validate`, and still decoded.
+    /// 00000000 (a key built from a raw WIF). Refused at mint, at decode and
+    /// by `KeyCard::validate`.
     #[error(
         "origin fingerprint {origin_fingerprint} is not the depth-0 key's own \
          fingerprint {key_fingerprint}"
@@ -247,8 +250,8 @@ pub enum Error {
     },
 
     /// A depth-1 card whose origin fingerprint is not the key's parent
-    /// fingerprint (at depth 1 the parent is the master). Refused at mint,
-    /// reported by `KeyCard::validate`, still decoded.
+    /// fingerprint (at depth 1 the parent is the master). Refused at mint, at
+    /// decode and by `KeyCard::validate`.
     #[error(
         "origin fingerprint {origin_fingerprint} is not the depth-1 key's parent \
          fingerprint {parent_fingerprint}; at depth 1 the parent is the master"
@@ -259,6 +262,71 @@ pub enum Error {
         /// `xpub.parent_fingerprint` as supplied.
         parent_fingerprint: Fingerprint,
     },
+}
+
+/// A character of the input as a message shows it: one that does not print is
+/// written as `\u{..}`, so that none reaches a terminal raw.
+fn shown(ch: char) -> String {
+    match ch {
+        '\'' | '"' | '\\' => ch.to_string(),
+        _ => ch.escape_debug().to_string(),
+    }
+}
+
+/// A path step, `0` or `0h`.
+fn step(step: &ChildNumber) -> String {
+    match step {
+        ChildNumber::Normal { index } => format!("{index}"),
+        ChildNumber::Hardened { index } => format!("{index}h"),
+    }
+}
+
+/// The depth and the last step of an origin path.
+fn path_end(depth: u8, last: Option<&ChildNumber>) -> String {
+    match last {
+        Some(last) => format!("depth {depth} and its last step is {}", step(last)),
+        None => "no steps".to_string(),
+    }
+}
+
+impl Error {
+    /// The name of the variant, as the BIP's §"Decoder validity rules" and the
+    /// conformance corpus (`expected_error_name`) write it. The name is fixed;
+    /// the sentence that `Display` gives may change.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Error::InvalidHrp(_) => "InvalidHrp",
+            Error::MixedCase => "MixedCase",
+            Error::InvalidSymbol { .. } => "InvalidSymbol",
+            Error::InvalidStringLength(_) => "InvalidStringLength",
+            Error::InvalidChar { .. } => "InvalidChar",
+            Error::BchUncorrectable(_) => "BchUncorrectable",
+            Error::UnsupportedCardType(_) => "UnsupportedCardType",
+            Error::MalformedPayloadPadding => "MalformedPayloadPadding",
+            Error::ChunkSetIdMismatch => "ChunkSetIdMismatch",
+            Error::ChunkedHeaderMalformed(_) => "ChunkedHeaderMalformed",
+            Error::MixedHeaderTypes => "MixedHeaderTypes",
+            Error::CrossChunkHashMismatch => "CrossChunkHashMismatch",
+            Error::UnsupportedVersion(_) => "UnsupportedVersion",
+            Error::ReservedBitsSet => "ReservedBitsSet",
+            Error::VersionDisagrees { .. } => "VersionDisagrees",
+            Error::WalletTieCountZero => "WalletTieCountZero",
+            Error::WalletTiesNotAscending => "WalletTiesNotAscending",
+            Error::TooManyWalletTies(_) => "TooManyWalletTies",
+            Error::InvalidPathIndicator(_) => "InvalidPathIndicator",
+            Error::PathTooDeep(_) => "PathTooDeep",
+            Error::InvalidPathComponent(_) => "InvalidPathComponent",
+            Error::InvalidXpubVersion(_) => "InvalidXpubVersion",
+            Error::InvalidXpubPublicKey(_) => "InvalidXpubPublicKey",
+            Error::UnexpectedEnd => "UnexpectedEnd",
+            Error::TrailingBytes => "TrailingBytes",
+            Error::CardPayloadTooLarge { .. } => "CardPayloadTooLarge",
+            Error::XpubOriginPathMismatch { .. } => "XpubOriginPathMismatch",
+            Error::MasterParentFingerprintNonzero { .. } => "MasterParentFingerprintNonzero",
+            Error::MasterFingerprintMismatch { .. } => "MasterFingerprintMismatch",
+            Error::OriginParentFingerprintMismatch { .. } => "OriginParentFingerprintMismatch",
+        }
+    }
 }
 
 /// `Result` alias used throughout `mk-codec`.

@@ -109,7 +109,7 @@ char 6:    total_chunks     (5 bits, semantic range 1..=32, encoded as count −
 char 7:    chunk_index      (5 bits, range 0..total_chunks)
 ```
 
-The version in the string header and the version in the content (§3.1) MUST be the same number.
+The version in the string header and the version in the content (§3.1) MUST be the same number. A decoder MUST refuse a card where they differ (`Error::VersionDisagrees`).
 
 **Wire encoding for `total_chunks`:** the 5-bit field carries `count − 1` so the semantic range `1..=32` maps onto the wire range `0..=31`. Encoders MUST emit `count − 1`; decoders MUST add 1 after reading the 5-bit field. (A literal "1..=32" wire encoding is impossible because a 5-bit field holds 32 distinct values whose minimum is 0, not 1.)
 
@@ -175,7 +175,7 @@ bit 0:    reserved         (1 bit)   — MUST be 0
 | `0x08`, `0x0c` | untied, without / with fingerprint |
 | `0x0a`, `0x0e` | tied, without / with fingerprint |
 
-Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied.
+Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied. The version is no fault of the plate: it was made by an `mk` before 0.24.0, and `mk` 0.23.0 reads it and says whether the card is whole. `mk` says so beside the refusal, never that the card is good (it has not put the strings together), on a line of its own, because the refusal's sentence is the same in every tool.
 
 ### 3.2 Payload field order
 
@@ -219,6 +219,8 @@ tie = SHA-256( "mk1 wallet tie" || a || len(S1) || S1 || ... || len(Sa) || Sa ||
 
 **A tie needs every key of the wallet.** Without them there is no tied card, and no tool writes a template's id in its place. A wallet whose first address cannot be worked out from public keys has no tie. The one implementation is md-codec's `compute_wallet_tie`; tools SHOULD call it rather than write a second one.
 
+**The tie leaves out the network and the key paths on purpose:** the same keys in the same scripts are the same wallet on every network, a path is no part of a script, and both stand in the card's own fields, so a tie that agrees says nothing about them.
+
 **What it shows.** It is a name, not a proof. A chance match is 1 in 4 thousand million. It shows a mix-up, not a forgery: a person who has the other public keys can make a card with any tie, and can search for a key that gives a wanted one (about 2^32 tries). With the keys in the hash, a finder of one multisig card cannot search the block chain for its wallet by the tie.
 
 ### 3.4 Origin fingerprint
@@ -226,6 +228,10 @@ tie = SHA-256( "mk1 wallet tie" || a || len(S1) || S1 || ... || len(Sa) || Sa ||
 The 4-byte BIP 32 master fingerprint, identifying the seed from which this xpub was derived. Verbatim from the BIP 380 origin-notation `[fp/...]` prefix.
 
 **Present only if bytecode-header bit 2 is set; otherwise omitted from the payload entirely** (closure Q-8).
+
+The value `00000000` means **not known**: some wallet software writes it for a key whose master it has not seen. It names no master, so a match on it says nothing. A card may carry it at a path of two steps or more; a reader SHOULD warn that the fingerprint is not known (at depth 0 and 1, §4 rule 15 decides). An encoder that does not know the fingerprint SHOULD leave the field out.
+
+A reader SHOULD also warn when the network of the key and the coin type of the path disagree (an `xpub` at `1'`, a `tpub` at `0'`). The card itself is valid.
 
 ### 3.5 Origin path encoding
 
@@ -262,7 +268,7 @@ Each component encodes a u32 BIP 32 child number (hardened bit set in the high b
 
 Encoders MUST reject a component whose BIP 32 index (the 31-bit value, without the hardened marker) is 2³¹ or more, in either the normal or the hardened form, with `Error::InvalidPathComponent` (`component <n> index <i> is out of the BIP 32 range 0..2^31`, n counted from 1). Such a value cannot be written as one u32 without colliding with the hardened marker: a normal index 2³¹+1 would be written as the hardened component 1' and decode as a different path (mk-codec 0.6.0+).
 
-Encoders MUST emit each component in minimal LEB128 (no trailing `0x80`-continued zero groups). Decoders accept a non-minimal component of at most 5 bytes and decode it to the same u32; only overflow is refused (§4 rule 6).
+Each origin path has one form on the wire. Encoders MUST emit each component in minimal LEB128 (the last byte is not `0x00` unless it is the only byte), and MUST write a path of the standard table by its indicator, never with `0xFE`. Decoders MUST refuse every other form (§4 rule 6).
 
 **Component-byte sizing.** LEB128 of a u32 takes 1–5 bytes depending on the encoded value: any u32 with bit 28 or higher set (which includes every hardened component, since the hardened-marker is bit 31) requires the full 5 bytes; non-hardened components < 2²⁸ take 1–4 bytes. The closure design's and implementation plan's worst-case bound `1 + 1 + 5N B` is the upper limit for an N-component explicit path; for typical BIP-style paths (which are mostly hardened), this bound is also the typical case. Concretely: `m/48'/0'/0'/2'` (4 components, all hardened) explicit-encodes to `1 + 1 + 4×5 = 22 bytes` — though such a path would normally use the 1-byte standard-table indicator `0x05` instead. The `5N` shorthand in §3.2 below uses this worst-case bound.
 
@@ -312,7 +318,7 @@ A decoder MUST reject mk1 bytecode that:
 3. Has the tie flag set and `tie_count == 0` (`Error::WalletTieCountZero`), or ties that are not strictly ascending (`Error::WalletTiesNotAscending`).
 4. Has an origin path indicator outside the defined table (`Error::InvalidPathIndicator`).
 5. Has an explicit path with `component_count > 10` (`Error::PathTooDeep`). `component_count == 0` is **valid** as of v0.4.0 (no-path / depth-0 key; see §3.6).
-6. Has any path component with the BIP 32 child-number high bits set in invalid ways, or LEB128 overflow (`Error::InvalidPathComponent`).
+6. Has a path component that overflows a u32 or is not in minimal LEB128, or an explicit (`0xFE`) path that the standard table names (`Error::InvalidPathComponent`).
 7. Has xpub version bytes that don't match a known network's xpub prefix (`Error::InvalidXpubVersion`).
 8. Has xpub `public_key` bytes that do not parse as a valid compressed secp256k1 point (`Error::InvalidXpubPublicKey`). Realistically unreachable for inputs that pass BCH verification, but required for hand-constructed inputs fed directly to the bytecode decoder.
 9. Truncates anywhere mid-field (`Error::UnexpectedEnd`).
@@ -322,14 +328,16 @@ Encoder-side invariant (not a decoder rule): encoders MUST set the bytecode-head
 
 Encoder-side invariant (not a decoder rule): encoders MUST reject a card whose `xpub.depth ≠ component_count(origin_path)` OR whose `xpub.child_number ≠ [last_component(origin_path), or Normal{0} when origin_path is empty]`, with `Error::XpubOriginPathMismatch`. A consistent depth-0 / no-path card (`depth 0`, empty path, child `Normal{0}` — e.g. a raw WIF) is **valid** and encodes; the invariant rejects only genuine disagreement. Compact-73 drops `depth`/`child_number` and the decoder reconstructs them from `origin_path`, so a mismatched card would decode to a different-metadata xpub (chain_code/public_key — and therefore addresses — are unaffected). Like the fingerprint-flag invariant, this is structurally undetectable at decode (no on-wire depth to compare); a hand-crafted bytecode violating it decodes to a wrong-but-internally-consistent `KeyCard`, detectable only at the higher Wallet Instance ID check (§5 step 5).
 
-Encoder-side invariant (key-origin validity; mk-codec 0.6.0+): for a depth-0 card (empty `origin_path`), encoders MUST reject an `xpub.parent_fingerprint` other than `00000000` (BIP 32 serializes a master key with a zero parent fingerprint) with `Error::MasterParentFingerprintNonzero`. When `origin_fingerprint` is present, encoders MUST also reject one that differs from the key's own fingerprint (the first 4 bytes of HASH160 of `xpub.public_key`) with `Error::MasterFingerprintMismatch`. The second rule has one exception: a key with an all-zero chain code (the depth-0 form a toolkit builds from a raw WIF, which has no master) may carry origin fingerprint `00000000`. The first rule has none. For a depth-1 card (one `origin_path` component), when `origin_fingerprint` is present, encoders MUST reject one that differs from `xpub.parent_fingerprint` with `Error::OriginParentFingerprintMismatch` (the parent of a depth-1 key is the master); this rule has no exception. Unlike the invariants above, these three are detectable at decode, but a decoder MUST NOT reject them: cards minted before mk-codec 0.6.0 may carry them and must stay readable. A reader reports them instead. In the reference implementation `KeyCard::validate` returns the error, `mk verify` exits 2 (an invalid input) with it, and `mk decode`, `mk inspect`, `mk address` and `mk derive` print the card with a warning and exit 2.
+Key rules (rule 15 below; encoders and decoders alike): for a depth-0 card (empty `origin_path`), both MUST reject an `xpub.parent_fingerprint` other than `00000000` (BIP 32 serializes a master key with a zero parent fingerprint) with `Error::MasterParentFingerprintNonzero`. When `origin_fingerprint` is present, both MUST also reject one that differs from the key's own fingerprint (the first 4 bytes of HASH160 of `xpub.public_key`) with `Error::MasterFingerprintMismatch`. The second rule has one exception: a key with an all-zero chain code (the depth-0 form a toolkit builds from a raw WIF, which has no master) may carry origin fingerprint `00000000`. The first rule has none. For a depth-1 card (one `origin_path` component), when `origin_fingerprint` is present, both MUST reject one that differs from `xpub.parent_fingerprint` with `Error::OriginParentFingerprintMismatch` (the parent of a depth-1 key is the master); this rule has no exception. Unlike the invariants above, these three are detectable at decode. No encoder of version 1 ever wrote such a card, so every verb of `mk` refuses it with the error (exit 2) and prints nothing of it. `KeyCard::validate` returns the same error for a card built in memory.
 
 Additional decoder rules at the string/chunking layer:
 
 11. For chunked input: chunks share a common `chunk_set_id`; mismatched `chunk_set_id` MUST be rejected (`Error::ChunkSetIdMismatch`).
 12. For chunked input: `chunk_index` values cover `0..total_chunks` exactly once; gaps, duplicates, or out-of-range values MUST be rejected (`Error::ChunkedHeaderMalformed`).
 13. For chunked input: reassembled bytecode's trailing `cross_chunk_hash` MUST equal `SHA-256(canonical_bytecode)[0..4]` (`Error::CrossChunkHashMismatch`).
-14. The 5-bit payload symbols, after BCH verification, MUST byte-align (i.e., the trailing pad bits of the final 5-bit symbol are zero). Non-zero pad bits MUST be rejected with `Error::MalformedPayloadPadding` (parallels md1's analog).
+14. The 5-bit payload symbols, after BCH verification, MUST byte-align: fewer than 5 pad bits are left over, and they are zero. Non-zero pad bits, or a whole symbol that is not needed, MUST be rejected with `Error::MalformedPayloadPadding` (parallels md1's analog).
+15. A card that breaks a key rule at depth 0 or 1 (the key rules above) MUST be rejected with `Error::MasterParentFingerprintNonzero`, `Error::MasterFingerprintMismatch` or `Error::OriginParentFingerprintMismatch`. (This is a rule of the bytecode layer; it stands here so that the numbers above stay.)
+16. For chunked input: any division of the stream into strings is read, whichever encoder made it, but every string carries at least one byte of it. A string with an empty fragment MUST be rejected with `Error::ChunkedHeaderMalformed`.
 
 Note: the v0 spec sketch's `XpubDepthMismatch` rule is re-instated under compact-73 as an **encoder-side invariant** `Error::XpubOriginPathMismatch`, covering BOTH `depth ≠ component_count(origin_path)` and `child_number ≠ last_component(origin_path)` — where an empty `origin_path` (the no-path / depth-0 case) expects `child_number = Normal{0}` rather than a terminal component (the original sketch was depth-only). It is enforced at encode (see the encoder-side invariant paragraph above); the decoder cannot detect it because `depth`/`child_number` are not carried on-wire.
 
@@ -365,7 +373,7 @@ Mismatch MUST cause **the recovery orchestrator** to reject the assembly. Per-fo
 
 Implementations MUST surface a precise error identifying both the policy-side expected path and the key-side actual path so the user can diagnose which card's path information is wrong.
 
-(The md1-side wire-format allocation — `Tag::OriginPaths = 0x36`, header bit 3 reclaimed as the OriginPaths flag — shipped in [md-codec v0.10.0](https://github.com/bg002h/descriptor-mnemonic/releases/tag/md-codec-v0.10.0); see md1's BIP §"Per-`@N` path declaration".)
+(For the md1 side see md1's BIP §"Per-`@N` path declaration".)
 
 ## §6. Privacy
 
@@ -414,7 +422,7 @@ All ten v0.1 open questions Q-1..Q-10 are closed. See [`docs/superpowers/specs/2
 | Q-1 | Domain `b"shibbolethnumskey"`; constants 0x1062435f91072fa5c (regular), 0x41890d7e441cbe97273 (long) | §2.3 |
 | Q-2 | 4-byte Policy ID stub (version 0). **Replaced in version 1** by the optional 4-byte wallet tie | §3.3 |
 | Q-3 | Path-component cap = 10 | §3.5 |
-| Q-4 | mk1 declares authority precedence; md1 tag-byte allocation shipped as `Tag::OriginPaths = 0x36` in [md-codec v0.10.0](https://github.com/bg002h/descriptor-mnemonic/releases/tag/md-codec-v0.10.0) | §5.1 |
+| Q-4 | mk1 declares authority precedence; md1 carries its own per-`@N` paths (md1 BIP §"Per-`@N` path declaration") | §5.1 |
 | Q-5 | Chunk types 0x00=SingleString, 0x01=Chunked; full string-layer header structure pinned | §2.5 |
 | Q-6 | Payload field order: header → ties → fp → path → xpub_compact | §3.2 |
 | Q-7 | Compact-73 xpub form (drop redundant depth + child_number) | §3.6 |

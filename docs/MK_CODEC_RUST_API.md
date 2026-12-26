@@ -98,10 +98,14 @@ it refuses more than 255.
 
 ## Validating a decoded card
 
-`decode` reads every card a conformant encoder could have written, including cards minted before
-mk-codec 0.6.0 whose key origin breaks a rule `encode` now enforces (a depth-0 key with a nonzero parent fingerprint or an origin fingerprint that is not its own, or a depth-1 key whose origin fingerprint is not its parent fingerprint). `KeyCard::validate()` applies every rule `encode` enforces and
-returns `Error::MasterParentFingerprintNonzero`, `Error::MasterFingerprintMismatch` or `Error::OriginParentFingerprintMismatch` for such a card.
-Call it before trusting a decoded card's origin; `mk verify` does, and exits 2 (an invalid input) on the error.
+`decode` reads every card that an encoder of version 1 writes, and refuses one that breaks a key rule `encode` enforces: a depth-0 key with a nonzero parent fingerprint (`Error::MasterParentFingerprintNonzero`) or an origin fingerprint that is not its own (`Error::MasterFingerprintMismatch`), or a depth-1 key whose origin fingerprint is not its parent fingerprint (`Error::OriginParentFingerprintMismatch`).
+So a card that `decode` returned needs no further check. `KeyCard::validate()` applies every rule `encode` enforces to a card that your program built itself.
+
+`decode` puts right up to 4 wrong characters in each string **without saying so**. A
+program that shows a card to a person should call `string_layer::decode_string` on
+each string first and report `corrections_applied`, as `mk` does. More than 4 wrong
+characters can, rarely, be read as another valid string; the hash over the whole card
+stands behind that. Compare what is read with the wallet.
 
 ## Naming a wallet with md-codec
 
@@ -133,8 +137,7 @@ policy instead. The reference use is `mk-cli`'s `decode_md1_card`.
   (`V0_1_JSON`) and the `chunk_set_id` extension corpus (`csid_ext`).
 
 `KeyCard` also exposes its canonical pre-chunking bytecode:
-`KeyCard::canonical_payload_bytes()` returns it (without the depth-0 key
-rules of `validate()`, so a decoded legacy card still has an identity), and
+`KeyCard::canonical_payload_bytes()` returns it, or the error of `validate()`, and
 `KeyCard::from_canonical_payload_bytes(&[u8])` is its inverse.
 The crate ships a `gen_mk_vectors` binary target (`src/bin/`) for
 fixture regeneration; it is a maintainer tool, not a library module

@@ -1,13 +1,13 @@
 # Mnemonic Key (MK)
 
-A specification for backing up bitcoin extended public keys (xpubs) on durable media (paper, steel) in a form that is compact, hand-transcribable, and strongly error-correcting. Designed to engrave alongside a [Mnemonic Descriptor (MD)](https://github.com/bg002h/descriptor-mnemonic) policy card for foreign-xpub multisig recovery.
+A specification for backing up bitcoin extended public keys (xpubs) on durable media (paper, steel) in a form that is compact, can be copied by hand, and corrects up to 4 wrong characters in each string. Designed to engrave alongside a [Mnemonic Descriptor (MD)](https://github.com/bg002h/descriptor-mnemonic) policy card for foreign-xpub multisig recovery.
 
-> **Status: v0.1 reference implementation shipped.**
+> **Status: version 1 of the format, first released in mk-codec 0.9.0 and mk-cli 0.24.0.**
 > The wire format is locked per the closure design at
 > [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md);
 > [`crates/mk-codec`](crates/mk-codec/) provides a working
 > `KeyCard` ↔ `Vec<String>` round-trip with BCH error correction and
-> a canonical 46-vector conformance corpus (21 clean + 25 negative), and
+> a canonical 53-vector conformance corpus (21 clean + 32 negative), and
 > [`crates/mk-cli`](crates/mk-cli/) builds the `mk` CLI. Pre-BIP-submission audit
 > items remain — see [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md).
 
@@ -50,8 +50,8 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 ## Where to start reading
 
 - **For format users / implementers**: [`bip/bip-mnemonic-key.mediawiki`](bip/bip-mnemonic-key.mediawiki) is the canonical (draft) spec.
-- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate (0.8.0 in this tree): encode/decode round-trip + 46-vector conformance corpus (21 clean + 25 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
-- **For the `mk` CLI**: [`crates/mk-cli/`](crates/mk-cli/) — install with `cargo install --path crates/mk-cli`; the user reference is the toolkit manual chapter linked from [`crates/mk-cli/README.md`](crates/mk-cli/README.md).
+- **For the reference implementation**: [`crates/mk-codec/`](crates/mk-codec/) — Rust crate: encode/decode round-trip + 53-vector conformance corpus (21 clean + 32 negative) at [`crates/mk-codec/src/test_vectors/v0.1.json`](crates/mk-codec/src/test_vectors/v0.1.json). Its API guide is [`docs/MK_CODEC_RUST_API.md`](docs/MK_CODEC_RUST_API.md).
+- **For the `mk` CLI**: [`crates/mk-cli/`](crates/mk-cli/) — install with `cargo install --locked --path crates/mk-cli`; the user reference is the toolkit manual chapter linked from [`crates/mk-cli/README.md`](crates/mk-cli/README.md).
 - **For why the design is the way it is**: [`design/DECISIONS.md`](design/DECISIONS.md) walks through D-1..D-16 (the 2026-04-29 design discussion plus closures of Q-1..Q-10). [`design/SPEC_mk_v0_1.md`](design/SPEC_mk_v0_1.md) is the post-closure wire-format spec.
 - **For deferred work**: [`design/FOLLOWUPS.md`](design/FOLLOWUPS.md) — pre-BIP-submission audit gates and cross-repo coordination items.
 
@@ -77,11 +77,17 @@ MK fills that gap with separate per-cosigner cards. Each cosigner backs up their
 
 If `man mk` can't find them (older `man-db`, or macOS/BSD `man` that doesn't auto-read `~/.local/share/man`): `man -M ~/.local/share/man mk`.
 
-## What's covered in v0.1
+## What is covered
 
-- **Foreign-xpub multisig recovery**: each cosigner backs up their xpub on its own MK card. Recovery: assemble policy card (MD) + cosigner key cards (MK) → reconstruct full descriptor → verify Wallet Instance ID matches.
+- **Foreign-xpub multisig recovery**: each cosigner backs up their xpub on its own MK card. Recovery: assemble policy card (MD) + cosigner key cards (MK) → reconstruct the full descriptor → compare its wallet tie with the ties on the cards, and its first address with one you know.
 - **Per-card metadata**: optional BIP 32 origin fingerprint (closure Q-8 privacy-preserving mode), derivation path (standard-table indicator OR explicit-path escape hatch with a 10-component cap), 73-byte compact xpub (closure Q-7), 0 to 255 wallet ties naming the wallets the xpub serves.
 - **Privacy framing**: an MK card alone enables full transaction-history reconstruction; physical security parity with seed backups is recommended (MUST NOT be photographed).
+
+- **What correction does and does not do**: up to 4 wrong characters in a string are put right, and `mk` says so. With 5 or more, a string can rarely be read as another valid string; the hash over the whole card stands behind that. Compare what is read with the wallet.
+
+## An older plate
+
+A plate made by an `mk` before 0.24.0 has version 0 (its strings begin `mk1q`). That is no fault: `mk` 0.23.0 reads it. Newer releases refuse it by its number and say so. To have a card of version 1, read the old one with `mk` 0.23.0 and make a new one with `mk encode` from its key, path and fingerprint; `mk encode` asks which wallet the new card names.
 
 ## What's NOT in scope
 
@@ -144,7 +150,7 @@ guarantee is for the published container-built release tarballs.
 
 ## License
 
-The specification text in this repository and the reference implementation in `crates/mk-codec/` are dual-licensed, at your option, under either the [MIT License](LICENSE) or the [Unlicense](UNLICENSE) public-domain dedication — SPDX `MIT OR Unlicense`.
+The specification text in this repository, the reference implementation in `crates/mk-codec/` and the `mk` program in `crates/mk-cli/` are dual-licensed, at your option, under either the [MIT License](LICENSE) or the [Unlicense](UNLICENSE) public-domain dedication — SPDX `MIT OR Unlicense`.
 
 ## Contact
 

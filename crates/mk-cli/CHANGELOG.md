@@ -9,6 +9,27 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+Next release: 0.25.0
+
+**Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
+
+### Changed
+
+- **`mk address` gives addresses for a tied card only when the card names the wallet of its key alone**, of the address type that is printed. A card that names another wallet is refused (exit 2) and no flag changes that; the refusal says how `md address` gives the wallet's addresses. For a card that names no wallet, a note says that these are the addresses of the key alone, with their type and network. For a card that names other wallets as well, a note says which one the addresses are of. A card at 45h is refused like one at 48h or 87h.
+- A card of version 0 is refused as before, and a note says that this is no fault and that `mk` 0.23.0 reads it. A card with the reserved bit gets a note that it may come from a newer `mk`.
+- A card that breaks a key rule at depth 0 or 1 is refused by every verb (exit 2), and nothing of it is printed.
+- An error names the string at fault, `string 2 of 3, in the order given`, and counts a character's position from 1 after `mk1`. A missing string, a string given twice and strings of several cards are called that. The same for the md1 strings of `--from-md1`.
+- The refusal of an origin path without its hardening marks, and of a coin type that is not the key's, no longer propose a path: they say where to look it up. In a key file the keys are named `key 2 of 3 (fingerprint ...)`.
+- The refusal of an xpub whose prefix does not fit its path keeps the path and prints the same key without the prefix.
+- `mk encode` and every verb that reads a card warn when the origin fingerprint is 00000000 (not known) at a path of two steps or more, and when the coin type of the path is not that of the key or is neither 0h nor 1h.
+- The note on corrected characters counts the strings of the card from 1 and names `mnemonic repair`.
+- `--json`: `encode` has `wallet_ties`; `decode`, `inspect`, `verify`, `address` and `derive` have `corrected` and `corrections` (`[{"string": 1, "characters": 2}]`).
+- `--tie` and `--origin-fingerprint` take `0x` before the value, as `--chunk-set-id` does. The refusals that say `(not echoed)` show no character of what was typed.
+- `mk verify` with nothing to compare says so in its OK line.
+- `mk encode --out /dev/stdout` with stdout closed exits 32.
+- `mk gen-man` and `mk vectors --out` refuse a name that is a link or not a regular file (exit 8), replace a file as a whole, and say how many they replaced.
+- The help says what correction does and where it ends.
+
 ## [0.24.0] — 2026-12-26
 
 Next release: 0.24.0

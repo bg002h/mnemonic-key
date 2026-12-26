@@ -255,13 +255,16 @@ so the tag-gated `musl-binaries` build + release-upload job is skipped — only 
 gate runs. That proves `mk`'s offline reproducibility BEFORE any
 release tag relies on it.
 
-To reproduce the two-distinct-path proof yourself, inside the container:
+To reproduce the two-distinct-path proof yourself, inside the container. The three
+scripts are not in this repository: they are the toolkit's `ci/repro/`, at the commit
+that `toolkit_ref` in `.github/workflows/musl-binaries.yml` names. `<TOOLKIT>` is your
+checkout of the toolkit at that commit:
 
 ```sh
 # materialize the source at two distinct paths, then run the toolkit gate scripts:
-ci/repro/double-build.sh /build-a/src /build-b/src   # binary + tar + libsecp .o identical
-ci/repro/cc-validate.sh  /build-a/src                # epoch load-bearing + zero __DATE__/path residue
-ci/repro/gzip-residue.sh mk-<VER>-x86_64-linux-musl.tar.gz 03
+<TOOLKIT>/ci/repro/double-build.sh /build-a/src /build-b/src   # binary + tar + libsecp .o identical
+<TOOLKIT>/ci/repro/cc-validate.sh  /build-a/src                # epoch load-bearing + zero __DATE__/path residue
+<TOOLKIT>/ci/repro/gzip-residue.sh mk-<VER>-x86_64-linux-musl.tar.gz 03
 ```
 
 (The gate scripts read `MINISCRIPT_REV`, `GIT_SOURCE_URL` and `GIT_SOURCE_REV`

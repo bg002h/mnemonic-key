@@ -352,7 +352,7 @@ fn stdio_r33_second_bom_kept() {
     assert_eq!(r.code, 2, "{r:?}");
     assert_eq!(
         r.stderr,
-        "error: invalid HRP (not echoed); an mk1 string starts with mk1\n"
+        "error: string 1 of 2, in the order given: invalid HRP (not echoed); an mk1 string starts with mk1\n"
     );
 }
 
@@ -362,7 +362,7 @@ fn stdio_r34_bom_in_argv_not_removed() {
     assert_eq!(r.code, 2, "{r:?}");
     assert_eq!(
         r.stderr,
-        "error: invalid HRP (not echoed); an mk1 string starts with mk1\n"
+        "error: string 1 of 2, in the order given: invalid HRP (not echoed); an mk1 string starts with mk1\n"
     );
 }
 

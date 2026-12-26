@@ -9,8 +9,11 @@
 use bitcoin::bip32::{ChildNumber, DerivationPath, Xpub};
 use bitcoin::secp256k1::{Secp256k1, VerifyOnly};
 use bitcoin::{Address, KnownHrp, NetworkKind};
+use md_codec::tree::{Body, InternalKey, Node};
+use md_codec::use_site_path::UseSitePath;
+use md_codec::{Descriptor, OriginPath, PathDecl, PathDeclPaths, Tag, TlvSection};
 
-use crate::error::CliError;
+use crate::error::{CliError, Result};
 
 /// A "fixed-key card": the decoded xpub has depth 0 and an all-zero chain code (how the toolkit
 /// writes a single WIF key). Such a card has no child keys any wallet watches (bh-mk-C1).
@@ -113,7 +116,7 @@ impl CliNetwork {
 pub enum AddressTypeInference {
     /// A recognized single-sig purpose at canonical account depth.
     Inferred(AddressType),
-    /// A multisig cosigner path (BIP-48 `48'` / BIP-87 `87'`) — not addressable single-key.
+    /// A multisig cosigner path (BIP-45 `45'` / BIP-48 `48'` / BIP-87 `87'`) — not addressable single-key.
     Multisig,
     /// Empty / non-hardened-purpose / non-standard / non-account-depth — cannot infer.
     Unknown,
@@ -121,7 +124,7 @@ pub enum AddressTypeInference {
 
 /// Map a card's `origin_path` to an address-type inference.
 ///
-/// Multisig (`48'`/`87'`) is detected at any depth. Single-sig purposes
+/// Multisig (`45'`/`48'`/`87'`) is detected at any depth. Single-sig purposes
 /// (`44'`/`49'`/`84'`/`86'`) infer ONLY at canonical account depth
 /// (`origin_path.len() == 3`) — keying off the purpose alone would emit garbage
 /// addresses for a leaf card (e.g. `m/84'/0'/0'/0/5`), since `mk address` derives
@@ -132,7 +135,7 @@ pub fn infer_address_type(origin_path: &DerivationPath) -> AddressTypeInference 
         Some(ChildNumber::Hardened { index }) => *index,
         _ => return AddressTypeInference::Unknown, // empty or non-hardened purpose
     };
-    if purpose == 48 || purpose == 87 {
+    if matches!(purpose, 45 | 48 | 87) {
         return AddressTypeInference::Multisig;
     }
     if comps.len() != 3 {
@@ -145,6 +148,42 @@ pub fn infer_address_type(origin_path: &DerivationPath) -> AddressTypeInference 
         86 => AddressTypeInference::Inferred(AddressType::P2tr),
         _ => AddressTypeInference::Unknown,
     }
+}
+
+/// The wallet tie of the wallet of this key alone, `KIND(KEY/<0;1>/*)`: the wallet
+/// whose addresses `mk address` prints.
+pub fn single_key_wallet_tie(xpub: &Xpub, ty: AddressType) -> Result<[u8; 4]> {
+    let key = |tag| Node {
+        tag,
+        body: Body::KeyArg { index: 0 },
+    };
+    let tree = match ty {
+        AddressType::P2pkh => key(Tag::Pkh),
+        AddressType::P2shP2wpkh => Node {
+            tag: Tag::Sh,
+            body: Body::Children(vec![key(Tag::Wpkh)]),
+        },
+        AddressType::P2wpkh => key(Tag::Wpkh),
+        AddressType::P2tr => Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: InternalKey::Slot(0),
+                tree: None,
+            },
+        },
+    };
+    let mut tlv = TlvSection::new_empty();
+    tlv.pubkeys = Some(vec![(0, crate::cmd::xpub_identity_65(xpub))]);
+    Ok(md_codec::compute_wallet_tie(&Descriptor {
+        n: 1,
+        path_decl: PathDecl {
+            n: 1,
+            paths: PathDeclPaths::Shared(OriginPath { components: vec![] }),
+        },
+        use_site_path: UseSitePath::standard_multipath(),
+        tree,
+        tlv,
+    })?)
 }
 
 /// A verification-only secp context (no signing capability).
@@ -256,6 +295,7 @@ mod tests {
         // multisig at any depth
         assert_eq!(infer_address_type(&p("m/48'/0'/0'/2'")), Multisig);
         assert_eq!(infer_address_type(&p("m/87'/0'/0'")), Multisig);
+        assert_eq!(infer_address_type(&p("m/45'")), Multisig);
         // leaf / over-deep → NOT inferred (account-depth gate)
         assert_eq!(infer_address_type(&p("m/84'/0'/0'/0/5")), Unknown);
         // empty / non-standard

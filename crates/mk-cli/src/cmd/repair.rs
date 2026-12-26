@@ -22,9 +22,7 @@
 //!     decode, or a string whose chunk header does not parse. It is still
 //!     printed, with a "do not trust it" error (`--json`: `not_a_card`). 20
 //!     (a corrected single string that decodes) is unreachable in mk: a
-//!     single string cannot hold a 65-byte xpub;
-//!   - 2 added to a printed card that fails `KeyCard::validate()` (2, or 18
-//!     corrected), as every other verb reports it.
+//!     single string cannot hold a 65-byte xpub.
 //!
 //! Atomic failures exit 2 with nothing on stdout (a `--json` error envelope
 //! only): an uncorrectable string or any other codec error out of the
@@ -120,7 +118,12 @@ pub fn run(args: RepairArgs) -> Result<u8> {
         let decoded = match mk_codec::string_layer::decode_string(original) {
             Ok(d) => d,
             Err(e) => {
-                let err = CliError::from(e);
+                let number = super::string_n_of(idx, strings.len());
+                let err = CliError::Unread {
+                    kind: e.name(),
+                    message: format!("{number}{}", super::codec_message(&e)),
+                    note: None,
+                };
                 let code = err.exit_code();
                 if args.json {
                     println!("{}", err.json_envelope(code));
@@ -234,7 +237,8 @@ struct RepairOutcome {
 }
 
 fn corrected_but(e: &mk_codec::Error) -> String {
-    format!("mk: repair: corrected, but {e}")
+    let note = crate::cmd::codec_note(e).map_or(String::new(), |note| format!("\n{note}"));
+    format!("mk: repair: corrected, but {e}{note}")
 }
 
 /// Whether `e` is a refusal of the version rule: an unread version or type, a
@@ -433,8 +437,7 @@ fn split_set(
 ///   `Invalid`, nothing printed, corrected or not: it is not one card's
 ///   chunk set, so no later reassembly can verify it.
 /// - A **complete** chunk set is reassembled through `mk_codec::decode`.
-///   Success with a correction is REPAIRED (verified); a card that fails
-///   `KeyCard::validate()` adds INVALID (still printed). Failure is `Err`,
+///   Success with a correction is REPAIRED (verified). Failure is `Err`,
 ///   nothing printed: a corrected set that fails is
 ///   `SetReassemblyMismatch` (THE FUNDS FIX -- a per-chunk correction
 ///   aliased to a DIFFERENT valid codeword); a clean set that fails is
@@ -496,20 +499,23 @@ fn classify_mk1_set(
             // correction a second time, so it is printed at 22.
             Err(e) if touched.contains(&i) => {
                 bits |= REPAIRED | UNVERIFIED | INVALID;
-                let message = format!("chunk {i} is not an mk1 chunk: {e}");
+                let message = format!("string {} of the input is not an mk1 chunk: {e}", i + 1);
                 advisories.push(format!(
                     "error: {message}. The corrected string passed its checksum, but nothing \
                      checks the correction a second time. Do not trust it."
                 ));
                 if not_a_card.is_none() {
-                    not_a_card = Some((crate::error::mk_codec_error_kind(e), message));
+                    not_a_card = Some((e.name(), message));
                 }
             }
             Err(e) => {
                 // R22, R28: a version-rule refusal is the codec's own text.
                 return Err(match version_rule_error(e) {
                     Some(e) => CliError::from(e),
-                    None => CliError::Invalid(format!("chunk {i} is not an mk1 chunk: {e}")),
+                    None => CliError::Invalid(format!(
+                        "string {} of the input is not an mk1 chunk: {e}",
+                        i + 1
+                    )),
                 });
             }
         }
@@ -556,14 +562,11 @@ fn classify_mk1_set(
         let decoded = mk_codec::decode(&refs);
         if let Ok(card) = &decoded {
             crate::cmd::path_mark::note_card(&card.origin_path);
+            crate::cmd::coin_type::warn_card(card);
         }
         match decoded {
             Ok(card) if corrected => {
                 bits |= REPAIRED;
-                if let Some(w) = crate::cmd::invalid_card_warning(&card) {
-                    bits |= INVALID;
-                    advisories.push(w);
-                }
                 if matches!(key, GroupKey::SingleString(_)) {
                     // No cross-chunk hash: nothing verifies the correction.
                     bits |= UNVERIFIED;
@@ -576,12 +579,7 @@ fn classify_mk1_set(
                 }
                 blessed.push((*key, card));
             }
-            Ok(card) => {
-                if let Some(w) = crate::cmd::invalid_card_warning(&card) {
-                    bits |= INVALID;
-                    advisories.push(w);
-                }
-            }
+            Ok(_) => {}
             // Decision 6 (and the coordinator's ruling, matching md): a
             // string that is not chunked has no oracle, so a corrected one
             // that fails its decode is still printed, at 16 + 4 + 2 = 22.
@@ -594,14 +592,14 @@ fn classify_mk1_set(
                     advisories.push(corrected_but(&e));
                 }
                 if not_a_card.is_none() {
-                    not_a_card = Some((crate::error::mk_codec_error_kind(&e), e.to_string()));
+                    not_a_card = Some((e.name(), e.to_string()));
                 }
             }
             Err(e) if corrected && matches!(key, GroupKey::SingleString(_)) => {
                 bits |= REPAIRED | UNVERIFIED | INVALID;
                 if not_a_card.is_none() {
                     not_a_card = Some((
-                        crate::error::mk_codec_error_kind(&e),
+                        e.name(),
                         format!("{group}: the string does not decode as an mk1 card: {e}"),
                     ));
                 }
@@ -635,7 +633,7 @@ fn classify_mk1_set(
         bits |= REPAIRED | UNVERIFIED | INVALID;
         advisories.retain(|a| !a.contains("corrected, but"));
         advisories.push(corrected_but(e));
-        not_a_card = Some((crate::error::mk_codec_error_kind(e), e.to_string()));
+        not_a_card = Some((e.name(), e.to_string()));
     }
 
     Ok(RepairOutcome {

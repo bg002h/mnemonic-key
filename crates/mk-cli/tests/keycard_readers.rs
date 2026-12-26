@@ -1,5 +1,5 @@
-//! Architect rows (bh #17 Q1, Q2): mk verify / decode on a legacy depth-1 card;
-//! the T5 warning in inspect, address and derive; mk encode depth-1 guard.
+//! Architect rows (bh #17 Q1, Q2): mk verify / decode on an invalid depth-1 card;
+//! the same refusal of inspect, address and derive; mk encode depth-1 guard.
 use assert_cmd::cargo::CommandCargoExt;
 use std::process::{Command, Output};
 
@@ -11,6 +11,11 @@ const D1_TPUB: &str = "tpubD984EkAGpvBEL17UyUznoEtTRFfVULe1D6QeTARexMtG9Xvjsqo3c
 const LEGACY_I8: [&str; 2] = [
     "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
     "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
+];
+/// `LEGACY_I8` without its tie: `mk address` refuses a card that names another wallet.
+const LEGACY_I8_UNTIED: [&str; 2] = [
+    "mk1ppfckwpqprlqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8a7wuhwk92kdzg8hqmxfl4x67",
+    "mk1ppfckwpp5p3ftn58pvrs9xlumvkuu2xet8egzkcklqtesn3vu4hs0ez039f95pudt",
 ];
 const SENTINEL_ZERO: [&str; 2] = [
     "mk1pp6cdmpqpcqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyykc9dvyxsdh234v",
@@ -30,20 +35,15 @@ fn mk(args: &[&str]) -> Output {
 fn s(b: &[u8]) -> String {
     String::from_utf8(b.to_vec()).unwrap()
 }
-fn t5(e: &str) -> String {
-    format!(
-        "warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it\n"
-    )
-}
-fn warns(verb: &[&str], card: [&str; 2], e: &str) {
+/// Version 1 has no earlier encoder that wrote such a card, so no verb prints
+/// anything of it.
+fn refuses(verb: &[&str], card: [&str; 2], e: &str) {
     let mut a = verb.to_vec();
     a.extend_from_slice(&card);
     let o = mk(&a);
-    // Exit-code spec test 6 / decision 8: the card is still read and printed
-    // (mk SPEC: such cards stay readable), and the code says it is invalid.
     assert_eq!(o.status.code(), Some(2), "stderr: {}", s(&o.stderr));
-    assert!(!o.stdout.is_empty(), "the card is still printed");
-    assert!(s(&o.stderr).contains(&t5(e)), "stderr: {}", s(&o.stderr));
+    assert_eq!(s(&o.stdout), "");
+    assert_eq!(s(&o.stderr), format!("error: {e}\n"));
 }
 
 #[test]
@@ -63,31 +63,31 @@ fn kv_cli_verify_json_kind_depth1() {
 }
 
 #[test]
-fn kv_cli_decode_warns_depth1() {
-    warns(&["decode"], LEGACY_D1, D1_DISPLAY);
+fn kv_cli_decode_refuses_depth1() {
+    refuses(&["decode"], LEGACY_D1, D1_DISPLAY);
 }
 
 #[test]
-fn kv_cli_inspect_warns_i8() {
-    warns(&["inspect"], LEGACY_I8, I8_DISPLAY);
+fn kv_cli_inspect_refuses_i8() {
+    refuses(&["inspect"], LEGACY_I8, I8_DISPLAY);
 }
 
 #[test]
-fn kv_cli_address_warns_i8() {
-    warns(
+fn kv_cli_address_refuses_i8() {
+    refuses(
         &["address", "--count", "1", "--address-type", "p2wpkh"],
-        LEGACY_I8,
+        LEGACY_I8_UNTIED,
         I8_DISPLAY,
     );
 }
 
 #[test]
-fn kv_cli_derive_warns_i8() {
-    warns(&["derive", "--index", "0"], LEGACY_I8, I8_DISPLAY);
+fn kv_cli_derive_refuses_i8() {
+    refuses(&["derive", "--index", "0"], LEGACY_I8, I8_DISPLAY);
 }
 
 #[test]
-fn kv_cli_derive_json_warns_depth1_stdout_json() {
+fn kv_cli_derive_json_refuses_depth1() {
     let o = mk(&[
         "derive",
         "--json",
@@ -98,12 +98,8 @@ fn kv_cli_derive_json_warns_depth1_stdout_json() {
     ]);
     assert_eq!(o.status.code(), Some(2));
     let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!(v["parent_xpub"], D1_TPUB);
-    assert!(
-        s(&o.stderr).contains(&t5(D1_DISPLAY)),
-        "stderr: {}",
-        s(&o.stderr)
-    );
+    assert_eq!(v["error"]["message"], D1_DISPLAY);
+    assert_eq!(s(&o.stderr), "");
 }
 
 #[test]

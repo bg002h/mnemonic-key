@@ -1,4 +1,5 @@
-//! `mk vectors` — emit the SHA-pinned v0.1 mk-codec test-vector corpus.
+//! `mk vectors` — emit the SHA-pinned mk-codec test-vector corpus. Its file name
+//! holds `v0.1`, the number of the first corpus; the cards in it are version 1.
 //!
 //! Re-exports the conformance corpus of SPEC §10 (Reference implementation).
 //!
@@ -26,13 +27,13 @@ const VECTORS_V0_1_JSON: &str = mk_codec::test_vectors::V0_1_JSON;
 /// `mk vectors` arguments.
 #[derive(Args, Debug)]
 pub struct VectorsArgs {
-    /// Indent the JSON output for human readability. Also applies to each
-    /// per-fixture file when `--out` is supplied.
+    /// Indent each file that `--out` writes. On stdout the corpus is indented as it stands.
     #[arg(long)]
     pub pretty: bool,
 
-    /// Optional output directory. When set, writes one `<name>.json` file per
-    /// fixture in the corpus's `vectors` array instead of emitting to stdout.
+    /// Write one `<name>.json` file for each vector into this directory (created if absent) instead of the
+    /// corpus to stdout. Files that are there are replaced, and `mk: replaced N files in DIR` on stderr
+    /// says so; a link there is refused, exit 8.
     #[arg(long)]
     pub out: Option<PathBuf>,
 }
@@ -59,7 +60,6 @@ pub fn run(args: VectorsArgs) -> Result<u8> {
 }
 
 fn write_per_fixture_files(dir: PathBuf, pretty: bool) -> Result<()> {
-    std::fs::create_dir_all(&dir)?;
     let parsed: Value = serde_json::from_str(VECTORS_V0_1_JSON)
         .map_err(|e| CliError::Internal(format!("vector corpus parse: {e}")))?;
     let vectors = parsed
@@ -69,7 +69,7 @@ fn write_per_fixture_files(dir: PathBuf, pretty: bool) -> Result<()> {
             CliError::Internal("vector corpus missing top-level `vectors` array".into())
         })?;
 
-    let mut written = 0usize;
+    let mut files = Vec::with_capacity(vectors.len());
     for v in vectors {
         let name = v
             .get("name")
@@ -81,11 +81,9 @@ fn write_per_fixture_files(dir: PathBuf, pretty: bool) -> Result<()> {
             serde_json::to_string(v)
         }
         .map_err(|e| CliError::Internal(format!("vector serialize: {e}")))?;
-        let mut path = dir.clone();
-        path.push(format!("{name}.json"));
-        std::fs::write(&path, body)?;
-        written += 1;
+        files.push((format!("{name}.json"), body.into_bytes()));
     }
-    eprintln!("wrote {written} vector file(s) to {}", dir.display());
+    crate::fill_dir::fill_dir(&dir, &files)?;
+    eprintln!("wrote {} vector file(s) to {}", files.len(), dir.display());
     Ok(())
 }

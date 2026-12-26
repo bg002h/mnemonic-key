@@ -349,7 +349,8 @@ fn one_card_verbs_refuse_chunks_of_two_cards_exit_2() {
             .assert()
             .code(2)
             .stderr(
-                predicate::str::contains("chunk_set_id mismatch").or(predicate::str::is_empty()),
+                predicate::str::contains("these are strings of 2 cards")
+                    .or(predicate::str::is_empty()),
             );
     }
 }
