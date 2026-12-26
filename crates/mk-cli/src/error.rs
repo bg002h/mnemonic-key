@@ -27,6 +27,16 @@ pub enum CliError {
     Codec(mk_codec::Error),
     /// md-codec rejected an `--from-md1` input.
     MdCodec(md_codec::Error),
+    /// Strings that a codec refused, with the string at fault named
+    /// (`cmd::decode_card`, `cmd::read_policies`). Exit 2.
+    Unread {
+        /// The codec's own name of the error, for the JSON `kind` field.
+        kind: &'static str,
+        /// The whole message.
+        message: String,
+        /// [`CliError::note`].
+        note: Option<&'static str>,
+    },
     /// `verify` mode with `--xpub` / `--origin-*` / `--tie` /
     /// `--untied` / `--from-md1` flags found a mismatch between the decoded card and
     /// the user-supplied expected value. Exit 1 (NO).
@@ -84,8 +94,9 @@ impl CliError {
     /// Stable variant-name string for the JSON `kind` field.
     pub fn kind(&self) -> &'static str {
         match self {
-            CliError::Codec(e) => mk_codec_error_kind(e),
+            CliError::Codec(e) => e.name(),
             CliError::MdCodec(_) => "MdCodec",
+            CliError::Unread { kind, .. } => kind,
             CliError::ContentMismatch { .. } => "ContentMismatch",
             CliError::UsageError(_) => "UsageError",
             CliError::Invalid(_) => "InvalidInput",
@@ -100,12 +111,12 @@ impl CliError {
     /// User-readable single-line message.
     pub fn message(&self) -> String {
         match self {
-            // MKE-W4: the codec's HRP error carries the text before the
-            // last `1` (a whole phrase, when it has none); it is not echoed.
-            CliError::Codec(mk_codec::Error::InvalidHrp(_)) => {
-                "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
-            }
-            CliError::Codec(e) => format!("{e}"),
+            CliError::Codec(e) => crate::cmd::codec_message(e),
+            CliError::Unread { message, .. } => message.clone(),
+            CliError::MdCodec(md_codec::Error::ChunkSetIncomplete { got, expected }) => format!(
+                "md1 input rejected: a string is missing: this policy card has {expected} \
+                 strings, and {got} were given"
+            ),
             CliError::MdCodec(e) => format!("md1 input rejected: {e}"),
             CliError::ContentMismatch {
                 field,
@@ -127,6 +138,17 @@ impl CliError {
         }
     }
 
+    /// What a person needs to know beside the refusal, for a line of its own on
+    /// stderr, with and without `--json`. The refusal itself is the version
+    /// rule's sentence (`SPEC_versioning` R22), the same in every tool.
+    pub fn note(&self) -> Option<&'static str> {
+        match self {
+            CliError::Codec(e) => crate::cmd::codec_note(e),
+            CliError::Unread { note, .. } => *note,
+            _ => None,
+        }
+    }
+
     /// Exit code, by the ordered tests of the exit-code spec §3.
     ///
     /// Every invalid artifact is 2, on every verb (an uncorrectable string,
@@ -141,7 +163,7 @@ impl CliError {
             CliError::MdCodec(e) => md_codec_class(e),
             CliError::ContentMismatch { .. } | CliError::Mismatch(_) => NO,
             CliError::UsageError(_) => USAGE,
-            CliError::Invalid(_) => INVALID,
+            CliError::Invalid(_) | CliError::Unread { .. } => INVALID,
             CliError::Refused(_) => REFUSED,
             CliError::IoError(_) | CliError::Io(_) => IO,
             CliError::Internal(_) => INTERNAL,
@@ -333,46 +355,6 @@ fn md_codec_class(e: &md_codec::Error) -> u8 {
     }
 }
 
-/// Map an `mk_codec::Error` variant to its stable string name for the JSON `kind` field.
-pub(crate) fn mk_codec_error_kind(e: &mk_codec::Error) -> &'static str {
-    match e {
-        mk_codec::Error::InvalidHrp(_) => "InvalidHrp",
-        mk_codec::Error::MixedCase => "MixedCase",
-        mk_codec::Error::InvalidSymbol { .. } => "InvalidSymbol",
-        mk_codec::Error::InvalidStringLength(_) => "InvalidStringLength",
-        mk_codec::Error::InvalidChar { .. } => "InvalidChar",
-        mk_codec::Error::BchUncorrectable(_) => "BchUncorrectable",
-        mk_codec::Error::UnsupportedCardType(_) => "UnsupportedCardType",
-        mk_codec::Error::MalformedPayloadPadding => "MalformedPayloadPadding",
-        mk_codec::Error::ChunkSetIdMismatch => "ChunkSetIdMismatch",
-        mk_codec::Error::ChunkedHeaderMalformed(_) => "ChunkedHeaderMalformed",
-        mk_codec::Error::MixedHeaderTypes => "MixedHeaderTypes",
-        mk_codec::Error::CrossChunkHashMismatch => "CrossChunkHashMismatch",
-        mk_codec::Error::UnsupportedVersion(_) => "UnsupportedVersion",
-        mk_codec::Error::ReservedBitsSet => "ReservedBitsSet",
-        mk_codec::Error::VersionDisagrees { .. } => "VersionDisagrees",
-        mk_codec::Error::WalletTieCountZero => "WalletTieCountZero",
-        mk_codec::Error::WalletTiesNotAscending => "WalletTiesNotAscending",
-        mk_codec::Error::TooManyWalletTies(_) => "TooManyWalletTies",
-        mk_codec::Error::InvalidPathIndicator(_) => "InvalidPathIndicator",
-        mk_codec::Error::PathTooDeep(_) => "PathTooDeep",
-        mk_codec::Error::InvalidPathComponent(_) => "InvalidPathComponent",
-        mk_codec::Error::InvalidXpubVersion(_) => "InvalidXpubVersion",
-        mk_codec::Error::InvalidXpubPublicKey(_) => "InvalidXpubPublicKey",
-        mk_codec::Error::UnexpectedEnd => "UnexpectedEnd",
-        mk_codec::Error::TrailingBytes => "TrailingBytes",
-        mk_codec::Error::CardPayloadTooLarge { .. } => "CardPayloadTooLarge",
-        mk_codec::Error::XpubOriginPathMismatch { .. } => "XpubOriginPathMismatch",
-        mk_codec::Error::MasterParentFingerprintNonzero { .. } => "MasterParentFingerprintNonzero",
-        mk_codec::Error::MasterFingerprintMismatch { .. } => "MasterFingerprintMismatch",
-        mk_codec::Error::OriginParentFingerprintMismatch { .. } => {
-            "OriginParentFingerprintMismatch"
-        }
-        // `mk_codec::Error` is `#[non_exhaustive]`; keep a fallback.
-        _ => "Unknown",
-    }
-}
-
 impl std::fmt::Display for CliError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "error: {}", self.message())
@@ -464,6 +446,15 @@ mod exit_code_table {
                 "an md1 set that does not hang together is an invalid input",
             ),
             (
+                CliError::Unread {
+                    kind: "ChunkSetIdMismatch",
+                    message: "these are strings of 2 cards".into(),
+                    note: None,
+                },
+                INVALID,
+                "strings that are not one card",
+            ),
+            (
                 CliError::ContentMismatch {
                     field: "xpub".into(),
                     expected: "a".into(),
@@ -517,6 +508,7 @@ mod exit_code_table {
                 md_codec::Error::ChunkSetEmpty | md_codec::Error::Codex32EncodeError(_),
             ) => ("MdCodec", INTERNAL),
             CliError::MdCodec(_) => ("MdCodec", INVALID),
+            CliError::Unread { .. } => ("Unread", INVALID),
             CliError::ContentMismatch { .. } => ("ContentMismatch", NO),
             CliError::UsageError(_) => ("UsageError", USAGE),
             CliError::Invalid(_) => ("Invalid", INVALID),

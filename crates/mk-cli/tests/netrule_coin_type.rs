@@ -72,17 +72,18 @@ fn encode<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
 }
 
 /// S-KEY without the `error: ` prefix (SPEC section 2 with Amendment 3, C1).
-/// `key` is `<key>`; the last three are the row of C1's table.
+/// `of` and `its` name the key, `key` is the one to look up; the last two are
+/// the row of C1's table.
 #[allow(clippy::too_many_arguments)]
 fn s_key_text(
-    who: &str,
+    of: &str,
+    its: &str,
     key: &str,
     path: &str,
     key_is_main: bool,
     net: &str,
     again: &str,
-    remake_same: &str,
-    remake_new: &str,
+    with_it: &str,
 ) -> String {
     let (pc, c, kc, pfx, c2, path_net, pfx2) = if key_is_main {
         (
@@ -106,37 +107,38 @@ fn s_key_text(
         )
     };
     format!(
-        "network mismatch (coin type): {who}'s path {path} is a {pc} path (coin type {c}h), but \
-         {who} is a {kc} key ({pfx}). Nothing was written. If this wallet already exists, first \
-         look up the path of {key} in the wallet's own software. If it shows \
-         another path, {again}. If it shows {path} and the wallet is on {net}, change neither key \
-         nor path (another path is another wallet): add --accept-coin-type-mismatch; the output \
-         is then for {net} and this warning is printed every time. If the wallet, old or new, is \
-         for {path_net}, export the key again at {path} with its signer set to {path_net} \
-         ({pfx2}){remake_same}. For a new wallet on {net}, export the key again from its signer \
-         at the {kc} path (coin type {c2}h), and {remake_new}."
+        "network mismatch (coin type): the path {path} of {of} is a {pc} path (coin type {c}h), \
+         but {its} is a {kc} key ({pfx}). Nothing was written. If the key belongs to a wallet \
+         that exists, look up the path of {key} in the wallet's own software. If it shows another \
+         path, {again}. If it shows {path} and the wallet is on {net}, change neither key nor \
+         path (another path is another wallet): add --accept-coin-type-mismatch; the output is \
+         then for {net} and a warning is printed every time. If it shows {path} and the wallet is \
+         on {path_net}, export the key again at {path} with its signer set to {path_net} \
+         ({pfx2}), and {with_it}. For a new wallet, export the key from its signer, on {net} at a \
+         path with coin type {c2}h or on {path_net} at one with coin type {c}h, and {with_it}."
     )
 }
 
 const FP: &str = "the key with fingerprint 73c5da0a";
 const NO_FP: &str = "this key";
+const THE_KEY: &str = "the key";
 
 /// S-KEY for a key of `mk encode`: typed key and path.
-fn s_key(n: usize, key: &str, path: &str, key_is_main: bool) -> String {
+fn s_key(of: &str, key: &str, path: &str, key_is_main: bool) -> String {
     let net = if key_is_main {
         "mainnet"
     } else {
         "a test network"
     };
     s_key_text(
-        &format!("key @{n}"),
+        of,
+        "the key",
         key,
         path,
         key_is_main,
         net,
-        "rerun with the key and the path it shows, without the flag",
-        ", and rerun with that key",
-        "rerun with that key and that path",
+        "rerun with the key and the path it shows",
+        "rerun with that key and its path",
     )
 }
 
@@ -144,13 +146,13 @@ fn s_key(n: usize, key: &str, path: &str, key_is_main: bool) -> String {
 fn s_key_card(key: &str, path: &str, key_is_main: bool, net: &str) -> String {
     s_key_text(
         "the mk1 card",
+        "its key",
         key,
         path,
         key_is_main,
         net,
         "make the mk1 card again with the key and the path it shows",
-        ", and make the mk1 card again from that key",
-        "make the mk1 card again from that key, with that path",
+        "make the mk1 card again from that key and its path",
     )
 }
 
@@ -250,7 +252,7 @@ fn netrule_address_names_the_given_network() {
             lines_of(&o.stderr)[0],
             format!(
                 "warning: network mismatch (coin type) accepted with \
-                 --accept-coin-type-mismatch: the mk1 card's path m/84h/0h/0h is a mainnet path; \
+                 --accept-coin-type-mismatch: the path m/84h/0h/0h of the mk1 card is a mainnet path; \
                  the output is for {net}. A signer or recovery tool that looks only at \
                  test-network paths will not find coins sent here."
             )
@@ -268,12 +270,12 @@ fn netrule_address_names_the_given_network() {
 }
 
 const S_OK_X_AT_1H: &str = "warning: network mismatch (coin type) accepted with \
-    --accept-coin-type-mismatch: key @0's path m/84h/1h/0h is a test-network path; the output is \
+    --accept-coin-type-mismatch: the path m/84h/1h/0h of the key is a test-network path; the output is \
     for mainnet. A signer or recovery tool that looks only at mainnet paths will not find coins \
     sent here.";
 
 const S_OK_T_AT_0H: &str = "warning: network mismatch (coin type) accepted with \
-    --accept-coin-type-mismatch: key @0's path m/84h/0h/0h is a mainnet path; the output is for a \
+    --accept-coin-type-mismatch: the path m/84h/0h/0h of the key is a mainnet path; the output is for a \
     test network. A signer or recovery tool that looks only at test-network paths will not find \
     coins sent here.";
 
@@ -291,14 +293,14 @@ fn lines_of(s: &str) -> Vec<&str> {
 #[test]
 fn r8d_3() {
     let o = mk(&encode(X, "m/84'/1'/0'", &[]));
-    refused(&o, &[s_key(0, FP, "m/84h/1h/0h", true)]);
+    refused(&o, &[s_key(THE_KEY, FP, "m/84h/1h/0h", true)]);
     refused_json(
         &encode(X, "m/84'/1'/0'", &[]),
-        &s_key(0, FP, "m/84h/1h/0h", true),
+        &s_key(THE_KEY, FP, "m/84h/1h/0h", true),
     );
     // Without a fingerprint.
     let p = encode_private(X, "m/84'/1'/0'", &[]);
-    let want = s_key(0, NO_FP, "m/84h/1h/0h", true);
+    let want = s_key(THE_KEY, NO_FP, "m/84h/1h/0h", true);
     refused(&mk(&p), std::slice::from_ref(&want));
     refused_json(&p, &want);
     // A fingerprint of 00000000 is not known (Amendment 5, D4).
@@ -316,10 +318,10 @@ fn r8d_3() {
 fn r8d_4() {
     let t = t();
     let o = mk(&encode(&t, "m/84'/0'/0'", &[]));
-    refused(&o, &[s_key(0, FP, "m/84h/0h/0h", false)]);
+    refused(&o, &[s_key(THE_KEY, FP, "m/84h/0h/0h", false)]);
     // Without a fingerprint.
     let p = encode_private(&t, "m/84'/0'/0'", &[]);
-    let want = s_key(0, NO_FP, "m/84h/0h/0h", false);
+    let want = s_key(THE_KEY, NO_FP, "m/84h/0h/0h", false);
     refused(&mk(&p), std::slice::from_ref(&want));
     refused_json(&p, &want);
     let o = mk(&encode(&t, "m/84'/0'/0'", &[ACCEPT]));
@@ -356,7 +358,10 @@ fn r8d_8() {
     let v: serde_json::Value = serde_json::from_str(&o.stdout).unwrap();
     assert_eq!(v["error"]["kind"], "Refused");
     assert_eq!(v["error"]["exit_code"], 8);
-    assert_eq!(v["error"]["message"], s_key(0, FP, "m/84h/0h/0h", false));
+    assert_eq!(
+        v["error"]["message"],
+        s_key(THE_KEY, FP, "m/84h/0h/0h", false)
+    );
     assert_eq!(o.stderr, "");
 
     // With the flag, stdout is the object of today and S-OK goes to stderr.
@@ -389,7 +394,7 @@ fn r8d_10() {
     assert_eq!(
         lines_of(&o.stderr)[0],
         "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: the \
-         mk1 card's path m/84h/1h/0h is a test-network path; the output is for mainnet. A signer \
+         path m/84h/1h/0h of the mk1 card is a test-network path; the output is for mainnet. A signer \
          or recovery tool that looks only at mainnet paths will not find coins sent here."
     );
 }
@@ -440,9 +445,14 @@ fn netrule_batch_mints_nothing() {
     refused(
         &o,
         &[
-            s_key(1, FP, "m/48h/1h/0h/2h", true),
             s_key(
-                2,
+                "key 2 of 3 (fingerprint 73c5da0a)",
+                FP,
+                "m/48h/1h/0h/2h",
+                true,
+            ),
+            s_key(
+                "key 3 of 3 (fingerprint deadbeef)",
                 "the key with fingerprint deadbeef",
                 "m/48h/0h/0h/2h",
                 false,
@@ -464,9 +474,14 @@ fn netrule_batch_mints_nothing() {
         v["error"]["message"],
         format!(
             "{}\n{}",
-            s_key(1, FP, "m/48h/1h/0h/2h", true),
             s_key(
-                2,
+                "key 2 of 3 (fingerprint 73c5da0a)",
+                FP,
+                "m/48h/1h/0h/2h",
+                true
+            ),
+            s_key(
+                "key 3 of 3 (fingerprint deadbeef)",
                 "the key with fingerprint deadbeef",
                 "m/48h/0h/0h/2h",
                 false
@@ -480,8 +495,16 @@ fn netrule_batch_mints_nothing() {
     let o = mk(&a);
     assert_eq!(o.code, Some(0), "{}", o.stderr);
     assert_eq!(o.stderr.matches("coin type").count(), 2, "{}", o.stderr);
-    assert!(o.stderr.contains("key @1's path"), "{}", o.stderr);
-    assert!(o.stderr.contains("key @2's path"), "{}", o.stderr);
+    assert!(
+        o.stderr.contains("of key 2 of 3 (fingerprint 73c5da0a) is"),
+        "{}",
+        o.stderr
+    );
+    assert!(
+        o.stderr.contains("of key 3 of 3 (fingerprint deadbeef) is"),
+        "{}",
+        o.stderr
+    );
 }
 
 /// An xpub and a tpub, each at its own coin type, are still minted.

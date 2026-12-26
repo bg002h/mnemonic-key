@@ -68,13 +68,14 @@ fn unknown_flag_exits_64() {
 }
 
 /// Exit-code spec R11: the root `--help` ends with the constellation legend,
-/// word for word (clap may wrap it; compare with whitespace collapsed).
+/// less the refusal of a secret, which mk has not (clap may wrap it; compare with
+/// whitespace collapsed).
 #[test]
 fn root_help_ends_with_the_exit_status_legend() {
     const LEGEND: &str = "Exit status: 0 = done, every check passed. 64 = bad command line, \
 nothing ran. 101 = internal error. 130 = stopped by the operator. Other codes from 128 up = killed \
 by a signal. Otherwise the sum (1 to 63) of: 1 a check said no; 2 an input is invalid; 4 verify the \
-result before trusting it; 8 refused (network mismatch, secret on the command line, unsafe output); \
+result before trusting it; 8 refused (network mismatch, unsafe output); \
 16 a correction was applied; 32 a file, device or helper failed.";
     let out = Command::cargo_bin("mk")
         .unwrap()

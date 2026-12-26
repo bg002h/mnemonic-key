@@ -6,12 +6,13 @@
 //! this check. The key's class is its version: xpub = mainnet, tpub = test
 //! network. A disagreement is the *soft* mismatch: refused (8) unless
 //! `--accept-coin-type-mismatch`, which adds one warning per key and changes
-//! nothing else. Derive only warns, as it reports child keys.
+//! nothing else. A verb that reads a card without making addresses only warns.
 
 use bitcoin::NetworkKind;
 use bitcoin::bip32::{ChildNumber, DerivationPath, Fingerprint, Xpub};
 
 use crate::cmd::fmt_fingerprint;
+use crate::cmd::path_mark::h_path;
 use crate::error::{CliError, Result};
 
 /// The purposes whose second step is a SLIP-44 coin type.
@@ -20,27 +21,41 @@ const PURPOSES: [u32; 8] = [44, 48, 49, 84, 86, 87, 352, 270028];
 /// The key being checked, as the message names it.
 #[derive(Clone, Copy)]
 pub(crate) enum Who {
-    /// `mk encode`: `key @<i>`, in input order.
-    Key(usize),
+    /// `mk encode`: key `n` of `of`, counted from 1 in input order. Not `@<i>`:
+    /// that is a place in a wallet's policy, and a key file has its own order.
+    Key { n: usize, of: usize },
     /// `mk address`: `the mk1 card`.
     Card,
 }
 
 impl Who {
-    fn name(self) -> String {
+    /// `the key`, or in a batch `key 2 of 3`.
+    pub(crate) fn name(self) -> String {
         match self {
-            Who::Key(i) => format!("key @{i}"),
+            Who::Key { of: 1, .. } => "the key".to_string(),
+            Who::Key { n, of } => format!("key {n} of {of}"),
             Who::Card => "the mk1 card".to_string(),
+        }
+    }
+
+    /// The same, with the fingerprint beside the number of a key in a batch.
+    fn found_by(self, fp: Option<Fingerprint>) -> String {
+        match (self, fp) {
+            (Who::Key { of: 2.., .. }, Some(fp)) => {
+                format!("{} (fingerprint {})", self.name(), fmt_fingerprint(&fp))
+            }
+            _ => self.name(),
         }
     }
 }
 
-/// The path's coin type, `0` or `1`, if it has one.
-fn coin_type(path: &DerivationPath) -> Option<u32> {
+/// The number of the second step, whichever it is, when the path has a coin type
+/// there by the rule of its purpose.
+fn coin_step(path: &DerivationPath) -> Option<u32> {
     let mut steps = path.into_iter();
     match (steps.next()?, steps.next()?) {
         (ChildNumber::Hardened { index: purpose }, ChildNumber::Hardened { index: coin })
-            if PURPOSES.contains(purpose) && *coin <= 1 =>
+            if PURPOSES.contains(purpose) =>
         {
             Some(*coin)
         }
@@ -48,16 +63,9 @@ fn coin_type(path: &DerivationPath) -> Option<u32> {
     }
 }
 
-/// `m/84h/1h/0h`.
-fn h_path(path: &DerivationPath) -> String {
-    let mut out = String::from("m");
-    for step in path {
-        match step {
-            ChildNumber::Normal { index } => out.push_str(&format!("/{index}")),
-            ChildNumber::Hardened { index } => out.push_str(&format!("/{index}h")),
-        }
-    }
-    out
+/// The path's coin type, `0` or `1`, if it has one.
+fn coin_type(path: &DerivationPath) -> Option<u32> {
+    coin_step(path).filter(|coin| *coin <= 1)
 }
 
 fn class(coin: u32) -> &'static str {
@@ -86,14 +94,43 @@ fn mismatch(path: &DerivationPath, xpub: &Xpub) -> Option<(u32, u32, &'static st
     Some((c, c2, pfx))
 }
 
-/// Derivation is descriptive. Preserve the output and warn about the parent.
-pub(crate) fn warn_derive(path: &DerivationPath, xpub: &Xpub) {
-    if let Some((coin, key, prefix)) = mismatch(path, xpub) {
+/// What a verb says of a card that it reads and does not turn into addresses:
+/// a coin type that is not the key's, and all of [`warn_origin`].
+pub(crate) fn warn_card(card: &mk_codec::KeyCard) {
+    if let Some((coin, key, prefix)) = mismatch(&card.origin_path, &card.xpub) {
         eprintln!(
             "warning: network mismatch (coin type): the mk1 card's path {} is a {} path (coin type {coin}h), but the mk1 card is a {} key ({prefix}). mk encode refuses this key with this path.",
-            h_path(path),
+            h_path(&card.origin_path),
             class(coin),
             class(key)
+        );
+    }
+    warn_origin(
+        Who::Card,
+        card.origin_fingerprint,
+        &card.origin_path,
+        &card.xpub,
+    );
+}
+
+/// What is odd of an origin and never refused: the fingerprint 00000000 at depth
+/// 2 and more (at depth 0 it marks a fixed key, at depth 1 it is the parent's),
+/// and a coin type of neither network.
+pub(crate) fn warn_origin(who: Who, fp: Option<Fingerprint>, path: &DerivationPath, xpub: &Xpub) {
+    if fp.is_some_and(|f| f.to_bytes() == [0; 4]) && xpub.depth >= 2 {
+        eprintln!(
+            "warning: {} has the origin fingerprint 00000000, which stands for \"not known\". A \
+             signer finds its key by the master fingerprint and will not find this one. If the \
+             wallet shows the fingerprint, make the card with that one.",
+            who.name()
+        );
+    }
+    if let Some(coin) = coin_step(path).filter(|coin| *coin > 1) {
+        eprintln!(
+            "warning: the path {} of {} has coin type {coin}h, which is neither mainnet's (0h) nor \
+             that of the test networks (1h). Check it against the path the wallet shows.",
+            h_path(path),
+            who.name()
         );
     }
 }
@@ -108,48 +145,48 @@ fn texts(
     network: Option<&str>,
 ) -> Option<(String, String)> {
     let (c, c2, pfx) = mismatch(path, xpub)?;
-    let (who_name, path) = (who.name(), h_path(path));
+    // Amendment 5, D4: 00000000 counts as not known.
+    let fp = fp.filter(|f| f.to_bytes() != [0; 4]);
+    let (of, path) = (who.found_by(fp), h_path(path));
     let (path_class, key_class) = (class(c), class(c2));
     let net = network.unwrap_or_else(|| output_net(c2));
     // Amendment 3, C1: the key is typed (`mk encode`) or comes from one mk1
     // card (`mk address`).
-    let (again, remake_same, remake_new) = match who {
-        Who::Key(_) => (
-            "rerun with the key and the path it shows, without the flag",
-            ", and rerun with that key",
-            "rerun with that key and that path",
+    let (its, again, with_it) = match who {
+        Who::Key { .. } => (
+            "the key",
+            "rerun with the key and the path it shows",
+            "rerun with that key and its path",
         ),
         Who::Card => (
+            "its key",
             "make the mk1 card again with the key and the path it shows",
-            ", and make the mk1 card again from that key",
-            "make the mk1 card again from that key, with that path",
+            "make the mk1 card again from that key and its path",
         ),
     };
-    // The fingerprint, not `@<i>`, finds the key: a wallet numbers by slot.
-    // Amendment 5, D4: 00000000 counts as not known.
-    let key = fp.filter(|f| f.to_bytes() != [0; 4]).map_or_else(
+    let look_up = fp.map_or_else(
         || "this key".to_string(),
         |f| format!("the key with fingerprint {}", fmt_fingerprint(&f)),
     );
     let path_net = output_net(c);
     let pfx2 = if c == 0 { "an xpub" } else { "a tpub" };
     let refusal = format!(
-        "network mismatch (coin type): {who_name}'s path {path} is a {path_class} path (coin \
-         type {c}h), but {who_name} is a {key_class} key ({pfx}). Nothing was written. If this \
-         wallet already exists, first look up the path of {key} in the wallet's own software. \
-         If it shows another path, {again}. If it shows {path} and the wallet is on {net}, change \
-         neither key nor path (another path is another wallet): add \
-         --accept-coin-type-mismatch; the output is then for {net} and this warning is printed \
-         every time. If the wallet, old or new, is for {path_net}, export the key again at \
-         {path} with its signer set to {path_net} ({pfx2}){remake_same}. For a new wallet on \
-         {net}, export the key again from its signer at the {key_class} path (coin type {c2}h), \
-         and {remake_new}."
+        "network mismatch (coin type): the path {path} of {of} is a {path_class} path (coin type \
+         {c}h), but {its} is a {key_class} key ({pfx}). Nothing was written. If the key belongs to \
+         a wallet that exists, look up the path of {look_up} in the wallet's own software. If it \
+         shows another path, {again}. If it shows {path} and the wallet is on {net}, change \
+         neither key nor path (another path is another wallet): add --accept-coin-type-mismatch; \
+         the output is then for {net} and a warning is printed every time. If it shows {path} and \
+         the wallet is on {path_net}, export the key again at {path} with its signer set to \
+         {path_net} ({pfx2}), and {with_it}. For a new wallet, export the key from its signer, on \
+         {net} at a path with coin type {c2}h or on {path_net} at one with coin type {c}h, and \
+         {with_it}."
     );
     let looks_at = class(c2);
     let accepted = format!(
-        "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: \
-         {who_name}'s path {path} is a {path_class} path; the output is for {net}. A signer or \
-         recovery tool that looks only at {looks_at} paths will not find coins sent here."
+        "warning: network mismatch (coin type) accepted with --accept-coin-type-mismatch: the path \
+         {path} of {of} is a {path_class} path; the output is for {net}. A signer or recovery tool \
+         that looks only at {looks_at} paths will not find coins sent here."
     );
     Some((refusal, accepted))
 }
@@ -159,31 +196,32 @@ fn texts(
 ///
 /// Refused: one `error:` line per mismatched key; with `json`, the lines are
 /// the envelope's message. Accepted: one warning per mismatched key on stderr.
+/// What [`warn_origin`] has to say of a key comes after, when none is refused.
 pub(crate) fn check<'a>(
     keys: impl IntoIterator<Item = (Who, Option<Fingerprint>, &'a DerivationPath, &'a Xpub)>,
     network: Option<&str>,
     accept: bool,
     json: bool,
 ) -> Result<()> {
-    let found: Vec<(String, String)> = keys
-        .into_iter()
-        .filter_map(|(who, fp, path, xpub)| texts(who, fp, path, xpub, network))
+    let keys: Vec<_> = keys.into_iter().collect();
+    let mut found: Vec<(String, String)> = keys
+        .iter()
+        .filter_map(|(who, fp, path, xpub)| texts(*who, *fp, path, xpub, network))
         .collect();
     if accept {
-        for (_, accepted) in &found {
+        for (_, accepted) in found.drain(..) {
             eprintln!("{accepted}");
         }
-        return Ok(());
     }
     let mut lines: Vec<String> = found.into_iter().map(|(refusal, _)| refusal).collect();
-    if json {
-        if lines.is_empty() {
-            return Ok(());
-        }
+    if json && !lines.is_empty() {
         return Err(CliError::Refused(lines.join("\n")));
     }
     // The last line is the error `main` prints; the others go out before it.
     let Some(last) = lines.pop() else {
+        for (who, fp, path, xpub) in keys {
+            warn_origin(who, fp, path, xpub);
+        }
         return Ok(());
     };
     for line in lines {

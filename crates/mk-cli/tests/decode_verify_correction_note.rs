@@ -102,20 +102,20 @@ fn decode_damaged_input_warns_with_per_chunk_counts_same_card() {
     );
     let d_stderr = String::from_utf8_lossy(&d.stderr).to_string();
     assert!(
-        d_stderr.contains("chunk 0: 2 correction(s)"),
+        d_stderr.contains("2 in string 1 of the card"),
         "stderr must name chunk 0's count; stderr={d_stderr:?}"
     );
     assert!(
-        d_stderr.contains("chunk 1: 1 correction(s)"),
+        d_stderr.contains("1 in string 2 of the card"),
         "stderr must name chunk 1's count; stderr={d_stderr:?}"
     );
     assert!(
-        d_stderr.contains("max 4 per chunk"),
+        d_stderr.contains("at most 4 in one string"),
         "stderr must name the t=4 ceiling so budget consumption is legible; stderr={d_stderr:?}"
     );
     assert!(
-        d_stderr.contains("mk repair"),
-        "stderr must point at `mk repair` for the per-position detail; stderr={d_stderr:?}"
+        d_stderr.contains("`mnemonic repair`"),
+        "stderr must point at `mnemonic repair` for the per-position detail; stderr={d_stderr:?}"
     );
 
     let c = run("decode", &[], &clean);
@@ -129,7 +129,7 @@ fn decode_damaged_input_warns_with_per_chunk_counts_same_card() {
 
     let c_stderr = String::from_utf8_lossy(&c.stderr).to_string();
     assert!(
-        !c_stderr.contains("BCH error-correction repaired"),
+        !c_stderr.contains("wrong characters"),
         "undamaged input must stay silent; stderr={c_stderr:?}"
     );
 }
@@ -145,19 +145,25 @@ fn verify_damaged_input_warns_with_per_chunk_counts_exit_16() {
 
     let d_stderr = String::from_utf8_lossy(&d.stderr).to_string();
     assert!(
-        d_stderr.contains("chunk 0: 2 correction(s)"),
+        d_stderr.contains("2 in string 1 of the card"),
         "stderr={d_stderr:?}"
     );
     assert!(
-        d_stderr.contains("chunk 1: 1 correction(s)"),
+        d_stderr.contains("1 in string 2 of the card"),
         "stderr={d_stderr:?}"
     );
-    assert!(d_stderr.contains("max 4 per chunk"), "stderr={d_stderr:?}");
-    assert!(d_stderr.contains("mk repair"), "stderr={d_stderr:?}");
+    assert!(
+        d_stderr.contains("at most 4 in one string"),
+        "stderr={d_stderr:?}"
+    );
+    assert!(
+        d_stderr.contains("`mnemonic repair`"),
+        "stderr={d_stderr:?}"
+    );
 
     let c_stderr = String::from_utf8_lossy(&c.stderr).to_string();
     assert!(
-        !c_stderr.contains("BCH error-correction repaired"),
+        !c_stderr.contains("wrong characters"),
         "clean input must stay silent; stderr={c_stderr:?}"
     );
 
@@ -167,11 +173,11 @@ fn verify_damaged_input_warns_with_per_chunk_counts_exit_16() {
     // "cleanly" for a corrected card; the rest of the line is the same.
     assert_eq!(
         c_stdout,
-        "OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)\n"
+        "OK: mk1 string(s) decode cleanly. Nothing was given to compare the card with\n"
     );
     assert_eq!(
         d_stdout,
-        "OK: mk1 string(s) decode after BCH correction (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)\n"
+        "OK: mk1 string(s) decode after BCH correction. Nothing was given to compare the card with\n"
     );
 }
 
@@ -260,14 +266,17 @@ fn reversed_chunks_report_header_index() {
     chunks.reverse();
     for verb in ["decode", "verify", "repair"] {
         let out = run(verb, &[], &chunks);
-        let report = if verb == "repair" {
-            out.stdout
+        // `repair` keeps the index of its report, from 0.
+        let (report, first, second) = if verb == "repair" {
+            let of = ("chunk 0: 2 correction", "chunk 1: 1 correction");
+            (out.stdout, of.0, of.1)
         } else {
-            out.stderr
+            let of = ("2 in string 1 of the card", "1 in string 2 of the card");
+            (out.stderr, of.0, of.1)
         };
         let text = String::from_utf8(report).unwrap();
-        assert!(text.contains("chunk 0: 2 correction"), "{text}");
-        assert!(text.contains("chunk 1: 1 correction"), "{text}");
+        assert!(text.contains(first), "{text}");
+        assert!(text.contains(second), "{text}");
     }
 }
 

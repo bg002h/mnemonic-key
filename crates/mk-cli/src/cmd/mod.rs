@@ -21,42 +21,211 @@ use bitcoin::bip32::{DerivationPath, Fingerprint, Xpub};
 
 use crate::error::{CliError, Result};
 
+/// `s` without a leading `0x`, which every hex flag takes.
+pub fn strip_0x(s: &str) -> &str {
+    s.strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s)
+}
+
+/// Four bytes given as 8 hex characters, `0x` optional. The refusals show no
+/// character of the value: what is typed in the wrong place may be a secret.
+fn parse_hex_4(flag: &str, s: &str) -> Result<[u8; 4]> {
+    let bytes = hex::decode(strip_0x(s)).map_err(|_| {
+        CliError::Invalid(format!(
+            "{flag}: invalid hex (not echoed); give 8 hex characters"
+        ))
+    })?;
+    let n = bytes.len();
+    bytes.try_into().map_err(|_| {
+        CliError::Invalid(format!(
+            "{flag}: expected 4 bytes (8 hex chars), got {n} bytes"
+        ))
+    })
+}
+
 /// Parse a `--tie` value: 8 hex chars.
 pub fn parse_tie_hex(s: &str) -> Result<[u8; 4]> {
-    let bytes = hex::decode(s)
-        .map_err(|e| CliError::Invalid(format!("--tie: invalid hex (not echoed): {e}")))?;
-    if bytes.len() != 4 {
-        return Err(CliError::Invalid(format!(
-            "--tie: expected 4 bytes (8 hex chars), got {} bytes",
-            bytes.len()
-        )));
-    }
-    Ok([bytes[0], bytes[1], bytes[2], bytes[3]])
+    parse_hex_4("--tie", s)
 }
 
 /// Parse `--origin-fingerprint` 8-hex-chars → `Fingerprint`.
 pub fn parse_fingerprint(s: &str) -> Result<Fingerprint> {
-    let bytes = hex::decode(s).map_err(|e| {
-        CliError::Invalid(format!(
-            "--origin-fingerprint: invalid hex (not echoed): {e}"
-        ))
-    })?;
-    if bytes.len() != 4 {
-        return Err(CliError::Invalid(format!(
-            "--origin-fingerprint: expected 4 bytes (8 hex chars), got {} bytes",
-            bytes.len()
-        )));
-    }
-    Ok(Fingerprint::from([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    parse_hex_4("--origin-fingerprint", s).map(Fingerprint::from)
 }
 
 /// Parse `--origin-path` (e.g., `m/48'/0'/0'/2'`) → `DerivationPath`.
 pub fn parse_derivation_path(s: &str) -> Result<DerivationPath> {
-    DerivationPath::from_str(s).map_err(|e| {
-        CliError::Invalid(format!(
-            "--origin-path: invalid derivation path (not echoed): {e}"
-        ))
+    DerivationPath::from_str(s).map_err(|_| {
+        CliError::Invalid(
+            "--origin-path: invalid derivation path (not echoed); write it as m/84h/0h/0h".into(),
+        )
     })
+}
+
+/// The string-layer header of one mk1 string, read as `mk_codec::decode` reads
+/// it: checksum, header, and the bits left over.
+fn mk1_header(s: &str) -> mk_codec::Result<mk_codec::string_layer::StringLayerHeader> {
+    use mk_codec::string_layer::{StringLayerHeader, bch, decode_string};
+    let decoded = decode_string(s)?;
+    let (header, consumed) = StringLayerHeader::from_5bit_symbols(decoded.data())?;
+    bch::five_bit_to_bytes(&decoded.data()[consumed..])
+        .ok_or(mk_codec::Error::MalformedPayloadPadding)?;
+    Ok(header)
+}
+
+/// Decode the strings of one card. A refusal names the string that is at fault
+/// and says when a string is missing, stands there twice or is of another card.
+pub fn decode_card(strings: &[String]) -> Result<mk_codec::KeyCard> {
+    let refs: Vec<&str> = strings.iter().map(String::as_str).collect();
+    mk_codec::decode(&refs).map_err(|e| match why_unread(strings, &e) {
+        Some(message) => CliError::Unread {
+            kind: e.name(),
+            message,
+            note: codec_note(&e),
+        },
+        None => CliError::Codec(e),
+    })
+}
+
+/// `string 3 of 4, in the order given: `, or nothing for one string alone.
+pub fn string_n_of(i: usize, n: usize) -> String {
+    if n < 2 {
+        String::new()
+    } else {
+        format!("string {} of {n}, in the order given: ", i + 1)
+    }
+}
+
+/// `string 2` or `strings 1, 2 and 3`.
+fn numbered(numbers: &[usize]) -> String {
+    let text: Vec<String> = numbers.iter().map(usize::to_string).collect();
+    match text.as_slice() {
+        [one] => format!("string {one}"),
+        [first @ .., last] => format!("strings {} and {last}", first.join(", ")),
+        [] => String::new(),
+    }
+}
+
+/// What `e` means for the strings that were given, or `None` when the codec's
+/// own sentence says it.
+fn why_unread(strings: &[String], e: &mk_codec::Error) -> Option<String> {
+    use mk_codec::string_layer::StringLayerHeader::Chunked;
+    let read: Vec<_> = strings.iter().map(|s| mk1_header(s)).collect();
+    let own = codec_message(e);
+    let at_fault = |r: &mk_codec::Result<_>| r.as_ref().is_err_and(|o| codec_message(o) == own);
+    if let Some(i) = read.iter().position(at_fault) {
+        // A card of another version: each string says the same, and none is wrong.
+        let number = if read.iter().all(at_fault) {
+            String::new()
+        } else {
+            string_n_of(i, read.len())
+        };
+        return Some(format!("{number}{own}"));
+    }
+
+    /// A string: its place in the order given, and its index on the card.
+    type Place = (usize, u8);
+    // Each chunk-set id with its total and its strings.
+    let mut cards: Vec<(u32, u8, Vec<Place>)> = Vec::new();
+    for (i, header) in read.iter().enumerate() {
+        let Ok(Chunked {
+            chunk_set_id,
+            total_chunks,
+            chunk_index,
+            ..
+        }) = header
+        else {
+            return None;
+        };
+        match cards.iter_mut().find(|(id, ..)| id == chunk_set_id) {
+            Some((_, total, of)) if total == total_chunks => of.push((i, *chunk_index)),
+            Some(_) => return None,
+            None => cards.push((*chunk_set_id, *total_chunks, vec![(i, *chunk_index)])),
+        }
+    }
+    let [(_, total, of)] = cards.as_slice() else {
+        const LISTED: usize = 4;
+        let mut list: Vec<String> = cards
+            .iter()
+            .take(LISTED)
+            .map(|(id, _, of)| {
+                let places: Vec<usize> = of.iter().map(|(i, _)| i + 1).collect();
+                format!("card {id:05x} has {}", numbered(&places))
+            })
+            .collect();
+        if cards.len() > LISTED {
+            list.push(format!("and {} more", cards.len() - LISTED));
+        }
+        return Some(format!(
+            "these are strings of {} cards, and mk reads one card at a time. Counted in the \
+             order given, {}. Give the strings of one card.",
+            cards.len(),
+            list.join(", "),
+        ));
+    };
+    if !matches!(e, mk_codec::Error::ChunkedHeaderMalformed(_)) {
+        return None;
+    }
+    let times = |index: u8| of.iter().filter(|(_, at)| *at == index).count();
+    let which = |keep: fn(usize) -> bool| -> Vec<usize> {
+        (0..*total)
+            .filter(|index| keep(times(*index)))
+            .map(|index| index as usize + 1)
+            .collect()
+    };
+    let (missing, twice) = (which(|n| n == 0), which(|n| n > 1));
+    let was = |numbers: &[usize]| if numbers.len() == 1 { "was" } else { "were" };
+    let given_twice = format!("{} {} given twice", numbered(&twice), was(&twice));
+    let card = format!("this card has {total} strings, and");
+    match (missing.is_empty(), twice.is_empty()) {
+        (true, true) => None, // the content is at fault, e.g. an empty string
+        (true, false) => Some(format!("{card} {given_twice}")),
+        (false, _) => {
+            let what = if missing.len() == 1 {
+                "a string is"
+            } else {
+                "strings are"
+            };
+            let more = if twice.is_empty() {
+                String::new()
+            } else {
+                format!("; {given_twice}")
+            };
+            Some(format!(
+                "{what} missing: {card} {} {} not given{more}",
+                numbered(&missing),
+                was(&missing),
+            ))
+        }
+    }
+}
+
+/// The line that goes with a refusal by the version rule ([`CliError::note`]).
+pub fn codec_note(e: &mk_codec::Error) -> Option<&'static str> {
+    match e {
+        mk_codec::Error::UnsupportedVersion(0) => Some(
+            "note: this card is good. It was made by an mk before 0.24.0, and mk 0.23.0 reads it.",
+        ),
+        mk_codec::Error::ReservedBitsSet => {
+            Some("note: the card may come from a newer mk than this one.")
+        }
+        _ => None,
+    }
+}
+
+/// The codec's sentence as `mk` prints it.
+pub fn codec_message(e: &mk_codec::Error) -> String {
+    match e {
+        // MKE-W4: the codec's HRP error carries the text before the last `1` (a
+        // whole phrase, when it has none); it is not echoed.
+        mk_codec::Error::InvalidHrp(_) => {
+            "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
+        }
+        // The blanks and hyphens of a grouped string were taken out before.
+        mk_codec::Error::InvalidChar { .. } => format!("{e} without the blanks"),
+        e => e.to_string(),
+    }
 }
 
 /// The 20-bit chunk-set id of `s`, or `None` when `s` is a complete
@@ -110,37 +279,9 @@ fn declared_chunk_set_id(strings: &[String]) -> Option<u32> {
 ///
 /// `mk_codec::derive_chunk_set_id` fully qualified: `md_codec` exports a
 /// same-named function and this crate links both.
-///
-/// `canonical_payload_bytes`, not `encode_bytecode`: a decoded legacy card that
-/// fails the depth-0 and depth-1 key rules still has a canonical re-encode, and its
-/// chunk-set-id comparison must not silently vanish.
 fn derived_chunk_set_id(card: &mk_codec::KeyCard) -> Option<u32> {
     let bytecode = card.canonical_payload_bytes().ok()?;
     Some(mk_codec::derive_chunk_set_id(&bytecode))
-}
-
-/// Warn on stderr when a decoded card fails `KeyCard::validate` (T5), and
-/// return the exit bits: INVALID for such a card, else 0. The card is still
-/// read and printed as written (mk SPEC: cards minted before mk-codec 0.6.0
-/// stay readable), and the code says it is invalid (exit-code spec test 6,
-/// decision 8's print-and-report pattern).
-#[must_use = "the verb's exit code must carry INVALID for an invalid card"]
-pub fn warn_if_invalid(card: &mk_codec::KeyCard) -> u8 {
-    if let Some(w) = invalid_card_warning(card) {
-        eprintln!("{w}");
-        crate::exit::INVALID
-    } else {
-        crate::exit::OK
-    }
-}
-
-/// The T5 warning for a card that fails `KeyCard::validate`, or `None`.
-pub fn invalid_card_warning(card: &mk_codec::KeyCard) -> Option<String> {
-    card.validate().err().map(|e| {
-        format!(
-            "warning: this card is invalid ({e}); it is read as written, mk verify reports it invalid, and mk encode refuses to mint it"
-        )
-    })
 }
 
 /// Compare the declared vs. content-derived `chunk_set_id` for a decoded
@@ -257,14 +398,22 @@ pub fn warn_corrections_applied(counts: &[(usize, usize)]) {
     CORRECTION_USED.store(true, std::sync::atomic::Ordering::Relaxed);
     let breakdown = counts
         .iter()
-        .map(|(i, n)| format!("chunk {i}: {n} correction(s)"))
+        .map(|(i, n)| format!("{n} in string {} of the card", i + 1))
         .collect::<Vec<_>>()
         .join(", ");
     eprintln!(
-        "note: BCH error-correction repaired this card while decoding -- {breakdown}. The card \
-         is intact, but a plate consuming its correction budget (max {BCH_CORRECTION_CEILING} \
-         per chunk) is degrading; run `mk repair` for the per-position detail."
+        "note: wrong characters on this card were corrected: {breakdown}. The card is whole, but \
+         at most {BCH_CORRECTION_CEILING} in one string can be put right; `mnemonic repair` with \
+         the same strings shows which they were."
     );
+}
+
+/// The mended characters in `--json`: `string` is the number on the card, from 1.
+pub fn corrections_json(counts: &[(usize, usize)]) -> Vec<serde_json::Value> {
+    counts
+        .iter()
+        .map(|(i, n)| serde_json::json!({ "string": i + 1, "characters": n }))
+        .collect()
 }
 
 pub fn refuse_unread_md1_version(values: &[String]) -> Result<()> {
@@ -426,6 +575,16 @@ pub fn read_policies(from_md1: &[String], missing_key: fn(u8) -> String) -> Resu
         let s = crate::format::strip_display_separators(s);
         if !strings.iter().any(|t| t.eq_ignore_ascii_case(&s)) {
             strings.push(s);
+        }
+    }
+    for (i, s) in strings.iter().enumerate() {
+        if let Err(e) = md_codec::codex32::unwrap_string(s) {
+            let number = string_n_of(i, strings.len());
+            return Err(CliError::Unread {
+                kind: "MdCodec",
+                message: format!("md1 input rejected: {number}{e}"),
+                note: None,
+            });
         }
     }
     refuse_unread_md1_version(&strings)?;

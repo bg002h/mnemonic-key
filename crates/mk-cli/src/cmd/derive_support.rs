@@ -116,7 +116,7 @@ impl CliNetwork {
 pub enum AddressTypeInference {
     /// A recognized single-sig purpose at canonical account depth.
     Inferred(AddressType),
-    /// A multisig cosigner path (BIP-48 `48'` / BIP-87 `87'`) — not addressable single-key.
+    /// A multisig cosigner path (BIP-45 `45'` / BIP-48 `48'` / BIP-87 `87'`) — not addressable single-key.
     Multisig,
     /// Empty / non-hardened-purpose / non-standard / non-account-depth — cannot infer.
     Unknown,
@@ -124,7 +124,7 @@ pub enum AddressTypeInference {
 
 /// Map a card's `origin_path` to an address-type inference.
 ///
-/// Multisig (`48'`/`87'`) is detected at any depth. Single-sig purposes
+/// Multisig (`45'`/`48'`/`87'`) is detected at any depth. Single-sig purposes
 /// (`44'`/`49'`/`84'`/`86'`) infer ONLY at canonical account depth
 /// (`origin_path.len() == 3`) — keying off the purpose alone would emit garbage
 /// addresses for a leaf card (e.g. `m/84'/0'/0'/0/5`), since `mk address` derives
@@ -135,7 +135,7 @@ pub fn infer_address_type(origin_path: &DerivationPath) -> AddressTypeInference 
         Some(ChildNumber::Hardened { index }) => *index,
         _ => return AddressTypeInference::Unknown, // empty or non-hardened purpose
     };
-    if purpose == 48 || purpose == 87 {
+    if matches!(purpose, 45 | 48 | 87) {
         return AddressTypeInference::Multisig;
     }
     if comps.len() != 3 {
@@ -295,6 +295,7 @@ mod tests {
         // multisig at any depth
         assert_eq!(infer_address_type(&p("m/48'/0'/0'/2'")), Multisig);
         assert_eq!(infer_address_type(&p("m/87'/0'/0'")), Multisig);
+        assert_eq!(infer_address_type(&p("m/45'")), Multisig);
         // leaf / over-deep → NOT inferred (account-depth gate)
         assert_eq!(infer_address_type(&p("m/84'/0'/0'/0/5")), Unknown);
         // empty / non-standard

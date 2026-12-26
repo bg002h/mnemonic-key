@@ -229,7 +229,7 @@ fn an_error_names_the_position_or_the_flag_and_never_the_text() {
         (
             args(&["derive", K1, "--path", "m/zqhunter2"]),
             64,
-            "error: --path invalid derivation path (not echoed): invalid child number format\n".to_string(),
+            "error: --path invalid derivation path (not echoed); write it as m/0/5\n".to_string(),
         ),
         (
             args(&["decode", "--in", "zqhunter2.txt"]),

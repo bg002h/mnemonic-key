@@ -15,7 +15,7 @@ use serde_json::json;
 
 use crate::cmd::{
     chunk_set_id_comparison, fmt_fingerprint, fmt_ties, parse_derivation_path, parse_fingerprint,
-    parse_tie_hex, parse_xpub_normalized, read_policies, set_code_variant,
+    parse_tie_hex, parse_xpub_normalized, read_policies, set_code_variant, wallet_ties_json,
 };
 use crate::error::{CliError, Result};
 
@@ -46,23 +46,19 @@ pub struct EncodeArgs {
     #[arg(long, value_name = "FILE")]
     pub keys: Option<String>,
 
-    /// Read the key records from FILE (`-` for stdin) -- `mk encode`'s own
-    /// input material, so the same reader `--keys` uses. SPEC §6b. `--keys` is
-    /// retained and the two are mutually exclusive.
+    /// Read the key records from FILE (`-` for stdin). The same as `--keys`; give one of the two.
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
 
     /// Write the mk1 artifact to FILE, created 0600, instead of to stdout.
-    /// OVERWRITES an existing file (operator ruling, 2026-08-26); a failed write
+    /// OVERWRITES an existing file; a failed write
     /// leaves it unchanged. Refused when FILE is one of the inputs (`--in`,
     /// `--keys`, `--from-md1-set`); stdin read through `-` counts only when FILE names stdin's
     /// own stream (`/dev/stdin`, `/dev/fd/0`). Replacing an existing file prints
     /// `mk: replaced FILE` on stderr. `--out -` is stdout (with --json it is refused, exit 64);
-    /// a file named `-` is `./-`. With --json, FILE gets the mk1 strings and the JSON goes to stdout. SPEC §6b.
-    ///
-    /// NOTE: `mk vectors --out` and `mk gen-man --out` already exist on this
-    /// binary and mean a DIRECTORY. Both meanings are correct for their verbs
-    /// and P3 does not unify them; do not "tidy" them together.
+    /// a file named `-` is `./-`. With --json, FILE gets the mk1 strings and the JSON goes to stdout.
+    // `mk vectors --out` and `mk gen-man --out` mean a DIRECTORY. Both meanings
+    // are right for their verbs; do not unify them.
     #[arg(long = "out", value_name = "FILE")]
     pub out_file: Option<String>,
 
@@ -81,11 +77,10 @@ pub struct EncodeArgs {
     pub from_md1: Vec<String>,
 
     /// Repeatable. Read md1 strings from FILE -- what `md encode --out` writes
-    /// -- and name their wallets exactly as repeated `--from-md1` does. `-` reads stdin; a file named `-` is `./-`. SPEC §10.
+    /// -- and name their wallets exactly as repeated `--from-md1` does. `-` reads stdin; a file named `-` is `./-`.
     ///
     /// Every line that is not an md1 string is SKIPPED, so a file carrying
-    /// `md encode`'s `chunk-set-id:` header, blank lines or `#` comments works,
-    /// and so will one written after that header moves to stderr. Display
+    /// a `chunk-set-id:` header, blank lines or `#` comments works. Display
     /// separators are stripped, so a grouped file works too. A file containing
     /// no md1 string at all is refused.
     #[arg(long, value_name = "FILE")]
@@ -506,28 +501,33 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             fingerprint: fp,
             path,
             xpub,
+            wallet_ties: wallet_ties_json(&card),
             strings,
         });
     }
 
     // The network rule, after every other check and before the first output:
     // one mismatched key mints no card at all.
+    let who = |i: usize| crate::cmd::coin_type::Who::Key {
+        n: i + 1,
+        of: minted.len(),
+    };
     crate::cmd::coin_type::check(
-        minted.iter().enumerate().map(|(i, c)| {
-            (
-                crate::cmd::coin_type::Who::Key(i),
-                c.fingerprint,
-                &c.path,
-                &c.xpub,
-            )
-        }),
+        minted
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (who(i), c.fingerprint, &c.path, &c.xpub)),
         None,
         args.accept_coin_type_mismatch,
         args.json,
     )?;
     if args.path_exact {
         for (i, c) in minted.iter().enumerate() {
-            let of = key_source.map_or_else(String::new, |_| format!("key @{i}: "));
+            let of = if minted.len() > 1 {
+                format!("{}: ", who(i).name())
+            } else {
+                String::new()
+            };
             crate::cmd::path_mark::warn_taken(&c.path, &of);
         }
     }
@@ -564,6 +564,14 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // SPEC §6b: stdout is used when --out is not given; with --out the strings go to the file, and with --json the JSON also goes to stdout (T7).
     match &args.out_file {
         Some(path) => {
+            // `/dev/stdout` when stdout cannot be written: descriptor 1 is then
+            // the `/dev/null` that took its place (`out::read_only`), and the
+            // card would be lost with exit 0. `main` prints the error and adds 32.
+            if crate::stdio_contract::stdio_alias_of(std::path::Path::new(path)) == Some(1)
+                && crate::out::read_only()
+            {
+                return Ok(crate::exit::OK);
+            }
             let before = file_state(path);
             // D11: decided before the write, and only for a name that is not a
             // standard stream.
@@ -954,12 +962,11 @@ fn read_md1_set(path: &str, name: &str) -> Result<Vec<String>> {
 /// would emit a card under an id the caller did not ask for, and the caller's
 /// whole reason for pinning is that the exact value matters.
 fn parse_chunk_set_id(s: &str) -> Result<u32> {
-    let body = s
-        .strip_prefix("0x")
-        .or_else(|| s.strip_prefix("0X"))
-        .unwrap_or(s);
-    let v = u32::from_str_radix(body, 16)
-        .map_err(|e| CliError::Invalid(format!("--chunk-set-id: invalid hex (not echoed): {e}")))?;
+    let v = u32::from_str_radix(crate::cmd::strip_0x(s), 16).map_err(|_| {
+        CliError::Invalid(
+            "--chunk-set-id: invalid hex (not echoed); give at most 5 hex characters".into(),
+        )
+    })?;
     if v > MAX_CHUNK_SET_ID {
         return Err(CliError::Invalid(format!(
             "--chunk-set-id: the value (not echoed) exceeds the 20-bit field (max 0x{MAX_CHUNK_SET_ID:05x})"
@@ -974,19 +981,19 @@ fn parse_chunk_set_id(s: &str) -> Result<u32> {
 /// (the pin happens to equal what would have been derived anyway -- not a
 /// mismatch).
 ///
-/// Wording is frozen per the SPEC contract-5 draft: the drop-the-flag
-/// remedy, and the anti-transcription clause (W14 -- the operator produced
-/// a live transposition, `ef21f` for `ef12f`, in the wording walk itself).
+/// Every card that a bundle makes has the derived id, so a pin that differs is
+/// never one of those. The last sentence is there because a person copied
+/// `ef21f` for `ef12f` while this text was tried (W14).
 fn warn_pinned_chunk_set_id_mismatch(comparison: Option<(u32, u32)>) {
     if let Some((declared, derived)) = comparison {
         if declared != derived {
             eprintln!(
                 "warning: --chunk-set-id pins {declared:05x} in place of the content-derived \
-                 id {derived:05x}. Cards minted this way trip a mismatch warning in every \
-                 conforming decoder, forever. For test fixtures only — never engrave this on a \
-                 real plate. To mint a real plate, drop --chunk-set-id entirely and the id is \
-                 derived from the key data automatically. Do not re-type the derived value into \
-                 the flag: one mistyped character mints a mismatched plate."
+                 id {derived:05x}. mk warns of it each time it reads the card. This is for test \
+                 fixtures, not for a plate. For a plate, leave --chunk-set-id out: mk then \
+                 derives the id from the content, as mnemonic bundle does for its cards. Do not \
+                 type the derived id into the flag: one wrong character makes a card that mk \
+                 warns of."
             );
         }
     }
@@ -1024,6 +1031,7 @@ fn card_json(card: &MintedCard) -> serde_json::Value {
         "code_variant": variant,
         "origin_fingerprint": card.fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.path.to_string(),
+        "wallet_ties": card.wallet_ties,
     })
 }
 
@@ -1032,6 +1040,8 @@ pub struct MintedCard {
     pub fingerprint: Option<Fingerprint2>,
     pub path: DerivationPath2,
     pub xpub: Xpub2,
+    /// As `mk decode --json` gives them: empty when the card names no wallet.
+    pub wallet_ties: Vec<String>,
     pub strings: Vec<String>,
 }
 

@@ -8,10 +8,10 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, fmt_fingerprint, fmt_tie, fmt_ties,
-    parse_derivation_path, parse_fingerprint, parse_tie_hex, parse_xpub_normalized,
-    read_mk1_strings, read_policies, wallet_ties_json, warn_chunk_set_id_mismatch,
-    warn_corrections_applied,
+    chunk_set_id_comparison, correction_counts, corrections_json, decode_card, fmt_fingerprint,
+    fmt_tie, fmt_ties, parse_derivation_path, parse_fingerprint, parse_tie_hex,
+    parse_xpub_normalized, read_mk1_strings, read_policies, wallet_ties_json,
+    warn_chunk_set_id_mismatch, warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
 
@@ -75,21 +75,19 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
     }
     refuse_two_stdin_places(&args)?;
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
-    let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
-    let card = mk_codec::decode(&refs)?;
+    let card = decode_card(&strings)?;
     // SPEC R2 (contract 2) + contract 4: recompute-and-warn on stderr like
     // the other four read verbs, AND report the pair on `emit_ok`'s own
     // stdout verdict / `--json` envelope below (contract 4 -- BOTH modes).
     let csid = chunk_set_id_comparison(&strings, &card);
     warn_chunk_set_id_mismatch(csid);
     crate::cmd::path_mark::note_card(&card.origin_path);
+    crate::cmd::coin_type::warn_card(&card);
     // Diagnostics followup `mk-decode-silent-correction-reporting`: same
     // placement/pattern as the R2 warning above -- non-fatal, additive,
     // independently deletable (mutation gate: delete this one line).
     let corrections = correction_counts(&strings);
     warn_corrections_applied(&corrections);
-    // An invalid card exits 2 here, ahead of any expected-* comparison.
-    card.validate()?;
 
     // Parse origin_path once; both the xpub normalization check and the
     // content-match block below consume it (no double-parse).
@@ -164,14 +162,7 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
         eprintln!("note: the card names no wallet; only its key and path were compared");
     }
 
-    emit_ok(
-        &card,
-        &strings,
-        args.json,
-        csid,
-        !corrections.is_empty(),
-        membership,
-    )?;
+    emit_ok(&card, &strings, &args, csid, &corrections, membership)?;
     Ok(0)
 }
 
@@ -340,18 +331,20 @@ fn check_card_against_policies(
 fn emit_ok(
     card: &KeyCard,
     strings: &[String],
-    json_mode: bool,
+    args: &VerifyArgs,
     csid: Option<(u32, u32)>,
-    corrected: bool,
+    corrections: &[(usize, usize)],
     membership: Vec<serde_json::Value>,
 ) -> Result<()> {
-    if json_mode {
+    let corrected = !corrections.is_empty();
+    if args.json {
         let mut envelope = json!({
             "schema_version": 1,
             "ok": true,
             // Additive (R5 for JSON readers): the card was read after a BCH
             // correction, so the exit status has 16 set.
             "corrected": corrected,
+            "corrections": corrections_json(corrections),
             "chunks": strings.len(),
             "wallet_ties": wallet_ties_json(card),
         });
@@ -384,7 +377,7 @@ fn emit_ok(
             } else {
                 "cleanly"
             },
-            expected_match_suffix(card)
+            expected_match_suffix(card, args)
         );
         // Contract 4: text mode's OK verdict must carry the mismatch on
         // STDOUT too (not just the stderr R2 warning above) -- same frozen
@@ -401,9 +394,17 @@ fn emit_ok(
     Ok(())
 }
 
-/// What was compared. A card that names no wallet never reads "match".
-fn expected_match_suffix(card: &KeyCard) -> &'static str {
-    if card.wallet_ties.is_empty() {
+/// What was compared. A card that names no wallet never reads "match", nor does
+/// a run that was given nothing to compare.
+fn expected_match_suffix(card: &KeyCard, args: &VerifyArgs) -> &'static str {
+    let given = args.xpub.is_some()
+        || args.origin_fingerprint.is_some()
+        || args.origin_path.is_some()
+        || args.untied
+        || !(args.tie.is_empty() && args.from_md1.is_empty() && args.from_md1_set.is_empty());
+    if !given {
+        ". Nothing was given to compare the card with"
+    } else if card.wallet_ties.is_empty() {
         ". The card names no wallet; only the values you gave were compared with it"
     } else {
         " (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)"

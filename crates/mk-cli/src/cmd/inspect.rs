@@ -19,9 +19,9 @@ use mk_codec::KeyCard;
 use serde_json::json;
 
 use crate::cmd::{
-    chunk_set_id_comparison, classify_code_variant, correction_counts, fmt_fingerprint,
-    read_mk1_strings, wallet_ties_json, wallet_ties_text, warn_chunk_set_id_mismatch,
-    warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, classify_code_variant, correction_counts, corrections_json,
+    decode_card, fmt_fingerprint, read_mk1_strings, wallet_ties_json, wallet_ties_text,
+    warn_chunk_set_id_mismatch, warn_corrections_applied,
 };
 use crate::error::{CliError, Result};
 
@@ -45,17 +45,17 @@ pub struct InspectArgs {
 /// Run `mk inspect`.
 pub fn run(args: InspectArgs) -> Result<u8> {
     let strings = read_mk1_strings(&args.mk1_strings, args.in_file.as_deref())?;
-    let refs: Vec<&str> = strings.iter().map(|s| s.as_str()).collect();
-    let card = mk_codec::decode(&refs)?;
+    let card = decode_card(&strings)?;
     // SPEC R2 (contract 2): recompute-and-warn, chunked input only. Also
     // contract 3: the stamped id prints unconditionally in text mode below
     // (matched or not), so the warning's value has a cross-check surface.
     let csid = chunk_set_id_comparison(&strings, &card);
     warn_chunk_set_id_mismatch(csid);
     crate::cmd::path_mark::note_card(&card.origin_path);
+    crate::cmd::coin_type::warn_card(&card);
     // Exit-code spec R6: a correction this verb used sets REPAIRED (16).
-    warn_corrections_applied(&correction_counts(&strings));
-    let invalid = warn_if_invalid(&card);
+    let corrections = correction_counts(&strings);
+    warn_corrections_applied(&corrections);
     let declared_csid = csid.map(|(declared, _)| declared);
 
     let per_chunk_variants: Vec<&str> = strings.iter().map(|s| classify_code_variant(s)).collect();
@@ -64,7 +64,7 @@ pub fn run(args: InspectArgs) -> Result<u8> {
         // Contract 3: the unconditional stamped-id print is TEXT MODE
         // only; `--json` gains nothing this cycle (SPEC "Behavior
         // contracts" item 4).
-        emit_json(&card, &strings, &per_chunk_variants)?;
+        emit_json(&card, &strings, &per_chunk_variants, &corrections)?;
     } else {
         emit_text(&card, &strings, &per_chunk_variants, declared_csid);
     }
@@ -72,7 +72,7 @@ pub fn run(args: InspectArgs) -> Result<u8> {
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
     );
-    Ok(invalid)
+    Ok(0)
 }
 
 fn xpub_fingerprint_hex(card: &KeyCard) -> String {
@@ -113,7 +113,12 @@ fn emit_text(card: &KeyCard, strings: &[String], variants: &[&str], declared_csi
     }
 }
 
-fn emit_json(card: &KeyCard, strings: &[String], variants: &[&str]) -> Result<()> {
+fn emit_json(
+    card: &KeyCard,
+    strings: &[String],
+    variants: &[&str],
+    corrections: &[(usize, usize)],
+) -> Result<()> {
     let path_components = path_components_text(card);
     let envelope = json!({
         "schema_version": 1,
@@ -125,6 +130,8 @@ fn emit_json(card: &KeyCard, strings: &[String], variants: &[&str]) -> Result<()
         "wallet_ties": wallet_ties_json(card),
         "chunks": strings.len(),
         "chunk_variants": variants,
+        "corrected": !corrections.is_empty(),
+        "corrections": corrections_json(corrections),
     });
     let s = serde_json::to_string(&envelope)
         .map_err(|e| CliError::Internal(format!("json serialization: {e}")))?;

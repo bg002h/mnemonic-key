@@ -11,7 +11,7 @@ repo.
 ## Build and install
 
 ```sh
-cargo install --path crates/mk-cli   # from the workspace root
+cargo install --locked --path crates/mk-cli   # from the workspace root
 mk --help
 ```
 
@@ -48,6 +48,15 @@ object per policy, e.g. `{"wallet_tie":"7cb27ebf","result":"checked"}`.
 `key_only` means the key is the policy's and the card names no wallet. Neither
 proves that the holder can sign. A bare `--tie` creates no entry. The field is
 absent without a policy. Treat a missing result as unknown.
+
+## Wrong characters, and older plates
+
+`mk` puts right up to 4 wrong characters in each string and says so (exit status 16
+is added). With 5 or more, a string can rarely be read as another valid one; a hash
+over the whole card stands behind that. Compare what `mk` reads with the wallet.
+
+A plate made by an `mk` before 0.24.0 (its strings begin `mk1q`) is good, and `mk`
+0.23.0 reads it. Newer releases refuse it and say so.
 
 ## License
 

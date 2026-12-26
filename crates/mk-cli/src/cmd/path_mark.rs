@@ -24,8 +24,6 @@ fn hardened_steps(purpose: u32) -> Option<usize> {
 struct Lost {
     /// The path as read, in the `h` spelling.
     read: String,
-    /// The path probably meant.
-    meant: String,
     /// The first step without its mark, from 0, and its number.
     step: usize,
     index: u32,
@@ -64,45 +62,42 @@ fn lost(path: &DerivationPath) -> Option<Lost> {
                 ChildNumber::Hardened { .. } => None,
             })?;
     Some(Lost {
-        read: h_path(steps, 0),
-        meant: h_path(steps, hardened),
+        read: h_path(path),
         step,
         index,
     })
 }
 
-/// `m/84h/1h/0`: the spelling a shell leaves alone, the first `hardened` steps
-/// marked whether they are or not.
-fn h_path(steps: &[ChildNumber], hardened: usize) -> String {
+/// `m/84h/1h/0`: the spelling a shell leaves alone.
+pub(crate) fn h_path(path: &DerivationPath) -> String {
     let mut text = "m".to_string();
-    for (i, step) in steps.iter().enumerate() {
+    for step in path {
         text += &match step {
-            ChildNumber::Normal { index } if i >= hardened => format!("/{index}"),
-            ChildNumber::Normal { index } | ChildNumber::Hardened { index } => {
-                format!("/{index}h")
-            }
+            ChildNumber::Normal { index } => format!("/{index}"),
+            ChildNumber::Hardened { index } => format!("/{index}h"),
         };
     }
     text
 }
 
-/// Refuse a path with a mark lost, unless `--path-exact`.
+/// Refuse a path with a mark lost, unless `--path-exact`. The text proposes no
+/// path: marks put in by rule make another path when the wallet's own has a step
+/// without one, and a card at it has the key's depth and last step.
 pub(crate) fn check(path: &DerivationPath, exact: bool) -> Result<()> {
     let Some(lost) = lost(path).filter(|_| !exact) else {
         return Ok(());
     };
     Err(CliError::Invalid(format!(
-        "{what}, so nothing was made. A shell takes a ' away when the path is not in quotes. The \
-         path is probably {meant}: h means the same as ' and needs no quotes. If {read} is right \
-         as it stands, add --path-exact.",
+        "{what}, so nothing was made. A shell takes a ' away when the path is not in quotes. Look \
+         up the path of this key in the wallet's own software and type it with h, which means the \
+         same as ' and needs no quotes. If the wallet shows {read} as it stands, add --path-exact.",
         what = lost.what(),
-        meant = lost.meant,
         read = lost.read,
     )))
 }
 
 /// Say what `--path-exact` took. Call it only for a card that is being made.
-/// `of` names the key in a batch (`key @1: `) and is empty otherwise.
+/// `of` names the key in a batch (`key 2 of 3: `) and is empty otherwise.
 pub(crate) fn warn_taken(path: &DerivationPath, of: &str) {
     if let Some(lost) = lost(path) {
         eprintln!(

@@ -67,7 +67,7 @@ fn chunk_sets_group_by_set_id() {
 }
 
 /// An incomplete chunk set is refused, not named from the chunks that were
-/// there. "got 3" and not "got 1": the three were grouped.
+/// there. "3 were given" and not 1: the three were grouped.
 #[test]
 fn incomplete_chunk_set_is_refused() {
     let out = encode_with_md1(&KEYED_POLICY_A_CHUNKS[..3]);
@@ -75,7 +75,7 @@ fn incomplete_chunk_set_is_refused() {
     assert!(out.stdout.is_empty());
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(
-        stderr.contains("chunk set incomplete: got 3 chunks, expected 4"),
+        stderr.contains("a string is missing: this policy card has 4 strings, and 3 were given"),
         "{stderr}"
     );
 }

@@ -66,7 +66,7 @@ fn vectors_subcommand_no_path_dep() {
 
 /// `mk verify` with a wrong `--xpub` must exit 1 (NO) (ContentMismatch).
 #[test]
-fn verify_content_mismatch_exits_4() {
+fn verify_content_mismatch_exits_1() {
     // Build a real mk1 string from V1 first.
     let xpub = Xpub::from_str(V1_XPUB).unwrap();
     let fp = Fingerprint::from([0xaa, 0xbb, 0xcc, 0xdd]);
