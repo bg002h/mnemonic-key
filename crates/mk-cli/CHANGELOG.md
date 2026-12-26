@@ -13,7 +13,7 @@ Next release: 0.25.0
 
 **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
 
-**Fix (secret): the printed steps for taking a typed secret out of the shell history no longer run a script that rewrites the history.** They tell you to close every terminal and to take the line out in an editor; in fish, to delete the entry that you choose. They say what to do on macOS Terminal, for an alias of `history`, for a history file that is a link, and when the search finds nothing.
+**Fix (secret): the text about a secret in the shell history no longer runs a script that rewrites the history, and no longer promises that the secret is gone.** It says that the shell may have kept the command and the secret; that for a secret that guards real money the safe way is a new one, since copies can stay behind that nobody finds; one line for bash and zsh and one for fish, to take the command out (in fish the answer is the number typed twice with two dots, as in `1..1`); on macOS, to do the same in the files of Terminal; and that your editor, your shell or a backup can hold a copy.
 
 ### Changed
 
