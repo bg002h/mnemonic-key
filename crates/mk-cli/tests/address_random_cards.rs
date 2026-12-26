@@ -4,7 +4,7 @@
 //! with a reason; a card that names a wallet of several keys never gives an
 //! address. The keys come from a counter and hold nothing.
 //!
-//! `vectors/core-addresses.tsv` holds what Bitcoin Core v31 printed for the
+//! `vectors/core-addresses.tsv` holds what Bitcoin Core v31.1 printed for the
 //! first cards. To compare more cards with a running node, and to write that
 //! file again:
 //!
