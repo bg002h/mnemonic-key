@@ -12,6 +12,11 @@ const LEGACY_I8: [&str; 2] = [
     "mk1pp5g74pqpgqaatd7allqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8uw85a00snv0p5tec",
     "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
 ];
+/// `LEGACY_I8` without its tie: `mk address` refuses a card that names another wallet.
+const LEGACY_I8_UNTIED: [&str; 2] = [
+    "mk1ppfckwpqprlqqpp4sl8szqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqnehen8a7wuhwk92kdzg8hqmxfl4x67",
+    "mk1ppfckwpp5p3ftn58pvrs9xlumvkuu2xet8egzkcklqtesn3vu4hs0ez039f95pudt",
+];
 const SENTINEL_ZERO: [&str; 2] = [
     "mk1pp6cdmpqpcqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyykc9dvyxsdh234v",
     "mk1pp6cdmpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vdvxac7yrvsvm4xklw0jj",
@@ -76,7 +81,7 @@ fn kv_cli_inspect_warns_i8() {
 fn kv_cli_address_warns_i8() {
     warns(
         &["address", "--count", "1", "--address-type", "p2wpkh"],
-        LEGACY_I8,
+        LEGACY_I8_UNTIED,
         I8_DISPLAY,
     );
 }

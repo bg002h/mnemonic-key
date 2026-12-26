@@ -13,10 +13,10 @@ use bitcoin::bip32::Xpub;
 const X: &str = "xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V";
 const ADDR0: &str = "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu";
 
-/// `X` at `m/84'/1'/0'`, naming wallet deadbeef, fp 73c5da0a.
+/// `X` at `m/84'/1'/0'`, naming no wallet, fp 73c5da0a.
 const CARD_X_C1: [&str; 2] = [
-    "mk1ppuz7hpqpcqaatd7aaeutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8qd0svj490c8fc8gy",
-    "mk1ppuz7hpp0f30mtxzd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6n0st6760l6geeyfhrpqgp",
+    "mk1ppv9jupqp3eutks2zvzg3vs70mejhk622ws2kgdemj2cd8zwj2skzx2wq0qw70l4q99vdyh5x0z8v4yslsp8q7nzlkkvyfljwl0fpa4kcymy",
+    "mk1ppv9juppd65mvwcur9usdatwuqvq6z70r9nwrgk6xn6l8gy6ndskts9vp2daxd5krxfl0",
 ];
 
 const ACCEPT: &str = "--accept-coin-type-mismatch";
@@ -65,8 +65,7 @@ fn encode<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
         path,
         "--origin-fingerprint",
         "73c5da0a",
-        "--tie",
-        "deadbeef",
+        "--untied",
     ];
     a.extend_from_slice(extra);
     a
@@ -164,8 +163,7 @@ fn encode_private<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'
         "--origin-path",
         path,
         "--privacy-preserving",
-        "--tie",
-        "deadbeef",
+        "--untied",
     ];
     a.extend_from_slice(extra);
     a
@@ -181,8 +179,7 @@ fn encode_zero_fp<'a>(xpub: &'a str, path: &'a str, extra: &[&'a str]) -> Vec<&'
         path,
         "--origin-fingerprint",
         "00000000",
-        "--tie",
-        "deadbeef",
+        "--untied",
     ];
     a.extend_from_slice(extra);
     a

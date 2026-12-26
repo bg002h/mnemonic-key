@@ -71,50 +71,26 @@ impl Slip132Variant {
             ZpubMultisig | VpubMultisig => h(c.first(), 48) && h(c.get(3), 2),
         }
     }
-    /// Actionable remediation message when `path` does not match.
-    pub fn mismatch_help(self, path: &DerivationPath) -> String {
+    /// The refusal when `path` does not match. The prefix is only what a program wrote
+    /// before the key; the path is what a later restore uses, so the path is never to be
+    /// fitted to the prefix.
+    pub fn mismatch_help(self, path: &DerivationPath, xpub: &Xpub) -> String {
         use Slip132Variant::*;
-        let (expects, alt) = match self {
-            Ypub => (
-                "purpose 49' (e.g. m/49'/0'/0')",
-                "supply the zpub/xpub for a different script type",
-            ),
-            Upub => (
-                "purpose 49' (e.g. m/49'/1'/0')",
-                "supply the vpub/tpub for a different script type",
-            ),
-            Zpub => (
-                "purpose 84' (e.g. m/84'/0'/0')",
-                "supply the ypub for a 49' path, or xpub",
-            ),
-            Vpub => (
-                "purpose 84' (e.g. m/84'/1'/0')",
-                "supply the upub for a 49' path, or tpub",
-            ),
-            YpubMultisig => (
-                "m/48'/<coin>'/<account>'/1'",
-                "use a Zpub for a 2' path, or xpub",
-            ),
-            UpubMultisig => (
-                "m/48'/<coin>'/<account>'/1'",
-                "use a Vpub for a 2' path, or tpub",
-            ),
-            ZpubMultisig => (
-                "m/48'/<coin>'/<account>'/2'",
-                "use a Ypub for a 1' path, or xpub",
-            ),
-            VpubMultisig => (
-                "m/48'/<coin>'/<account>'/2'",
-                "use a Upub for a 1' path, or tpub",
-            ),
+        let expects = match self {
+            Ypub => "purpose 49' (e.g. m/49'/0'/0')",
+            Upub => "purpose 49' (e.g. m/49'/1'/0')",
+            Zpub => "purpose 84' (e.g. m/84'/0'/0')",
+            Vpub => "purpose 84' (e.g. m/84'/1'/0')",
+            YpubMultisig | UpubMultisig => "m/48'/<coin>'/<account>'/1'",
+            ZpubMultisig | VpubMultisig => "m/48'/<coin>'/<account>'/2'",
         };
         format!(
-            "SLIP-0132/origin-path mismatch — --xpub is a {} which expects --origin-path {}, but --origin-path is {}. \
-             To engrave a backup, reconcile them: match the path to the prefix, or {}.",
+            "SLIP-0132/origin-path mismatch — the key is a {}, which expects --origin-path {expects}, \
+             but its origin path is {path}. Do not fit the path to the prefix: a card with a wrong \
+             path leads a later restore to other keys. Look up the path of this key in the wallet's \
+             own software. If it shows another path, run again with that one. If it shows {path}, \
+             leave the path and give the same key without its prefix: {xpub}",
             self.label(),
-            expects,
-            path,
-            alt
         )
     }
 }

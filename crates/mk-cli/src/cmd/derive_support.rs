@@ -9,8 +9,11 @@
 use bitcoin::bip32::{ChildNumber, DerivationPath, Xpub};
 use bitcoin::secp256k1::{Secp256k1, VerifyOnly};
 use bitcoin::{Address, KnownHrp, NetworkKind};
+use md_codec::tree::{Body, InternalKey, Node};
+use md_codec::use_site_path::UseSitePath;
+use md_codec::{Descriptor, OriginPath, PathDecl, PathDeclPaths, Tag, TlvSection};
 
-use crate::error::CliError;
+use crate::error::{CliError, Result};
 
 /// A "fixed-key card": the decoded xpub has depth 0 and an all-zero chain code (how the toolkit
 /// writes a single WIF key). Such a card has no child keys any wallet watches (bh-mk-C1).
@@ -145,6 +148,42 @@ pub fn infer_address_type(origin_path: &DerivationPath) -> AddressTypeInference 
         86 => AddressTypeInference::Inferred(AddressType::P2tr),
         _ => AddressTypeInference::Unknown,
     }
+}
+
+/// The wallet tie of the wallet of this key alone, `KIND(KEY/<0;1>/*)`: the wallet
+/// whose addresses `mk address` prints.
+pub fn single_key_wallet_tie(xpub: &Xpub, ty: AddressType) -> Result<[u8; 4]> {
+    let key = |tag| Node {
+        tag,
+        body: Body::KeyArg { index: 0 },
+    };
+    let tree = match ty {
+        AddressType::P2pkh => key(Tag::Pkh),
+        AddressType::P2shP2wpkh => Node {
+            tag: Tag::Sh,
+            body: Body::Children(vec![key(Tag::Wpkh)]),
+        },
+        AddressType::P2wpkh => key(Tag::Wpkh),
+        AddressType::P2tr => Node {
+            tag: Tag::Tr,
+            body: Body::Tr {
+                internal_key: InternalKey::Slot(0),
+                tree: None,
+            },
+        },
+    };
+    let mut tlv = TlvSection::new_empty();
+    tlv.pubkeys = Some(vec![(0, crate::cmd::xpub_identity_65(xpub))]);
+    Ok(md_codec::compute_wallet_tie(&Descriptor {
+        n: 1,
+        path_decl: PathDecl {
+            n: 1,
+            paths: PathDeclPaths::Shared(OriginPath { components: vec![] }),
+        },
+        use_site_path: UseSitePath::standard_multipath(),
+        tree,
+        tlv,
+    })?)
 }
 
 /// A verification-only secp context (no signing capability).

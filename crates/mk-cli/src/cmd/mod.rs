@@ -602,7 +602,7 @@ pub fn parse_xpub_normalized(s: &str, origin_path: Option<&DerivationPath>) -> R
         );
         if let Some(path) = origin_path {
             if !v.path_matches(path) {
-                return Err(CliError::Invalid(v.mismatch_help(path)));
+                return Err(CliError::Invalid(v.mismatch_help(path, &xpub)));
             }
         }
     }

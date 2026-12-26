@@ -386,3 +386,39 @@ fn published_bip84_zpub_normalizes_and_matches_own_version_swap() {
          published key"
     );
 }
+
+/// The way out of the mismatch refusal, followed as printed: the path stays, the key is the
+/// one the text prints, and the card says that path. It never tells to fit the path to the prefix.
+#[test]
+fn the_way_out_of_the_mismatch_keeps_the_path() {
+    let encode = |xpub: &str| {
+        Command::cargo_bin("mk")
+            .unwrap()
+            .args(["encode", "--xpub", xpub, "--origin-path", "m/49h/0h/0h"])
+            .args(["--untied", "--privacy-preserving"])
+            .output()
+            .unwrap()
+    };
+    let refused = encode(&to_slip132(V2_84_MAIN, ZPUB_V));
+    let text = String::from_utf8(refused.stderr).unwrap();
+    assert_eq!(refused.status.code(), Some(2), "{text}");
+    assert!(!text.contains("match the path to the prefix"), "{text}");
+    assert!(
+        text.contains("Look up the path of this key in the wallet's own software."),
+        "{text}"
+    );
+    let printed = text.trim_end().rsplit(' ').next().unwrap();
+    assert_eq!(printed, V2_84_MAIN, "{text}");
+
+    let made = encode(printed);
+    assert_eq!(made.status.code(), Some(0));
+    let cards: Vec<String> = String::from_utf8(made.stdout)
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let cards: Vec<&str> = cards.iter().map(String::as_str).collect();
+    let card = mk_codec::decode(&cards).unwrap();
+    assert_eq!(card.origin_path.to_string(), "49'/0'/0'");
+    assert_eq!(card.xpub.to_string(), V2_84_MAIN);
+}

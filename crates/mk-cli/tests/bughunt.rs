@@ -88,7 +88,7 @@ fn bughunt_mk_03_address_huge_count_is_usage_error() {
     use mk_codec::KeyCard;
     use std::str::FromStr;
     let kc = KeyCard::new(
-        vec![[0xde, 0xad, 0xbe, 0xef]],
+        vec![],
         Some(bitcoin::bip32::Fingerprint::from([0x73, 0xc5, 0xda, 0x0a])),
         bitcoin::bip32::DerivationPath::from_str("m/84'/0'/0'").unwrap(),
         bitcoin::bip32::Xpub::from_str(V2_84_MAIN).unwrap(),

@@ -84,7 +84,7 @@ enum Command {
     Repair(cmd::repair::RepairArgs),
     /// Render receive/change addresses controlled by a card's xpub (read-only).
     #[command(
-        after_help = "Exit status: 0 = printed. 2 = an input is invalid (a multisig, fixed-key or invalid card, or an address type that cannot be inferred). 8 = refused (--network or the card's coin type disagrees with the xpub). 16 is added when a BCH correction was applied (so 18 or 24 after a later failure). 32 is added when an input file or stdout failed. 64 = bad command line."
+        after_help = "Exit status: 0 = printed. 2 = an input is invalid (a multisig, fixed-key or invalid card, a card that names another wallet than the one of this key alone, or an address type that cannot be inferred). 8 = refused (--network or the card's coin type disagrees with the xpub). 16 is added when a BCH correction was applied (so 18 or 24 after a later failure). 32 is added when an input file or stdout failed. 64 = bad command line."
     )]
     Address(cmd::address::AddressArgs),
     /// Derive a child xpub at a relative unhardened path from a card (read-only).

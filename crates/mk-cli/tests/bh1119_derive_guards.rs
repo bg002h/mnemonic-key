@@ -24,7 +24,7 @@ fn c1_test(ty: &str, net: &str) -> String {
 
 fn card(xpub: &str, origin_path: &str, fp: Option<[u8; 4]>) -> Vec<String> {
     let kc = KeyCard::new(
-        vec![[0xde, 0xad, 0xbe, 0xef]],
+        vec![],
         fp.map(Fingerprint::from),
         DerivationPath::from_str(origin_path).unwrap(),
         Xpub::from_str(xpub).unwrap(),

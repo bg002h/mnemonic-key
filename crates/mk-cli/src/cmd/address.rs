@@ -13,13 +13,19 @@ use serde_json::json;
 
 use crate::cmd::derive_support::{
     AddressType, AddressTypeInference, CliNetwork, fixed_key_refusal, infer_address_type,
-    is_fixed_key_card, render_address, secp_verify,
+    is_fixed_key_card, render_address, secp_verify, single_key_wallet_tie,
 };
 use crate::cmd::{
-    chunk_set_id_comparison, correction_counts, read_mk1_strings, warn_chunk_set_id_mismatch,
-    warn_corrections_applied, warn_if_invalid,
+    chunk_set_id_comparison, correction_counts, fmt_ties, read_mk1_strings,
+    warn_chunk_set_id_mismatch, warn_corrections_applied, warn_if_invalid,
 };
 use crate::error::{CliError, Result};
+
+/// How to get the addresses of a wallet that is not one key alone.
+const WALLET_ADDRESSES: &str = "Derive the wallet's addresses from its md1 policy card and every \
+     cosigner's mk1 card: `md address <MD1>... --from-mk1-file FILE`, where <MD1>... is the policy \
+     card and FILE holds the cosigners' mk1 strings, one per line. If md refuses to seat the cards, \
+     it prints why and how to fix it: follow that and run the command again";
 
 /// `mk address` arguments.
 #[derive(Args, Debug)]
@@ -109,6 +115,21 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     let addr_type = resolve_address_type(&card.origin_path, args.address_type)?;
     let network = resolve_network(&card.xpub, args.network)?;
 
+    // The addresses below are those of the wallet of this key alone. A card that
+    // names its wallets says whether that is one of them; no flag waives it.
+    if !card.wallet_ties.is_empty()
+        && !card
+            .wallet_ties
+            .contains(&single_key_wallet_tie(&card.xpub, addr_type)?)
+    {
+        return Err(CliError::Invalid(format!(
+            "the card names wallet {}, and that is not the {} wallet of this key alone; its \
+             addresses would not match the wallet. {WALLET_ADDRESSES}",
+            fmt_ties(&card.wallet_ties),
+            addr_type.label(),
+        )));
+    }
+
     // I2 depth advisory: addresses are derived relative to the card's xpub; if it is
     // not at the canonical single-sig account depth (3), they may not match a wallet.
     if card.xpub.depth != 3 {
@@ -184,11 +205,7 @@ fn resolve_address_type(
         // The card is wrong for this verb and no flag waives it: INVALID.
         AddressTypeInference::Multisig => Err(CliError::Invalid(format!(
             "card origin {origin_path} is a multisig cosigner xpub (BIP-48/BIP-87); single-key \
-             addresses would not match the wallet. Derive the wallet's addresses from its md1 \
-             policy card and every cosigner's mk1 card: `md address <MD1>... --from-mk1-file \
-             FILE`, where <MD1>... is the policy card and FILE holds the cosigners' mk1 \
-             strings, one per line. If md refuses to seat the cards, it prints why and how to \
-             fix it: follow that and run the command again"
+             addresses would not match the wallet. {WALLET_ADDRESSES}"
         ))),
         inference => {
             if let Some(t) = explicit {

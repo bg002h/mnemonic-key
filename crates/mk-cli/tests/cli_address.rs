@@ -35,7 +35,7 @@ fn p(s: &str) -> DerivationPath {
 /// pass corpus pairs or forward-derived leaves.
 fn card(xpub: &str, origin_path: &str) -> Vec<String> {
     let kc = KeyCard::new(
-        vec![[0xde, 0xad, 0xbe, 0xef]],
+        vec![],
         Some(Fingerprint::from([0x73, 0xc5, 0xda, 0x0a])),
         p(origin_path),
         Xpub::from_str(xpub).unwrap(),

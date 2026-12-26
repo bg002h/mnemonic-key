@@ -58,8 +58,7 @@ fn encode_args(path: &str) -> Vec<String> {
         &fp,
         "--origin-path",
         path,
-        "--tie",
-        TIE,
+        "--untied",
     ]
     .map(String::from)
     .to_vec()
@@ -372,7 +371,7 @@ fn the_rule_holds_with_every_way_to_name_the_wallet() {
     let other = file("path-mark-other.md1", policy_at(lost, kept));
     let make = |source: &[&str], exact: &[&str]| {
         let mut args = encode_args(lost);
-        args.truncate(args.len() - 2);
+        args.truncate(args.len() - 1);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         run(&[&args, source, exact].concat())
     };

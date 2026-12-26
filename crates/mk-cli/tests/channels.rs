@@ -317,12 +317,11 @@ fn in_errors_name_in_not_keys() {
 fn in_on_the_reading_verbs_equals_the_positional_run() {
     let d = tmpdir();
     let multisig = stdout_of(&mk().args(single_card_args()).output().unwrap());
-    let singlesig = stdout_of(
-        &mk()
-            .args(card_args(XPUB_84, "m/84'/0'/0'"))
-            .output()
-            .unwrap(),
-    );
+    // `mk address` refuses a card that names another wallet, so this one names none.
+    let mut untied = card_args(XPUB_84, "m/84'/0'/0'");
+    untied.truncate(untied.len() - 2);
+    untied.push("--untied".to_string());
+    let singlesig = stdout_of(&mk().args(untied).output().unwrap());
     assert!(
         multisig.lines().count() > 1,
         "want a chunked card; got {multisig:?}"
