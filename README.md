@@ -2,7 +2,7 @@
 
 A specification for backing up bitcoin extended public keys (xpubs) on durable media (paper, steel) in a form that is compact, can be copied by hand, and corrects up to 4 wrong characters in each string. Designed to engrave alongside a [Mnemonic Descriptor (MD)](https://github.com/bg002h/descriptor-mnemonic) policy card for foreign-xpub multisig recovery.
 
-> **Status: before the first release of version 1 of the format.**
+> **Status: version 1 of the format, first released in mk-codec 0.9.0 and mk-cli 0.24.0.**
 > The wire format is locked per the closure design at
 > [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md);
 > [`crates/mk-codec`](crates/mk-codec/) provides a working

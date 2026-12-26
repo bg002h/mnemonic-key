@@ -23,7 +23,7 @@ there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 - New `Error::name()`: the name of the variant, for a machine-readable output.
 - `Error::InvalidChar` counts the position from 1 after `mk1` and shows a control character as its code. `Error::XpubOriginPathMismatch` says the depth and the last step of the key and of the path in words.
 - `KeyCard::canonical_payload_bytes` applies every rule of `encode`.
-- `GENERATOR_FAMILY` and the token of both corpora are `mk-codec 0.10`; 0.6 to 0.9 name corpora or releases of version 0. Every vector has `expected_error_name` (null in a good one); new N27 to N33 (a table path written out, a needless LEB128 byte, a string without content, the three key rules, a needless zero symbol).
+- `GENERATOR_FAMILY` and the token of both corpora are `mk-codec 0.10`; 0.6 to 0.8 name corpora or releases of version 0. Every vector has `expected_error_name` (null in a good one); new N27 to N33 (a table path written out, a needless LEB128 byte, a string without content, the three key rules, a needless zero symbol).
 
 ## [0.9.0] — 2026-12-26
 
