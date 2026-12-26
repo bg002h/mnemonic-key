@@ -13,6 +13,8 @@ Next release: 0.25.0
 
 **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
 
+**Fix (secret): the printed steps for taking a typed secret out of the shell history work with the `sed` of macOS and FreeBSD as well as GNU's, and take out a command that was typed on several lines.** On macOS the steps removed nothing. They also keep a history file that is a symbolic link, and clean the file that it leads to.
+
 ### Changed
 
 - **`mk address` gives addresses for a tied card only when the card names the wallet of its key alone**, of the address type that is printed. A card that names another wallet is refused (exit 2) and no flag changes that; the refusal says how `md address` gives the wallet's addresses. For a card that names no wallet, a note says that these are the addresses of the key alone, with their type and network. For a card that names other wallets as well, a note says which one the addresses are of. A card at 45h is refused like one at 48h or 87h.
