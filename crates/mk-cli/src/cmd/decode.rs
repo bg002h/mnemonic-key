@@ -71,6 +71,9 @@ fn emit_text(card: &KeyCard, chunks: usize, variant: &str) {
         None => println!("origin_fingerprint:  (omitted, privacy-preserving mode)"),
     }
     println!("origin_path:         {}", card.origin_path);
+    if card.short_path {
+        println!("path_form:           short");
+    }
     println!("wallet_ties:         {}", wallet_ties_text(card));
     println!("chunks:              {chunks} ({variant})");
 }
@@ -86,6 +89,7 @@ fn emit_json(
         "xpub": card.xpub.to_string(),
         "origin_fingerprint": card.origin_fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.origin_path.to_string(),
+        "short_path": card.short_path,
         "wallet_ties": wallet_ties_json(card),
         "chunks": chunks,
         "code_variant": variant,
