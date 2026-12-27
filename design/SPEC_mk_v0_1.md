@@ -186,7 +186,7 @@ After the bytecode header, the payload encodes the following fields in order (pe
 [tie_count         : 1 B; 1..=255]   ← present iff bytecode_header bit 1 set
 [wallet_ties       : 4 × N B; strictly ascending]   ← present iff bytecode_header bit 1 set
 [origin_fingerprint: 4 B]   ← present iff bytecode_header bit 2 set
-[origin_path       : 1 B (std-table indicator) OR 2..=52 B (explicit: 0xFE + count + 0..=10 LEB128 components, ≤5 B each; count 0 = no-path / depth-0 key; see §3.5)]
+[origin_path       : 1 B (std-table indicator, or a one-byte short path; see §3.5 Case C) OR 2..=6 B (indicator + account number; see §3.5 Case D) OR 2..=52 B (explicit: 0xFE + count + 0..=10 LEB128 components, ≤5 B each; count 0 = no-path / depth-0 key; see §3.5)]
 [xpub_compact      : 73 B]
 ```
 
@@ -235,7 +235,7 @@ A reader SHOULD also warn when the network of the key and the coin type of the p
 
 ### 3.5 Origin path encoding
 
-mk1-internal indicator-byte path dictionary plus a `0xFE` explicit-path escape hatch. The path encodes as a 1-byte indicator with two cases:
+mk1-internal indicator-byte path dictionary plus a `0xFE` explicit-path escape hatch. The path encodes as a 1-byte indicator with four cases:
 
 > **Path dictionary divergence note (v0.2.2).** Earlier mk-codec releases (≤ v0.2.1) described this dictionary as mirroring md1's `Tag::SharedPath` table byte-for-byte. md-codec v0.10.0 carried a compatible `Tag::OriginPaths` table at the same byte-for-byte tip, then md-codec v0.11 dropped path dictionaries from md1 entirely as part of the v0.11 wire-format cleanup (per [`descriptor-mnemonic/design/SPEC_v0_11_wire_format.md` §1.4](https://github.com/bg002h/descriptor-mnemonic/blob/main/design/SPEC_v0_11_wire_format.md)). As of mk-codec v0.2.2, mk1's standard-table dictionary is **standalone** — it is mk1-internal and no longer a sibling mirror of an md1 table. The 14-entry table below is the canonical mk1 source of truth; future entries are an mk1-side decision and have no md1 counterpart.
 
@@ -268,13 +268,50 @@ Each component encodes a u32 BIP 32 child number (hardened bit set in the high b
 
 Encoders MUST reject a component whose BIP 32 index (the 31-bit value, without the hardened marker) is 2³¹ or more, in either the normal or the hardened form, with `Error::InvalidPathComponent` (`component <n> index <i> is out of the BIP 32 range 0..2^31`, n counted from 1). Such a value cannot be written as one u32 without colliding with the hardened marker: a normal index 2³¹+1 would be written as the hardened component 1' and decode as a different path (mk-codec 0.6.0+).
 
-Each origin path has one form on the wire. Encoders MUST emit each component in minimal LEB128 (the last byte is not `0x00` unless it is the only byte), and MUST write a path of the standard table by its indicator, never with `0xFE`. Decoders MUST refuse every other form (§4 rule 6).
+A path of the standard table has one form on the wire. A path that has a short form (Case C, else Case D) has two, the explicit form and the short form; decoders MUST accept both, and a program that writes the content of a card again MUST keep its form, because the chunk set id is a hash of the content. Every other path has one form. Encoders MUST emit each component in minimal LEB128 (the last byte is not `0x00` unless it is the only byte), and MUST write a path of the standard table by its indicator, never with `0xFE`. Decoders MUST refuse every other form (§4 rule 6).
 
 **Component-byte sizing.** LEB128 of a u32 takes 1–5 bytes depending on the encoded value: any u32 with bit 28 or higher set (which includes every hardened component, since the hardened-marker is bit 31) requires the full 5 bytes; non-hardened components < 2²⁸ take 1–4 bytes. The closure design's and implementation plan's worst-case bound `1 + 1 + 5N B` is the upper limit for an N-component explicit path; for typical BIP-style paths (which are mostly hardened), this bound is also the typical case. Concretely: `m/48'/0'/0'/2'` (4 components, all hardened) explicit-encodes to `1 + 1 + 4×5 = 22 bytes` — though such a path would normally use the 1-byte standard-table indicator `0x05` instead. The `5N` shorthand in §3.2 below uses this worst-case bound.
 
 **Path-component cap = 10** (closure Q-3). BIP 32 itself allows depth ≤ 255; real wallets use ≤ 6. The 10-component cap bounds chunk-size attacks without rejecting any plausibly real path; tighter caps don't lock out real users while bounding worst-case malicious-path inflation more aggressively. Decoders MUST reject `component_count > 10` with `Error::PathTooDeep`. `component_count == 0` is **valid** as of v0.4.0 and denotes a key with no derivation path (`depth 0` — e.g. a raw WIF / master key); see §3.6. Earlier decoders reject it as `PathTooDeep(0)`, so the addition is wire-additive (like `0x16`).
 
-Indicators `0x00`, `0x08`–`0x10`, `0x18`–`0xFD`, and `0xFF` are **reserved** and MUST NOT be emitted by encoders. Decoders MUST reject reserved indicator bytes with `Error::InvalidPathIndicator`.
+- **P1** The path field of a key card gets two more forms beside the 1-byte indicator (Case A of `SPEC_mk_v0_1.md` §3.5) and the written-out path (Case B, `0xFE`). **Case C**: one byte that names a default path (P2). **Case D**: one indicator byte (P3), then the account number. This spec calls C and D together **the short form**.
+
+**Case C — one byte for a default path**
+
+- **P2** Case C, 70 bytes and no others:
+
+| mainnet | testnet | path (`c` is 0 or 1) | who uses it |
+|---|---|---|---|
+| `0x08` | `0x18` | `m/48'/c'/0'/3'` | taproot multisig by custom: BIP 48 names only `1'` and `2'` (read at bitcoin/bips master, lines 103 to 110) |
+| `0x0a` | `0x1a` | `m/270028'/c'/0'/0'` | `ms derive`, template `bg002h-tr`, account 0 |
+| `0x0b` | `0x1b` | `m/270028'/c'/0'/1'` | `ms derive`, template `bg002h-wsh`, account 0 |
+| `0x40` + seat | `0x60` + seat | `m/270028'/c'/seat'`, seat 0 to 31 | the Refugium seats of key round 0 |
+
+**Case D — indicator and account number**
+
+- **P3** Case D. `A` is the account number. The table has 22 rows and no others.
+
+| mainnet | testnet | path | who uses it |
+|---|---|---|---|
+| `0x21` | `0x31` | `m/44'/c'/A'` | BIP 44 |
+| `0x22` | `0x32` | `m/49'/c'/A'` | BIP 49 |
+| `0x23` | `0x33` | `m/84'/c'/A'` | BIP 84 |
+| `0x24` | `0x34` | `m/86'/c'/A'` | BIP 86 |
+| `0x25` | `0x35` | `m/48'/c'/A'/2'` | BIP 48, segwit |
+| `0x26` | `0x36` | `m/48'/c'/A'/1'` | BIP 48, nested segwit |
+| `0x27` | `0x37` | `m/87'/c'/A'` | BIP 87 |
+| `0x28` | `0x38` | `m/48'/c'/A'/3'` | taproot multisig |
+| `0x29` | `0x39` | `m/270028'/c'/A'` | a Refugium seat of round 1 or later; `A` is `32 x round + seat` |
+| `0x2a` | `0x3a` | `m/270028'/c'/A'/0'` | `ms derive`, template `bg002h-tr` |
+| `0x2b` | `0x3b` | `m/270028'/c'/A'/1'` | `ms derive`, template `bg002h-wsh` |
+
+  The second hex digit is the same for one kind of path in all tables: `0x05` (today's table) and `0x25` are both BIP 48 segwit, `0x08` and `0x28` both taproot.
+
+- **P3a** The account number is written as LEB128, without the hardening bit, in as few bytes as it needs: 1 byte for 0 to 127, 2 for 128 to 16,383, 3 to 2,097,151, 4 to 268,435,455, 5 to 2,147,483,647. The indicator says that the step is hardened.
+
+- **P4** A path that has one byte, in today's table of 14 or in P2, is never written in Case D. A reader refuses `23 00` and `28 00`, as it refuses `fe 03 d4 80 80 80 08 ...` today.
+
+Indicators `0x00`, `0x09`, `0x0c` to `0x10`, `0x19`, `0x1c` to `0x20`, `0x2c` to `0x30`, `0x3c` to `0x3f`, `0x80` to `0xfd` and `0xff` are **reserved** and MUST NOT be emitted by encoders. Decoders MUST reject reserved indicator bytes with `Error::InvalidPathIndicator`.
 
 ### 3.6 xpub encoding (compact-73)
 
@@ -316,9 +353,9 @@ A decoder MUST reject mk1 bytecode that:
 1. Has a bytecode header with version ≠ 1 (`Error::UnsupportedVersion`).
 2. Has the reserved bit set (`Error::ReservedBitsSet`).
 3. Has the tie flag set and `tie_count == 0` (`Error::WalletTieCountZero`), or ties that are not strictly ascending (`Error::WalletTiesNotAscending`).
-4. Has an origin path indicator outside the defined table (`Error::InvalidPathIndicator`).
+4. Has an origin path indicator outside the defined tables (`Error::InvalidPathIndicator`).
 5. Has an explicit path with `component_count > 10` (`Error::PathTooDeep`). `component_count == 0` is **valid** as of v0.4.0 (no-path / depth-0 key; see §3.6).
-6. Has a path component that overflows a u32 or is not in minimal LEB128, or an explicit (`0xFE`) path that the standard table names (`Error::InvalidPathComponent`).
+6. Has a path component that overflows a u32 or is not in minimal LEB128, or an explicit (`0xFE`) path that the standard table names, or a path with an account number that has a one-byte indicator, or an account number of 2^31 or more (`Error::InvalidPathComponent`).
 7. Has xpub version bytes that don't match a known network's xpub prefix (`Error::InvalidXpubVersion`).
 8. Has xpub `public_key` bytes that do not parse as a valid compressed secp256k1 point (`Error::InvalidXpubPublicKey`). Realistically unreachable for inputs that pass BCH verification, but required for hand-constructed inputs fed directly to the bytecode decoder.
 9. Truncates anywhere mid-field (`Error::UnexpectedEnd`).

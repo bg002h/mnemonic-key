@@ -17,6 +17,7 @@ Next release: 0.25.0
 
 ### Changed
 
+- `mk decode` and `mk inspect` say when a card has its path in the short form; their `--json` has `short_path`.
 - **`mk address` gives addresses for a tied card only when the card names the wallet of its key alone**, of the address type that is printed. A card that names another wallet is refused (exit 2) and no flag changes that; the refusal says how `md address` gives the wallet's addresses. For a card that names no wallet, a note says that these are the addresses of the key alone, with their type and network. For a card that names other wallets as well, a note says which one the addresses are of. A card at 45h is refused like one at 48h or 87h.
 - A card of version 0 is refused as before, and a note says that this is no fault and that `mk` 0.23.0 reads it. A card with the reserved bit gets a note that it may come from a newer `mk`.
 - A card that breaks a key rule at depth 0 or 1 is refused by every verb (exit 2), and nothing of it is printed.

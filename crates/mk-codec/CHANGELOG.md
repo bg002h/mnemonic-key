@@ -14,7 +14,8 @@ there is no entry. See `git tag --list` and `git log --oneline mk-codec-v0.4.2`.
 
 ### Changed (wire format)
 
-- **Each origin path has one form.** A path of the standard table that is written out, and a component that is not in its shortest LEB128, are refused (`Error::InvalidPathComponent`). Every card this crate writes reads as before.
+- A path of BIP 44, 48, 49, 84, 86, 87 or Refugium at any account number can be written in a short form: one byte for taproot multisig at account 0, the 32 Refugium seats of round 0 and the bg002h templates at account 0, else an indicator and the account number. Every card made before reads as before. Older releases refuse a card in the short form (`InvalidPathIndicator`).
+- **A path of the standard table has one form.** A path of the standard table that is written out, and a component that is not in its shortest LEB128, are refused (`Error::InvalidPathComponent`). Every card this crate writes reads as before.
 - **A card that breaks a key rule at depth 0 or 1 is refused by `decode`** with the error that `encode` gives (`Error::MasterParentFingerprintNonzero`, `Error::MasterFingerprintMismatch`, `Error::OriginParentFingerprintMismatch`). No encoder of version 1 writes one.
 - **A string of a chunked card that carries no content is refused** (`Error::ChunkedHeaderMalformed`). Any other division of a card into strings is read.
 
