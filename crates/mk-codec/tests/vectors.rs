@@ -38,7 +38,7 @@ use sha2::{Digest, Sha256};
 /// round-trip equality. Drift here means the vector corpus was modified;
 /// any such change is a wire-format-relevant event and MUST be
 /// reviewed before landing.
-const V0_1_SHA256: &str = "f03453f5a458aced6497f9ae58b6d8e2cc6214f9ecbb4eb0d52382198174851c";
+const V0_1_SHA256: &str = "1e6f0f6a8c6ee8aa326211915eaca8dac3086a60134919cb2a846a6699e1fa87";
 
 /// On-disk path to the canonical mk-codec vector corpus.
 ///
@@ -103,7 +103,9 @@ fn build_card_from_input(input: &Value) -> KeyCard {
         actual, declared,
         "vector network mismatch: xpub says {actual}, fixture declares {declared}"
     );
-    KeyCard::new(ties, fp, path, xpub)
+    let mut card = KeyCard::new(ties, fp, path, xpub);
+    card.short_path = input["short_path"].as_bool().expect("short_path is a bool");
+    card
 }
 
 #[test]
@@ -163,11 +165,17 @@ fn every_vector_round_trips() {
         }
     }
 
-    // Pin v0.1.1's vector counts as floors (19 clean + 22 negative = 41).
-    // The `>=` form lets v0.1.x patch releases add vectors without
-    // breaking the harness; tightening to `==` is a v0.2-grade decision.
-    assert!(clean_count >= 18, "clean-vector count regressed");
-    assert!(negative_count >= 22, "negative-vector count regressed");
+    // Pin the vector counts as floors (27 clean + 38 negative = 65).
+    // The `>=` form lets patch releases add vectors without breaking the
+    // harness; tightening to `==` is a v0.2-grade decision.
+    assert!(
+        clean_count >= 27,
+        "clean-vector count regressed: {clean_count}"
+    );
+    assert!(
+        negative_count >= 38,
+        "negative-vector count regressed: {negative_count}"
+    );
 }
 
 fn exercise_clean_vector(name: &str, vector: &Value) {
