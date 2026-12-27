@@ -154,7 +154,7 @@ The specification text in this repository, the reference implementation in `crat
 
 ## Contact
 
-bg002h · `bcg@pm.me`
+Please open an [issue](https://github.com/bg002h/mnemonic-key/issues). Issues are public: never put a seed, a private key or an xpub in one.
 
 ## Related work
 
