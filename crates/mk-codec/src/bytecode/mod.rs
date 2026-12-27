@@ -9,7 +9,8 @@
 //! Submodules:
 //!
 //! - [`header`]: 1-byte bytecode header (version + fingerprint flag)
-//! - [`path`]: standard-table dictionary + `0xFE` explicit-path codec
+//! - [`path`]: origin-path codec (standard table, short form, `0xFE`
+//!   explicit path)
 //! - [`xpub_compact`]: 73-byte compact xpub form with depth/child_number
 //!   reconstruction from `origin_path`
 //! - [`encode`]: top-level `KeyCard → Vec<u8>` encoder

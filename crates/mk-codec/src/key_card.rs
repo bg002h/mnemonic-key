@@ -59,7 +59,8 @@ pub struct KeyCard {
 }
 
 impl KeyCard {
-    /// Construct a `KeyCard` from its four owned fields.
+    /// Construct a `KeyCard` from its four owned fields. `short_path` is
+    /// `false`; set the field to write the path in its short form.
     ///
     /// `KeyCard` is `#[non_exhaustive]` so that future versions can
     /// add fields without breaking external callers; the constructor

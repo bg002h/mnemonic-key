@@ -235,7 +235,7 @@ A reader SHOULD also warn when the network of the key and the coin type of the p
 
 ### 3.5 Origin path encoding
 
-mk1-internal indicator-byte path dictionary plus a `0xFE` explicit-path escape hatch. The path encodes as a 1-byte indicator with four cases:
+The first byte of the path is an indicator. It selects one of four cases: a path of the mk1-internal standard table (Case A), an explicit path after `0xFE` (Case B), a default path in one byte (Case C), or a known path with an account number (Case D). Cases C and D together are **the short form**:
 
 > **Path dictionary divergence note (v0.2.2).** Earlier mk-codec releases (≤ v0.2.1) described this dictionary as mirroring md1's `Tag::SharedPath` table byte-for-byte. md-codec v0.10.0 carried a compatible `Tag::OriginPaths` table at the same byte-for-byte tip, then md-codec v0.11 dropped path dictionaries from md1 entirely as part of the v0.11 wire-format cleanup (per [`descriptor-mnemonic/design/SPEC_v0_11_wire_format.md` §1.4](https://github.com/bg002h/descriptor-mnemonic/blob/main/design/SPEC_v0_11_wire_format.md)). As of mk-codec v0.2.2, mk1's standard-table dictionary is **standalone** — it is mk1-internal and no longer a sibling mirror of an md1 table. The 14-entry table below is the canonical mk1 source of truth; future entries are an mk1-side decision and have no md1 counterpart.
 
@@ -274,22 +274,20 @@ A path of the standard table has one form on the wire. A path that has a short f
 
 **Path-component cap = 10** (closure Q-3). BIP 32 itself allows depth ≤ 255; real wallets use ≤ 6. The 10-component cap bounds chunk-size attacks without rejecting any plausibly real path; tighter caps don't lock out real users while bounding worst-case malicious-path inflation more aggressively. Decoders MUST reject `component_count > 10` with `Error::PathTooDeep`. `component_count == 0` is **valid** as of v0.4.0 and denotes a key with no derivation path (`depth 0` — e.g. a raw WIF / master key); see §3.6. Earlier decoders reject it as `PathTooDeep(0)`, so the addition is wire-additive (like `0x16`).
 
-- **P1** The path field of a key card gets two more forms beside the 1-byte indicator (Case A of `SPEC_mk_v0_1.md` §3.5) and the written-out path (Case B, `0xFE`). **Case C**: one byte that names a default path (P2). **Case D**: one indicator byte (P3), then the account number. This spec calls C and D together **the short form**.
-
 **Case C — one byte for a default path**
 
-- **P2** Case C, 70 bytes and no others:
+The byte names the whole path. There are 70 such bytes and no others:
 
 | mainnet | testnet | path (`c` is 0 or 1) | who uses it |
 |---|---|---|---|
-| `0x08` | `0x18` | `m/48'/c'/0'/3'` | taproot multisig by custom: BIP 48 names only `1'` and `2'` (read at bitcoin/bips master, lines 103 to 110) |
+| `0x08` | `0x18` | `m/48'/c'/0'/3'` | taproot multisig by custom: BIP 48 names only `1'` and `2'` |
 | `0x0a` | `0x1a` | `m/270028'/c'/0'/0'` | `ms derive`, template `bg002h-tr`, account 0 |
 | `0x0b` | `0x1b` | `m/270028'/c'/0'/1'` | `ms derive`, template `bg002h-wsh`, account 0 |
 | `0x40` + seat | `0x60` + seat | `m/270028'/c'/seat'`, seat 0 to 31 | the Refugium seats of key round 0 |
 
 **Case D — indicator and account number**
 
-- **P3** Case D. `A` is the account number. The table has 22 rows and no others.
+The indicator names the path and the account number `A` follows it. There are 22 such indicators and no others:
 
 | mainnet | testnet | path | who uses it |
 |---|---|---|---|
@@ -305,11 +303,11 @@ A path of the standard table has one form on the wire. A path that has a short f
 | `0x2a` | `0x3a` | `m/270028'/c'/A'/0'` | `ms derive`, template `bg002h-tr` |
 | `0x2b` | `0x3b` | `m/270028'/c'/A'/1'` | `ms derive`, template `bg002h-wsh` |
 
-  The second hex digit is the same for one kind of path in all tables: `0x05` (today's table) and `0x25` are both BIP 48 segwit, `0x08` and `0x28` both taproot.
+Except for the Refugium seats, the second hex digit is the same for one kind of path in all three tables: `0x05` and `0x25` are both BIP 48 segwit, `0x08` and `0x28` both taproot.
 
-- **P3a** The account number is written as LEB128, without the hardening bit, in as few bytes as it needs: 1 byte for 0 to 127, 2 for 128 to 16,383, 3 to 2,097,151, 4 to 268,435,455, 5 to 2,147,483,647. The indicator says that the step is hardened.
+The account number is written as LEB128, without the hardening bit, in as few bytes as it needs: 1 byte for 0 to 127, 2 for 128 to 16,383, 3 to 2,097,151, 4 to 268,435,455, 5 to 2,147,483,647. The indicator says that the step is hardened.
 
-- **P4** A path that has one byte, in today's table of 14 or in P2, is never written in Case D. A reader refuses `23 00` and `28 00`, as it refuses `fe 03 d4 80 80 80 08 ...` today.
+A path that has a one-byte form, in the standard table or in Case C, MUST NOT be written in Case D, and decoders MUST refuse it there (`Error::InvalidPathComponent`): `23 00` is `m/84'/0'/0'`, which is `0x03`, and `28 00` is `m/48'/0'/0'/3'`, which is `0x08`.
 
 Indicators `0x00`, `0x09`, `0x0c` to `0x10`, `0x19`, `0x1c` to `0x20`, `0x2c` to `0x30`, `0x3c` to `0x3f`, `0x80` to `0xfd` and `0xff` are **reserved** and MUST NOT be emitted by encoders. Decoders MUST reject reserved indicator bytes with `Error::InvalidPathIndicator`.
 
@@ -334,7 +332,7 @@ child_number := last_component(origin_path) including hardened-bit encoding,
                 or Normal{0} when origin_path is empty (depth-0 / no-path key)
 ```
 
-For a standard-table indicator, both come from the dictionary entry. For the explicit-path escape hatch, both come from the on-wire components. For the no-path case (explicit `count == 0`), `depth = 0` and `child_number = Normal{0}` (the BIP 32 master convention).
+For a standard-table indicator or a one-byte short path, both come from the table entry. For an indicator with an account number, both come from the path that the two give. For the explicit-path escape hatch, both come from the on-wire components. For the no-path case (explicit `count == 0`), `depth = 0` and `child_number = Normal{0}` (the BIP 32 master convention).
 
 **Why compact-73:** the dropped fields (`depth`, `child_number`) are redundant with `origin_path`; carrying them on-wire risks the drift detected by md1-style drift-rule logic. Compact-73 is *lossless because the encoder enforces agreement*: both fields are reconstructible from the path, AND `encode` rejects any `xpub` whose `depth` / `child_number` disagree with `origin_path` (`Error::XpubOriginPathMismatch`), saving 5 bytes per card (~one row of typical hand-engraving). The agreement check treats an empty `origin_path` as expecting `child_number = Normal{0}`, so a consistent depth-0 / no-path card encodes while a depth-0 card with a non-`Normal{0}` child is rejected. The drift class is closed on the emit side by that encoder invariant (§4).
 
