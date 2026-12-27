@@ -188,6 +188,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0xAA, 0xBB, 0xCC, 0xDD])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
+            short_path: false,
         }
     }
 
@@ -200,6 +201,7 @@ mod tests {
             origin_fingerprint: Some(Fingerprint::from([0x01, 0x02, 0x03, 0x04])),
             origin_path: path.clone(),
             xpub: synthetic_xpub(&path),
+            short_path: false,
         }
     }
 

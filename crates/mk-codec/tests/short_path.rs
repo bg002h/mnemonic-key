@@ -182,7 +182,7 @@ const EXAMPLES: [Example; 8] = [
     Example {
         name: "E6",
         path: "m/270028'/1'/8'/0'",
-        xpub: "tpubDEzibMDACfDDd19zn67GpPseQCM9z4pWQkhY4Lg16Lh522oyZS8fvcbfsmpHXETraxh8gunoiyFZb4ZNv46ELKmhCRjuxGMQtCUMb1WPe8GR",
+        xpub: "tpubDEzibMDACfDD19zn67GpPseQCM9z4pWQkhY4Lg16Lh522oyZS8fvcbfsmpHXETraxh8gunoiyFZb4ZNv46ELKmhCRjuxGMQtCUMb1WPe8GR",
         path_bytes: &[0x3a, 0x08],
         set_id: 0xd1f66,
         strings: &[
@@ -243,8 +243,7 @@ fn short_path_examples() {
             e.name
         );
 
-        let parts: Vec<&str> = e.strings.iter().copied().collect();
-        assert_eq!(decode(&parts).unwrap(), card, "{}", e.name);
+        assert_eq!(decode(e.strings).unwrap(), card, "{}", e.name);
     }
 }
 
