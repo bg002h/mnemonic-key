@@ -163,6 +163,20 @@ fn short_card_is_shown() {
     }
 }
 
+/// A card whose path is written out is not called short.
+#[test]
+fn long_card_is_not_called_short() {
+    for verb in ["decode", "inspect"] {
+        let (code, out, err) = run_on(&[verb], &LONG_1);
+        assert_eq!(code, 0, "mk {verb}: {err}");
+        assert!(!out.contains("path_form"), "mk {verb}: {out}");
+
+        let (code, out, err) = run_on(&[verb, "--json"], &LONG_1);
+        assert_eq!(code, 0, "mk {verb} --json: {err}");
+        assert!(out.contains("\"short_path\":false"), "mk {verb}: {out}");
+    }
+}
+
 /// The other verbs take the short card as they take the long one.
 #[test]
 fn short_card_every_verb() {
