@@ -48,7 +48,8 @@ on:
         default: false
 
 # Workflow-level permissions are not granted; each job declares its own.
-# Only the release-on-tag job needs `contents: write` (release upload);
+# Only the release-on-tag job needs `contents: write` (release upload); it runs
+# no compiler: the man-tarball job builds what it attaches, read-only;
 # build + fmt + vectors-roundtrip run with the default read-only token.
 
 env:
@@ -79,7 +80,7 @@ jobs:
         toolchain: [stable, beta, '1.85']
         os: [ubuntu-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -94,7 +95,7 @@ jobs:
       - name: Install Rust ${{ matrix.toolchain }}
         id: toolchain
         if: steps.docs.outputs.docs_only != 'true'
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
           toolchain: ${{ matrix.toolchain }}
           components: clippy
@@ -121,7 +122,7 @@ jobs:
             exit 1
           fi
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.docs.outputs.docs_only != 'true'
         with:
           key: ${{ matrix.toolchain }}-${{ matrix.os }}
@@ -180,7 +181,7 @@ jobs:
         toolchain: [stable, beta, '1.85']
         os: [macos-latest, windows-latest]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -195,7 +196,7 @@ jobs:
       - name: Install Rust ${{ matrix.toolchain }}
         id: toolchain
         if: steps.docs.outputs.docs_only != 'true'
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
           toolchain: ${{ matrix.toolchain }}
           components: clippy
@@ -222,7 +223,7 @@ jobs:
             exit 1
           fi
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.docs.outputs.docs_only != 'true'
         with:
           key: ${{ matrix.toolchain }}-${{ matrix.os }}
@@ -272,7 +273,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Self-test the docs-only guard
         shell: bash
         run: bash ci/docs-only.test.sh
@@ -282,6 +283,11 @@ jobs:
           sha256sum --check --strict ci/shared-ci.sha256
           bash ci/code-docs-check.test.sh
           bash ci/code-docs-check.sh
+      - name: Release workflows name outside software by commit or version
+        shell: bash
+        run: |
+          bash ci/release-pins.test.sh
+          bash ci/release-pins.sh Cross.toml .github/workflows/musl-binaries.yml .github/workflows/release.yml .github/workflows/ci.yml
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -300,7 +306,7 @@ jobs:
       - name: Install Rust 1.95.0 (canonical fmt toolchain)
         id: toolchain
         if: steps.docs.outputs.docs_only != 'true'
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
           toolchain: 1.95.0
           components: rustfmt
@@ -337,7 +343,7 @@ jobs:
     timeout-minutes: 60
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -352,7 +358,9 @@ jobs:
       - name: Install Rust stable
         id: toolchain
         if: steps.docs.outputs.docs_only != 'true'
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
+        with:
+          toolchain: stable
       # rust-toolchain.toml (the release pin) outranks the `rustup default` the
       # action sets, so without this step every lane would run the file's
       # compiler (bh-mk-I11). RUSTUP_TOOLCHAIN outranks the file.
@@ -376,7 +384,7 @@ jobs:
             exit 1
           fi
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.docs.outputs.docs_only != 'true'
         with:
           key: vectors-roundtrip-stable
@@ -436,7 +444,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -455,10 +463,11 @@ jobs:
         # this gate with E0463 (target-not-installed) even though the crate
         # compiles clean for freebsd. Mirrors the sibling `mnemonic-toolkit`
         # freebsd gate (`rust.yml`), which uses `@1.85.0` and stays green.
-        uses: dtolnay/rust-toolchain@1.85.0
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
+          toolchain: '1.85.0'
           targets: x86_64-unknown-freebsd
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.docs.outputs.docs_only != 'true'
         with:
           key: freebsd-compile-gate
@@ -505,7 +514,7 @@ jobs:
             runner: ubuntu-24.04-arm
             arm_native: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
@@ -518,11 +527,11 @@ jobs:
         run: bash ci/docs-only.sh
       - name: Install Rust 1.85.0 + musl target
         if: steps.docs.outputs.docs_only != 'true'
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
           toolchain: '1.85.0'
           targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.docs.outputs.docs_only != 'true'
         with:
           key: musl-check-${{ matrix.target }}
@@ -555,17 +564,56 @@ jobs:
           CC_aarch64_unknown_linux_musl: musl-gcc
         run: cargo nextest run --release -p mk-cli --target ${{ matrix.target }} --no-fail-fast
 
-  release-on-tag:
-    name: release-on-tag
+  # The mk-man.tar.gz of an mk-cli-v* tag. It also runs, doing nothing, on an
+  # mk-codec-v* tag, because release-on-tag needs it and a skipped need would
+  # skip that job too.
+  man-tarball:
+    name: man-tarball
     if: startsWith(github.ref, 'refs/tags/mk-cli-v') || startsWith(github.ref, 'refs/tags/mk-codec-v')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: [build, build-nightly, fmt, vectors-roundtrip]
     permissions:
-      contents: write
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      - name: Build mk-man.tar.gz
+        if: startsWith(github.ref, 'refs/tags/mk-cli-v')
+        run: |
+          set -eu
+          # The version rust-toolchain.toml names; cargo uses it here anyway.
+          rustup toolchain install 1.85.0 --profile minimal --no-self-update
+          cargo +1.85.0 build --locked --release -p mk-cli
+          rm -rf man && mkdir man
+          ./target/release/mk gen-man --out man
+          # Negative canary: zero help-shadow pages (tripwire for an accidental pre-build).
+          if ls man/*-help*.1 >/dev/null 2>&1; then
+            echo "error: gen-man emitted *-help*.1 shadow pages" >&2
+            exit 1
+          fi
+          tar -czf mk-man.tar.gz -C man .
+
+      - name: Hand mk-man.tar.gz to release-on-tag
+        if: startsWith(github.ref, 'refs/tags/mk-cli-v')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mk-man
+          path: mk-man.tar.gz
+          if-no-files-found: error
+          overwrite: true
+
+  release-on-tag:
+    name: release-on-tag
+    if: startsWith(github.ref, 'refs/tags/mk-cli-v') || startsWith(github.ref, 'refs/tags/mk-codec-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    needs: [build, build-nightly, fmt, vectors-roundtrip, man-tarball]
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
       - name: Create GitHub release if missing
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -581,25 +629,18 @@ jobs:
             gh release create "$TAG" --generate-notes || gh release view "$TAG" >/dev/null
           fi
 
-      - name: Install Rust (stable) for man-tarball build
+      - name: Take mk-man.tar.gz from man-tarball
         if: startsWith(github.ref, 'refs/tags/mk-cli-v')
-        run: rustup toolchain install stable --profile minimal
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: mk-man
+          path: .
 
-      - name: Build + attach mk-man.tar.gz release asset
+      - name: Attach mk-man.tar.gz to the release
         if: startsWith(github.ref, 'refs/tags/mk-cli-v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REF: ${{ github.ref }}
         run: |
           set -eu
-          TAG="${GH_REF#refs/tags/}"
-          cargo build --release -p mk-cli
-          rm -rf man && mkdir man
-          ./target/release/mk gen-man --out man
-          # Negative canary: zero help-shadow pages (tripwire for an accidental pre-build).
-          if ls man/*-help*.1 >/dev/null 2>&1; then
-            echo "error: gen-man emitted *-help*.1 shadow pages" >&2
-            exit 1
-          fi
-          tar -czf mk-man.tar.gz -C man .
-          gh release upload "$TAG" mk-man.tar.gz --clobber
+          gh release upload "${GH_REF#refs/tags/}" mk-man.tar.gz --clobber

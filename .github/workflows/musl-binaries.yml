@@ -25,9 +25,9 @@ name: musl-binaries
 # reproducibility gate) against the current branch so `mk`'s offline
 # reproducibility can be CI-verified BEFORE any release tag relies on it. On a
 # `workflow_dispatch` event `github.ref` is the branch, NOT a `refs/tags/mk-cli-v`
-# tag. The `musl-binaries` legs still run -- build, package, minisign sign +
-# verify SHA256SUMS.<arch> -- but their ensure-release / upload steps are
-# tag-only, so a dispatch proves the signing secret works and publishes nothing.
+# tag. The `musl-binaries` legs still run (build, package), and `musl-publish`
+# still signs + verifies SHA256SUMS.<arch>, but its ensure-release / upload steps
+# are tag-only, so a dispatch proves the signing secret works and publishes nothing.
 #
 # Security note: this workflow uses only GitHub-provided trusted context
 # (matrix values, github.ref_name). No interpolation of untrusted user input.
@@ -46,6 +46,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
+
+# Read-only unless a job says otherwise.
+permissions:
+  contents: read
 
 jobs:
   # ── REPRODUCIBILITY: the toolkit-homed gate (a codec re-home) ───────────────
@@ -74,15 +78,14 @@ jobs:
   # remap-off residue check's pipefail/SIGPIPE race and cc-validate's
   # zero-residue false GREEN; an older pin would run the unfixed checks.
   #
-  # toolkit_ref is a CONCRETE SHA (the F-675 fix, see below). It MUST be concrete:
+  # toolkit_ref is a CONCRETE SHA. It MUST be concrete:
   # the empty default falls back to the CALLER's SHA, which does not exist in the
   # toolkit repo (the recipe checkout would 404).
   repro:
-    uses: bg002h/mnemonic-toolkit/.github/workflows/reproducible-musl-build.yml@4120af853ec68dc515cb4ac0eb7245a018a50c78
+    uses: bg002h/mnemonic-toolkit/.github/workflows/reproducible-musl-build.yml@d456916853535e5beb3a169664538fde27dc7bde
     permissions:
       contents: read
       packages: write
-    secrets: inherit
     with:
       crate: mk-cli
       bin: mk
@@ -92,9 +95,9 @@ jobs:
       miniscript_rev: "ff4732e5f75aa555682343cb180fa72ee3e8e9d5"
       git_source_url: "https://github.com/bg002h/descriptor-mnemonic"
       git_source_rev: "5be95b0443071c3e93a172de0874a53d12d98ec2"
-      # Source the centralized recipe from the toolkit at the F-675 fix (4120af85,
-      # toolkit master; contains 327f9a16). MUST match the `uses:` pin above.
-      toolkit_ref: 4120af853ec68dc515cb4ac0eb7245a018a50c78
+      # Source the centralized recipe from the toolkit at the same commit. MUST
+      # match the `uses:` pin above.
+      toolkit_ref: d456916853535e5beb3a169664538fde27dc7bde
 
   # ── REPRODUCIBLE RE-HOME (toolkit-led `reproducible-builds-musl` cycle) ─────
   # The x86_64 leg's BUILD + PACKAGE now run INSIDE the digest-pinned repro
@@ -116,27 +119,26 @@ jobs:
   #
   # NETWORK-ISOLATION BOUNDARY: `--network=none` wraps ONLY the in-container
   # build+package (proving the committed-vendor/ offline build touches no live
-  # host). actions/checkout, ensure-release, and gh release upload REMAIN host
-  # steps WITH network; they read the container-built .tar.gz + SHA256SUMS off
-  # the bind-mounted workspace.
+  # host). actions/checkout and the artifact hand-off to `musl-publish` REMAIN
+  # host steps WITH network; they read the container-built .tar.gz + SHA256SUMS
+  # off the bind-mounted workspace.
   #
-  # On a bare `workflow_dispatch` the legs build, package, sign and verify, and
-  # the step-level tag gates keep ensure-release / upload OFF (no release to
-  # attach to).
+  # On a bare `workflow_dispatch` the legs build and package, `musl-publish`
+  # checks, signs and verifies, and its step-level tag gates keep
+  # ensure-release / upload OFF (no release to attach to).
   musl-binaries:
     name: musl-binary (${{ matrix.target }})
     if: startsWith(github.ref, 'refs/tags/mk-cli-v') || github.event_name == 'workflow_dispatch'
     needs: repro
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # `contents: write` to upload release assets; `packages: read` so the
-    # x86_64 (musl_native) leg can authenticate to GHCR and `docker pull` the
-    # private-by-default BUILT repro image (the re-homed build runs INSIDE it).
+    # `packages: read` so the x86_64 (musl_native) leg can authenticate to GHCR
+    # and `docker pull` the private-by-default BUILT repro image (the re-homed
+    # build runs INSIDE it). Nothing here writes: `musl-publish` uploads.
     permissions:
-      contents: write
+      contents: read
       packages: read
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REF_NAME: ${{ github.ref_name }}
       REPRO_IMAGE: ${{ needs.repro.outputs.image }}
     strategy:
@@ -150,7 +152,7 @@ jobs:
             cross: true
             arch: aarch64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # ── aarch64 (cross) leg — RE-HOMED reproducible ────────────────────────
       # The aarch64 musl binary has no native runner, so it is built via `cross`
@@ -167,12 +169,12 @@ jobs:
       #     committed vendor/ (crates-io and both git sources);
       #   * gzip-pinned tar + a published PROVENANCE.aarch64.txt tuple.
       - if: ${{ matrix.cross }}
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master, 2026-12-09
         with:
           toolchain: '1.85.0'
           targets: ${{ matrix.target }}
       - if: ${{ matrix.cross }}
-        run: cargo install --locked cross
+        run: cargo install cross --locked --version 0.2.5
       - name: build+package-cross (reproducible, digest-pinned via Cross.toml)
         if: ${{ matrix.cross }}
         env:
@@ -286,21 +288,95 @@ jobs:
           } > "PROVENANCE.${ARCH}.txt"
           cat "PROVENANCE.${ARCH}.txt"
 
-      # ── minisign SHA256SUMS.<arch> ─────────────────────────────────────────
-      # A HOST step: it runs after build+package has written the final digest,
-      # and before anything is uploaded. The secret never enters the
-      # --network=none build container or the cross container, and the
-      # reproducibility gate (the `repro` job) runs in other jobs entirely.
-      # Signing only ADDS SHA256SUMS.<arch>.minisig; the step hashes the
-      # tarball, SHA256SUMS.<arch> and PROVENANCE.<arch>.txt before and after,
-      # and fails if a single byte moved.
-      #   release tag : secret missing, or sign/verify failing -> job FAILS
-      #                 before ensure-release, so nothing from this leg uploads
-      #   dispatch    : secret present -> sign + verify, upload nothing
-      #                 secret missing -> warning, unsigned, upload nothing
+      # The next job, `musl-publish`, checks, signs and uploads these.
+      - name: hand the files to musl-publish
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: musl-${{ matrix.arch }}
+          path: |
+            mk-*-${{ matrix.arch }}-linux-musl.tar.gz
+            SHA256SUMS.${{ matrix.arch }}
+            PROVENANCE.${{ matrix.arch }}.txt
+          if-no-files-found: error
+          overwrite: true
+
+  # ── PUBLISH: check, sign and upload what `musl-binaries` built ─────────────
+  # A job of its own, on a fresh runner: no checkout, no compiler, nothing
+  # installed but Ubuntu's minisign. It takes the three files of each arch from
+  # the workflow artifact, and refuses them unless the tarball's SHA-256 equals
+  # the one the `repro` job measured on its own build of the same commit
+  # (needs.repro.outputs.sha256_<arch>).
+  #
+  # It needs BOTH build legs: nothing is published for one arch when the other
+  # did not build.
+  #
+  # Signing only ADDS SHA256SUMS.<arch>.minisig; the step hashes the
+  # tarball, SHA256SUMS.<arch> and PROVENANCE.<arch>.txt before and after,
+  # and fails if a single byte moved.
+  #   release tag : secret missing, or sign/verify failing -> job FAILS
+  #                 before ensure-release, so nothing from this leg uploads
+  #   dispatch    : secret present -> sign + verify, upload nothing
+  #                 secret missing -> warning, unsigned, upload nothing
+  musl-publish:
+    name: musl-publish (${{ matrix.arch }})
+    if: startsWith(github.ref, 'refs/tags/mk-cli-v') || github.event_name == 'workflow_dispatch'
+    needs: [repro, musl-binaries]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      REF_NAME: ${{ github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            repro_sha256: ${{ needs.repro.outputs.sha256_x86_64 }}
+          - arch: aarch64
+            repro_sha256: ${{ needs.repro.outputs.sha256_aarch64 }}
+    steps:
+      - name: take the files `musl-binaries` built
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: musl-${{ matrix.arch }}
+          path: .
+      - name: check the files (names, sums, and the hash `repro` measured)
+        env:
+          ARCH: ${{ matrix.arch }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/mk-cli-v') }}
+          REPRO_SHA256: ${{ matrix.repro_sha256 }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob dotglob
+          tars=( mk-*-"${ARCH}"-linux-musl.tar.gz )
+          [ "${#tars[@]}" -eq 1 ] || { echo "::error::expected one mk-*-${ARCH}-linux-musl.tar.gz, found ${#tars[@]}"; exit 1; }
+          TAR="${tars[0]}"
+          if [ "$IS_RELEASE" = "true" ] && [ "$TAR" != "mk-${REF_NAME##*-v}-${ARCH}-linux-musl.tar.gz" ]; then
+            echo "::error::$TAR is not named after the tag $REF_NAME"; exit 1
+          fi
+          for f in *; do
+            case "$f" in
+              "$TAR"|"SHA256SUMS.${ARCH}"|"PROVENANCE.${ARCH}.txt") ;;
+              *) echo "::error::unexpected file from the build job: $f"; exit 1 ;;
+            esac
+            [ -f "$f" ] && [ ! -L "$f" ] && [ -s "$f" ] || { echo "::error::$f is empty or not a plain file"; exit 1; }
+          done
+          [ -f "SHA256SUMS.${ARCH}" ] && [ -f "PROVENANCE.${ARCH}.txt" ] || { echo "::error::SHA256SUMS.${ARCH} or PROVENANCE.${ARCH}.txt is missing"; exit 1; }
+          line="$(sha256sum "$TAR")"
+          [ "$(cat "SHA256SUMS.${ARCH}")" = "$line" ] || { echo "::error::SHA256SUMS.${ARCH} does not match $TAR"; exit 1; }
+          got="${line%% *}"
+          [[ "$REPRO_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::the repro job reported no hash for ${ARCH}"; exit 1; }
+          if [ "$got" != "$REPRO_SHA256" ]; then
+            echo "::error::$TAR is $got, but the repro job built $REPRO_SHA256 from the same commit; nothing is published"
+            exit 1
+          fi
+          echo "ok: $TAR $got, equal to the repro job's build"
       - name: install minisign
         run: sudo apt-get update -qq && sudo apt-get install -y -qq minisign
-      - name: sign SHA256SUMS.${{ matrix.arch }} (host, after the digest is final)
+      - name: sign SHA256SUMS.${{ matrix.arch }}
         id: sign
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
@@ -360,7 +436,7 @@ jobs:
       # only commits containing this signing step, or the old unsigned one runs.)
       - name: dispatch -- keep the signed SHA256SUMS.${{ matrix.arch }} as a workflow artifact
         if: ${{ !startsWith(github.ref, 'refs/tags/mk-cli-v') && steps.sign.outputs.signed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: signed-sums-${{ matrix.arch }}
           path: SHA256SUMS.${{ matrix.arch }}*

@@ -251,9 +251,10 @@ effective* — when the two real paths differ.
 `musl-binaries.yml` has a `workflow_dispatch` trigger; a bare "Run workflow"
 click runs the `repro` caller job (the toolkit gate) against the current branch.
 On a `workflow_dispatch` event `github.ref` is the branch, not a `mk-cli-v` tag,
-so the tag-gated `musl-binaries` build + release-upload job is skipped — only the
-gate runs. That proves `mk`'s offline reproducibility BEFORE any
-release tag relies on it.
+so every release-upload step is skipped. The `musl-binaries` legs build and
+`musl-publish` compares their tarballs with the gate's; nothing is uploaded to a
+release. That proves `mk`'s offline reproducibility BEFORE any release tag relies
+on it.
 
 To reproduce the two-distinct-path proof yourself, inside the container. The three
 scripts are not in this repository: they are the toolkit's `ci/repro/`, at the commit
@@ -293,7 +294,7 @@ image = "ghcr.io/cross-rs/aarch64-unknown-linux-musl@sha256:702154f52b2d8091671a
 
 (Resolved at adoption time, 2026-06-24, via the GHCR registry manifest API:
 `ghcr.io/cross-rs/aarch64-unknown-linux-musl` tag `0.2.5` == `latest` — the
-version `cargo install --locked cross` resolves to.)
+version `cargo install cross --locked --version 0.2.5` resolves to.)
 
 `cross` does **not** forward host env into its container automatically, so the
 determinism-bearing vars are listed under `Cross.toml [build.env] passthrough`
