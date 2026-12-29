@@ -212,11 +212,17 @@ minisign -Vm SHA256SUMS.x86_64 -P RWRUl0DYNI0r72HYC0ou+T/7pHEf0km3a8RWHwqGwZmIEM
 sha256sum -c SHA256SUMS.x86_64 --ignore-missing
 ```
 
+**Look at the version too.** `minisign` prints a line
+`Trusted comment: mk mk-cli-v<ver> <checksum file>`. Check
+that `<ver>` is the release you meant to download. Every signed release uses the
+same key, so an older one offered in its place passes both commands. If the line
+names another version, or none, do not use the files.
+
 (Swap in the checksum file for your platform from the table. On macOS, where
 `sha256sum` is usually absent, use `shasum -a 256 -c <file> --ignore-missing`.) A signature
 proves who published the checksums; the checksum alone proves only that the
 download is intact. Releases from before signing began have no `.minisig`.
-The toolkit's `scripts/install.sh` runs this check for you when `minisign` is
+The toolkit's `scripts/install.sh` runs these two commands for you when `minisign` is
 installed.
 
 
@@ -253,9 +259,10 @@ click runs the `repro` caller job (the toolkit gate) against the current branch.
 On a `workflow_dispatch` event `github.ref` is the branch, not a `mk-cli-v` tag,
 so every release-upload step is skipped. The `musl-binaries` legs build, and
 `musl-publish` compares their tarballs with the gate's. Where the signing secret is
-set, `musl-publish` also signs the checksum files with the release key and checks
-the signatures, as it does for a release; nothing is uploaded to one. The comparison
-proves `mk`'s offline reproducibility BEFORE any release tag relies on it.
+set, `musl-publish` also signs a short note that names no program, and checks the
+signature; nothing is uploaded to a release. Start such a run from a branch: one
+started from a `mk-cli-v` tag signs the checksum files and uploads to that release.
+The comparison proves `mk`'s offline reproducibility BEFORE any release tag relies on it.
 
 To reproduce the two-distinct-path proof yourself, inside the container. The three
 scripts are not in this repository: they are the toolkit's `ci/repro/`, at the commit

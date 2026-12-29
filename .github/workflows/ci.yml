@@ -288,6 +288,12 @@ jobs:
         run: |
           bash ci/release-pins.test.sh
           bash ci/release-pins.sh Cross.toml .github/workflows/musl-binaries.yml .github/workflows/release.yml .github/workflows/ci.yml
+      - name: A trial of the release signs no program
+        shell: bash
+        run: |
+          sudo apt-get update && sudo apt-get install -y minisign python3-yaml
+          python3 -I ci/release-signing.test.py mk mk-cli-v \
+            .github/workflows/release.yml .github/workflows/musl-binaries.yml
       - name: Docs-only change? (skips the steps below when every changed file is documentation)
         id: docs
         shell: bash
