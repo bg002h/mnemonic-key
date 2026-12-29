@@ -117,6 +117,8 @@ fn encode_refuses_each_known_purpose_without_its_mark() {
         ("m/86/1/0", "m/86h/1h/0h"),
         ("m/87/1/0", "m/87h/1h/0h"),
         ("m/84", "m/84h"),
+        ("m/352/1/0/0", "m/352h/1h/0h/0h"),
+        ("m/270028/1/5/0", "m/270028h/1h/5h/0"),
     ] {
         let purpose = typed.split('/').nth(1).unwrap();
         let what = format!("begins with {purpose} without its hardening mark");
@@ -152,6 +154,18 @@ fn encode_refuses_a_mark_lost_after_the_purpose() {
                 "0 at step 3",
                 "m/84h/1h/0h/0/0",
             ),
+            (
+                "m/352M/1M/0M/1",
+                "m/352h/1h/0h/1",
+                "1 at step 4",
+                "m/352h/1h/0h/1h",
+            ),
+            (
+                "m/270028M/1M/5",
+                "m/270028h/1h/5",
+                "5 at step 3",
+                "m/270028h/1h/5h",
+            ),
         ] {
             let what = format!("has {step} without its hardening mark");
             refused(&typed.replace('M', marked), read, &what, meant);
@@ -177,7 +191,11 @@ fn encode_takes_right_and_custom_paths_as_before() {
         "m/87h/1h/0h",
         "m/0/0",
         "m/1/84/0",
-        "m/270028/1/0",
+        "m/352h/1h/0h",
+        "m/352h/1h/0h/1h/0",
+        "m/270028h/1h/5h",
+        "m/270028h/1h/5h/0/3",
+        "m/270029/1/0",
         "m/9999h/1/0",
     ] {
         for exact in [false, true] {
@@ -254,6 +272,7 @@ fn reading_a_card_at_such_a_path_says_one_line() {
     for (path, what) in [
         ("m/48/1/0/2", "48 at step 1"),
         ("m/84h/1h/0", "0 at step 3"),
+        ("m/270028/1/5/0", "270028 at step 1"),
     ] {
         let strings = card(path);
         let note = format!(

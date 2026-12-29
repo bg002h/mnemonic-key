@@ -526,7 +526,9 @@ fn an_untied_card_says_whose_addresses_these_are() {
         let note = format!(
             "note: the card names no wallet: these are the addresses of its key alone ({kind}, \
              {network}). A wallet with more keys or other rules has other addresses; take those \
-             from its policy card with md address.\n"
+             from its policy card with md address. Before you use any of these, compare one with \
+             the wallet's own list: if the path on the card is wrong, the wallet may not watch \
+             them. An address that agrees does not prove the path.\n"
         );
         assert_eq!(err.matches(&note).count(), 1, "{err}");
     }
