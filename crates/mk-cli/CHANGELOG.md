@@ -32,6 +32,11 @@ Next release: 0.25.0
 - `mk encode --out /dev/stdout` with stdout closed exits 32.
 - `mk gen-man` and `mk vectors --out` refuse a name that is a link or not a regular file (exit 8), replace a file as a whole, and say how many they replaced.
 - The help says what correction does and where it ends.
+- `mk encode` without a policy card says that it took the path and the fingerprint as given; with a policy card that holds no fingerprint for the key, that it took the fingerprint as given. `mk address` on a card that names no wallet says to compare an address with the wallet before using any.
+- `mk verify` with a policy card says when no fingerprint was compared, on stderr and in its OK line; an entry of `membership` in `--json` has `fingerprint_compared`.
+- `mk encode` refuses (exit 2) a path that begins with 352 or 270028 where a hardened step has no hardening mark, as it does for the other purposes; `--path-exact` takes it, and the verbs that read a card say so.
+- The note on a card of version 0 and both README files say where to download `mk` 0.23.0.
+- `mk encode` and `mk verify` say what took the place of `--policy-id-stub`. The flag stays refused (exit 64).
 
 ## [0.24.0] — 2026-12-26
 
