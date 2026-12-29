@@ -1,7 +1,8 @@
 //! A path typed without quotes loses its `'` marks to the shell, and what is
 //! left (`m/48/1/0/2`) reads as a good path of keys that no wallet watches.
 //! Under a known purpose, the purpose and the steps down to the account (for 48
-//! the script type) are hardened by rule. `mk encode` refuses a path where one
+//! the script type, for 352 the step after the account, for 270028 the seat) are
+//! hardened by rule. `mk encode` refuses a path where one
 //! of them has no mark (2) unless `--path-exact`; a verb that reads a card only
 //! says so on stderr. The steps below those are unhardened and are not looked at.
 
@@ -9,13 +10,15 @@ use bitcoin::bip32::{ChildNumber, DerivationPath};
 
 use crate::error::{CliError, Result};
 
-/// The steps that are hardened under `purpose`, the purpose included. These are
-/// the toolkit's purposes (`key_claims.rs`).
+/// The steps that are hardened under `purpose`, the purpose included: the
+/// purposes of `coin_type.rs`, and 45. 352 is BIP 352
+/// (`m/352'/coin'/account'/0'` or `1'`), 270028 is Refugium
+/// (`m/270028'/coin'/seat'`).
 fn hardened_steps(purpose: u32) -> Option<usize> {
     match purpose {
         45 => Some(1),
-        48 => Some(4),
-        44 | 49 | 84 | 86 | 87 => Some(3),
+        48 | 352 => Some(4),
+        44 | 49 | 84 | 86 | 87 | 270028 => Some(3),
         _ => None,
     }
 }
