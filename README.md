@@ -1,10 +1,18 @@
 # Mnemonic Key (MK)
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 A specification for backing up bitcoin extended public keys (xpubs) on durable media (paper, steel) in a form that is compact, can be copied by hand, and corrects up to 4 wrong characters in each string. Designed to engrave alongside a [Mnemonic Descriptor (MD)](https://github.com/bg002h/descriptor-mnemonic) policy card for foreign-xpub multisig recovery.
 
 > **Status: version 1 of the format, first released in mk-codec 0.9.0 and mk-cli 0.24.0.**
-> The wire format is locked per the closure design at
-> [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md);
+> The wire format follows the closure design at
+> [`docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md`](docs/superpowers/specs/2026-04-29-mk1-open-questions-closure-design.md)
+> and may still change before the software reaches v1;
 > [`crates/mk-codec`](crates/mk-codec/) provides a working
 > `KeyCard` ↔ `Vec<String>` round-trip with BCH error correction and
 > a canonical 53-vector conformance corpus (21 clean + 32 negative), and
