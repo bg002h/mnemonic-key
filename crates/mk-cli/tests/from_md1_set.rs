@@ -21,7 +21,7 @@ use assert_cmd::cargo::CommandCargoExt;
 
 /// A REAL keyed wallet-policy md1, five chunks, minted by the primary
 /// `md encode --force-chunked` — the same fixture `from_md1_chunk_sets.rs` uses.
-/// A keyed policy is 246 data symbols against a regular-code cap of 80, so it
+/// A keyed policy is 259 data symbols against a regular-code cap of 80, so it
 /// cannot arrive any other way.
 const KEYED_POLICY_A: [&str; 5] = [
     "md1ps5ss3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sg8ujjpvj8vjsdd",

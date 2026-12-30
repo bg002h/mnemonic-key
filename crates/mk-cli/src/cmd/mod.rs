@@ -451,7 +451,7 @@ pub fn refuse_unread_md1_version(values: &[String]) -> Result<()> {
 /// Partition `--from-md1` values into CARDS, preserving first-appearance order.
 ///
 /// One `--from-md1` value is one md1 STRING, but one card may be several
-/// strings: a keyed wallet policy is 246 data symbols and the codex32 regular
+/// strings: a keyed wallet policy is 259 data symbols and the codex32 regular
 /// code caps a single md1 string at 80, so every keyed card in the
 /// constellation arrives as a chunk SET. Chunks are grouped by the 20-bit
 /// chunk-set id in their wire header, which means they need not be adjacent or
@@ -475,8 +475,8 @@ pub fn group_md1_cards(values: &[String]) -> Vec<Vec<&str>> {
     groups.into_iter().map(|(_, v)| v).collect()
 }
 
-/// The 65-byte identity md1 stores for a concrete key: 32-byte chain code
-/// followed by the 33-byte compressed public key (`TlvSection::pubkeys`).
+/// The 65 bytes by which md1 names a concrete key: 32-byte chain code followed
+/// by the 33-byte compressed public key (`md_codec::AccountKey::key`).
 ///
 /// Compared as bytes rather than as a base58 xpub string so the check cannot be
 /// defeated by an equivalent re-serialization (a SLIP-132 `Zpub`, or a differing

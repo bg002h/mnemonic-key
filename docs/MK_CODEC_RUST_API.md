@@ -116,7 +116,7 @@ stands behind that. Compare what is read with the wallet.
 
 A card may carry up to 255 wallet ties, 4 bytes each. A tie names a wallet by
 its addresses and its keys (`SPEC_mk_v0_1.md` §3.3), whatever policy card it
-came from, and only a policy card that holds every key has one. md-codec (0.54.0
+came from, and only a policy card that holds every key has one. md-codec (0.55.0
 or later, feature `derive`) computes it:
 
 ```rust
