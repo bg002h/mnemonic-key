@@ -367,10 +367,7 @@ const POLICY: [&str; 4] = [
 fn policy_at(key_path: &str, path: &str) -> String {
     let mut d = md_codec::reassemble(&POLICY).unwrap();
     let key: Xpub = key(key_path).1.parse().unwrap();
-    let mut wire = [0u8; 65];
-    wire[..32].copy_from_slice(key.chain_code.as_bytes());
-    wire[32..].copy_from_slice(&key.public_key.serialize());
-    d.tlv.pubkeys.as_mut().unwrap()[0].1 = wire;
+    d.tlv.pubkeys.as_mut().unwrap()[0].1 = md_codec::AccountKey::from_xpub(&key);
     d.tlv.fingerprints = None;
     let md_codec::origin_path::PathDeclPaths::Shared(shared) = &mut d.path_decl.paths else {
         panic!("one path for both keys");

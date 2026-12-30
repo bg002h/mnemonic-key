@@ -173,7 +173,7 @@ pub fn single_key_wallet_tie(xpub: &Xpub, ty: AddressType) -> Result<[u8; 4]> {
         },
     };
     let mut tlv = TlvSection::new_empty();
-    tlv.pubkeys = Some(vec![(0, crate::cmd::xpub_identity_65(xpub))]);
+    tlv.pubkeys = Some(vec![(0, md_codec::AccountKey::from_xpub(xpub))]);
     Ok(md_codec::compute_wallet_tie(&Descriptor {
         n: 1,
         path_decl: PathDecl {

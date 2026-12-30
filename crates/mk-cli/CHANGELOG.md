@@ -11,6 +11,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.25.0
 
+**`mk encode --from-md1` and the other places that take a policy card read `md1` cards with keys in their new form, which holds the parent fingerprint of each key.** It does not read such cards made by earlier releases of `md` and `mnemonic`: make them again.
+
 **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
 
 **Fix (secret): the text about a secret in the shell history no longer runs a script that rewrites the history, and no longer promises that the secret is gone.** It says that the shell may have kept the command and the secret; that for a secret that guards real money the safe way is a new one, since copies can stay behind that nobody finds; one line for bash and zsh and two for fish, to take the command out (in fish the answer is the number of every line that shows the command, each typed twice with two dots, as in `1..1` or `1..1 2..2`); on macOS, to open the main history file by name and to delete the copies that Terminal keeps for each window; and that your editor, your shell or a backup can hold a copy.
