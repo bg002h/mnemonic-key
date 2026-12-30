@@ -13,10 +13,11 @@ Next release: 0.25.0
 
 **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
 
-**Fix (secret): the text about a secret in the shell history no longer runs a script that rewrites the history, and no longer promises that the secret is gone.** It says that the shell may have kept the command and the secret; that for a secret that guards real money the safe way is a new one, since copies can stay behind that nobody finds; one line for bash and zsh and one for fish, to take the command out (in fish the answer is the number typed twice with two dots, as in `1..1`); on macOS, to do the same in the files of Terminal; and that your editor, your shell or a backup can hold a copy.
+**Fix (secret): the text about a secret in the shell history no longer runs a script that rewrites the history, and no longer promises that the secret is gone.** It says that the shell may have kept the command and the secret; that for a secret that guards real money the safe way is a new one, since copies can stay behind that nobody finds; one line for bash and zsh and two for fish, to take the command out (in fish the answer is the number of every line that shows the command, each typed twice with two dots, as in `1..1` or `1..1 2..2`); on macOS, to open the main history file by name and to delete the copies that Terminal keeps for each window; and that your editor, your shell or a backup can hold a copy.
 
 ### Changed
 
+- `mk decode` and `mk inspect` say when a card has its path in the short form; their `--json` has `short_path`.
 - **`mk address` gives addresses for a tied card only when the card names the wallet of its key alone**, of the address type that is printed. A card that names another wallet is refused (exit 2) and no flag changes that; the refusal says how `md address` gives the wallet's addresses. For a card that names no wallet, a note says that these are the addresses of the key alone, with their type and network. For a card that names other wallets as well, a note says which one the addresses are of. A card at 45h is refused like one at 48h or 87h.
 - A card of version 0 is refused as before, and a note says that this is no fault and that `mk` 0.23.0 reads it. A card with the reserved bit gets a note that it may come from a newer `mk`.
 - A card that breaks a key rule at depth 0 or 1 is refused by every verb (exit 2), and nothing of it is printed.
@@ -31,6 +32,11 @@ Next release: 0.25.0
 - `mk encode --out /dev/stdout` with stdout closed exits 32.
 - `mk gen-man` and `mk vectors --out` refuse a name that is a link or not a regular file (exit 8), replace a file as a whole, and say how many they replaced.
 - The help says what correction does and where it ends.
+- `mk encode` without a policy card says that it took the path and the fingerprint as given; with a policy card that holds no fingerprint for the key, that it took the fingerprint as given. `mk address` on a card that names no wallet says to compare an address with the wallet before using any.
+- `mk verify` with a policy card says when no fingerprint was compared, on stderr and in its OK line; an entry of `membership` in `--json` has `fingerprint_compared`.
+- `mk encode` refuses (exit 2) a path that begins with 352 or 270028 where a hardened step has no hardening mark, as it does for the other purposes; `--path-exact` takes it, and the verbs that read a card say so.
+- The note on a card of version 0 and both README files say where to download `mk` 0.23.0.
+- `mk encode` and `mk verify` say what took the place of `--policy-id-stub`. The flag stays refused (exit 64).
 
 ## [0.24.0] — 2026-12-26
 

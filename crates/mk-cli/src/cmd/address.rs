@@ -153,7 +153,9 @@ pub fn run(args: AddressArgs) -> Result<u8> {
         eprintln!(
             "note: the card names no wallet: these are the addresses of its key alone ({}, {}). A \
              wallet with more keys or other rules has other addresses; take those from its policy \
-             card with md address.",
+             card with md address. Before you use any of these, compare one with the wallet's own \
+             list: if the path on the card is wrong, the wallet may not watch them. \
+             An address that agrees does not prove the path.",
             addr_type.label(),
             network.label()
         );

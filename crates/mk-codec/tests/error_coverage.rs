@@ -70,6 +70,7 @@ enum ErrorVariantName {
     WalletTieCountZero,
     WalletTiesNotAscending,
     InvalidPathIndicator,
+    NoShortPath,
     PathTooDeep,
     InvalidPathComponent,
     InvalidXpubVersion,
@@ -107,6 +108,7 @@ impl ErrorVariantName {
             Self::WalletTieCountZero => "mk1: the card says that it names a wallet, and names none",
             Self::WalletTiesNotAscending => "mk1: the wallets on the card are not in order",
             Self::InvalidPathIndicator => "invalid path indicator byte",
+            Self::NoShortPath => "mk1: this origin path has no short form",
             Self::PathTooDeep => "path too deep",
             Self::InvalidPathComponent => "invalid path component",
             Self::InvalidXpubVersion => "invalid xpub version",
@@ -131,6 +133,9 @@ fn is_exempt(variant: &ErrorVariantName) -> Option<&'static str> {
     match variant {
         ErrorVariantName::InvalidSymbol => Some(
             "encoder-only: raw symbols are checked in the BCH encoder unit test. Decoding maps alphabet characters to five-bit values.",
+        ),
+        ErrorVariantName::NoShortPath => Some(
+            "encoder-only: a decoded card has short_path set only when its path has a short form.",
         ),
         ErrorVariantName::CardPayloadTooLarge => Some(
             "encoder-only: emitted from `split_into_chunks` (chunk.rs); not \

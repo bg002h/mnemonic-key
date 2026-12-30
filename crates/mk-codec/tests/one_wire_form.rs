@@ -1,4 +1,4 @@
-//! Each origin path has one form on the wire; every other form is refused.
+//! Each origin path of the standard table has one form on the wire; every other form is refused.
 //!
 //! A second form is not harmless: the set id is the hash of the bytes, so a
 //! plate in another form is told that its id "was not derived from its

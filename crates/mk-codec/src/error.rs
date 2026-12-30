@@ -143,9 +143,10 @@ pub enum Error {
     #[error("mk1: a card can name at most 255 wallets, not {0}")]
     TooManyWalletTies(usize),
 
-    /// Origin-path indicator byte is outside the standard table or in the
-    /// reserved range. (Per SPEC §3.5 the reserved indicators are 0x00,
-    /// 0x08-0x10, 0x18-0xFD, and 0xFF. 0x16 — BIP 48 testnet nested-segwit
+    /// Origin-path indicator byte is outside the defined tables, that is, in
+    /// the reserved range. (Per SPEC §3.5 the reserved indicators are 0x00,
+    /// 0x09, 0x0C-0x10, 0x19, 0x1C-0x20, 0x2C-0x30, 0x3C-0x3F, 0x80-0xFD,
+    /// and 0xFF. 0x16 — BIP 48 testnet nested-segwit
     /// multisig, `m/48'/1'/0'/1'` — was reserved-pending an md1 dictionary
     /// update in v0.1.x but has been ASSIGNED since v0.2.0; see
     /// `bytecode::path::STANDARD_PATHS` and FOLLOWUPS
@@ -153,6 +154,11 @@ pub enum Error {
     /// mk-codec-v0.2.0).)
     #[error("invalid path indicator byte: 0x{0:02x}")]
     InvalidPathIndicator(u8),
+
+    /// Encoder-side: `short_path` is true on a card whose origin path has no
+    /// short form.
+    #[error("mk1: this origin path has no short form")]
+    NoShortPath,
 
     /// Explicit path declared `component_count > MAX_PATH_COMPONENTS`
     /// (closure Q-3 lock: max 10, was 32 in the pre-closure draft).
@@ -314,6 +320,7 @@ impl Error {
             Error::WalletTiesNotAscending => "WalletTiesNotAscending",
             Error::TooManyWalletTies(_) => "TooManyWalletTies",
             Error::InvalidPathIndicator(_) => "InvalidPathIndicator",
+            Error::NoShortPath => "NoShortPath",
             Error::PathTooDeep(_) => "PathTooDeep",
             Error::InvalidPathComponent(_) => "InvalidPathComponent",
             Error::InvalidXpubVersion(_) => "InvalidXpubVersion",

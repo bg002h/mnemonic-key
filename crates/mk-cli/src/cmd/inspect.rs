@@ -100,6 +100,9 @@ fn emit_text(card: &KeyCard, strings: &[String], variants: &[&str], declared_csi
     for (i, comp) in path_components_text(card).into_iter().enumerate() {
         println!("  component[{i}]:       {comp}");
     }
+    if card.short_path {
+        println!("path_form:           short");
+    }
     println!("wallet_ties:         {}", wallet_ties_text(card));
     println!("chunks:              {}", strings.len());
     for (i, v) in variants.iter().enumerate() {
@@ -127,6 +130,7 @@ fn emit_json(
         "origin_fingerprint": card.origin_fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.origin_path.to_string(),
         "origin_path_components": path_components,
+        "short_path": card.short_path,
         "wallet_ties": wallet_ties_json(card),
         "chunks": strings.len(),
         "chunk_variants": variants,

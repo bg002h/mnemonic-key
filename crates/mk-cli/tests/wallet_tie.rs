@@ -305,7 +305,8 @@ fn card_of_version_0_is_refused() {
             2,
             "mk1 version 0 is not one this release reads (it reads 1)\nnote: cards made \
              before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads them, and says \
-             whether this card is whole.",
+             whether this card is whole. Download it from \
+             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0",
         );
     }
     let o = mk(&["repair", VERSION_0_A[0], VERSION_0_A[1]]);
@@ -350,7 +351,7 @@ fn encode_from_partly_keyed_md1_is_refused() {
 fn encode_untied_from_nothing_else() {
     let o = encode(A, &["--untied"]);
     assert_eq!(o.strings().concat().len(), 183);
-    assert_eq!(o.stderr.lines().next(), Some(M9));
+    assert_eq!(o.stderr.lines().nth(1), Some(M9));
 
     // Several cards in one run: one note, after the last card.
     let dir = tempfile::tempdir().unwrap();
@@ -451,7 +452,7 @@ fn verify_tie_flags() {
     assert_eq!(verify(&TIED_A, &["--tie", ONE_TIE]).code, 0);
 
     let doc = verify_json(&UNTIED_A, &from_md1(ONE));
-    let row = |result| serde_json::json!([{"wallet_tie": ONE_TIE, "result": result}]);
+    let row = |result| serde_json::json!([{"wallet_tie": ONE_TIE, "result": result, "fingerprint_compared": true}]);
     assert_eq!(doc["membership"], row("key_only"));
     assert_eq!(doc["wallet_ties"], serde_json::json!([]));
     assert!(doc["chunk_set_id"].get("bundle_stamped").is_none());
@@ -493,8 +494,202 @@ fn encode_tie_zero() {
         o.stderr
             .starts_with("error: --tie: invalid hex (not echoed); ")
     );
-    // The old name is gone, without an alias.
-    assert_eq!(encode(A, &["--policy-id-stub", ONE_TIE]).code, 64);
+}
+
+/// The flag that the tie replaced is refused, and the refusal says what took its
+/// place. Its value is not echoed.
+#[test]
+fn policy_id_stub_says_what_took_its_place() {
+    let gone = "--policy-id-stub is gone since mk 0.24.0. A card now names a wallet by its tie, \
+                which is another value: do not give the old one to --tie. Give the policy card \
+                that holds every key with --from-md1 or --from-md1-set";
+    let encode_text = format!(
+        "{gone}, or use --untied for a card that names no wallet. A program that prints \
+         --policy-id-stub is older than this mk and may refuse the new card: update it first"
+    );
+    for extra in [
+        &["--policy-id-stub", ONE_TIE][..],
+        &["--policy-id-stub=7cb27ebf"],
+        &["--policy-id-stub"],
+        &["--policy-id-stub", ONE_TIE, "--policy-id-stub", TWO_TIE],
+        &["--policy-id-stub", ONE_TIE, "--tie", ONE_TIE],
+    ] {
+        encode(A, extra).refused(64, &encode_text);
+        verify(&TIED_A, extra).refused(64, gone);
+    }
+    for verb in ["encode", "verify"] {
+        let help = mk(&[verb, "--help"]);
+        assert!(help.code == 0 && !help.stdout.contains("policy-id-stub"));
+    }
+    assert!(!mk(&["gui-schema"]).stdout.contains("policy-id-stub"));
+}
+
+/// The strings of `policy` without the master fingerprints of its keys: the same
+/// wallet, with the same tie.
+fn without_fingerprints(policy: &str) -> String {
+    let strings: Vec<&str> = policy.lines().collect();
+    let mut d = md_codec::reassemble(&strings).unwrap();
+    assert!(d.tlv.fingerprints.take().is_some());
+    md_codec::split(&d).unwrap().join("\n") + "\n"
+}
+
+const MATCH_BUT: &str = "OK: mk1 string(s) decode cleanly (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match, but no fingerprint was compared)\n";
+
+#[test]
+fn verify_says_when_no_fingerprint_was_compared() {
+    let bare = without_fingerprints(ONE);
+    let (bare, full) = (from_md1(&bare), from_md1(ONE));
+    let fp = |o: &Out| o.stderr.contains("fingerprint");
+    let compared = |card: &[&str], extra: &[&str]| {
+        verify_json(card, extra)["membership"][0]["fingerprint_compared"].clone()
+    };
+
+    // The card has a wrong fingerprint and the policy card has none.
+    let mut args = vec!["encode", "--xpub", A, "--origin-path", PATH];
+    args.extend(["--origin-fingerprint", "deadbeef"]);
+    args.extend(&bare);
+    let wrong = mk(&args);
+    let wrong = wrong.strings();
+    let o = verify(&wrong, &bare);
+    assert_eq!((o.code, o.stdout.as_str()), (0, MATCH_BUT), "{}", o.stderr);
+    assert!(o.says("note: the card's fingerprint deadbeef was not compared: no policy card given here holds one for this key. Compare it with what the wallet shows."), "{}", o.stderr);
+    assert_eq!(compared(&wrong, &bare), false);
+
+    // One policy card of two has the fingerprint: it was compared.
+    let two = [&bare[..], &full].concat();
+    let o = verify(&TIED_A, &two);
+    assert_eq!((o.code, o.stdout.as_str()), (0, TIED_OK), "{}", o.stderr);
+    assert!(!fp(&o), "{}", o.stderr);
+    let doc = verify_json(&TIED_A, &two);
+    assert_eq!(doc["membership"][0]["fingerprint_compared"], false);
+    assert_eq!(doc["membership"][1]["fingerprint_compared"], true);
+
+    // Compared with --origin-fingerprint, or with the policy card.
+    let typed = [&bare[..], &["--origin-fingerprint", "73c5da0a"]].concat();
+    for extra in [&typed, &full] {
+        let o = verify(&TIED_A, extra);
+        assert_eq!((o.code, o.stdout.as_str()), (0, TIED_OK), "{}", o.stderr);
+        assert!(!fp(&o), "{}", o.stderr);
+    }
+
+    // The card has none.
+    let mut args = vec!["encode", "--xpub", A, "--origin-path", PATH];
+    args.extend(["--privacy-preserving", "--tie", ONE_TIE]);
+    let private = mk(&args);
+    let private = private.strings();
+    for (policy, note) in [
+        (
+            &full,
+            "note: no fingerprint was compared: the card holds none. The policy card has 73c5da0a for this key.",
+        ),
+        (
+            &bare,
+            "note: no fingerprint was compared: neither the card nor a policy card given here holds one for this key.",
+        ),
+    ] {
+        let o = verify(&private, policy);
+        assert_eq!((o.code, o.stdout.as_str()), (0, MATCH_BUT), "{}", o.stderr);
+        assert!(o.says(note), "{}", o.stderr);
+        assert_eq!(compared(&private, policy), false);
+    }
+
+    // A card that names no wallet keeps its line on stdout and gets the note.
+    let o = verify(&UNTIED_A, &bare);
+    assert_eq!((o.code, o.stdout.as_str()), (0, UNTIED_OK), "{}", o.stderr);
+    assert!(o.says(COMPARED_KEY_ONLY) && fp(&o), "{}", o.stderr);
+    // Without a policy card nothing is said of it.
+    assert!(!fp(&verify(&TIED_A, &["--tie", ONE_TIE])));
+}
+
+/// What `mk encode` took as given is said once, before the note on the wallet.
+#[test]
+fn encode_says_what_it_took_as_given() {
+    let bare = without_fingerprints(ONE);
+    let said = |o: &Out| -> Vec<String> {
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        let lines = o
+            .stderr
+            .lines()
+            .filter(|l| l.contains("as given") || l.contains("give them"));
+        lines.map(str::to_string).collect()
+    };
+    let typed = "note: mk cannot tell whether the path m/48h/1h/0h/2h and the fingerprint 73c5da0a belong to this key, and took them as given. Compare both with what the wallet shows.";
+    for extra in [
+        &["--untied"][..],
+        &["--tie", ONE_TIE],
+        &["--untied", "--json"],
+    ] {
+        assert_eq!(said(&encode(A, extra)), [typed]);
+    }
+    let mut args = vec!["encode", "--xpub", A, "--origin-path", PATH];
+    args.push("--privacy-preserving");
+    let private = |extra: &[&str]| said(&mk(&[&args[..], extra].concat()));
+    assert_eq!(
+        private(&["--untied"]),
+        [
+            "note: mk cannot tell whether the path m/48h/1h/0h/2h belongs to this key, and took it as given. Compare it with what the wallet shows."
+        ]
+    );
+
+    // A policy card compares the path, and the fingerprint when it has one.
+    assert_eq!(said(&encode(A, &from_md1(ONE))), [""; 0]);
+    assert_eq!(private(&from_md1(&bare)), [""; 0]);
+    assert_eq!(
+        said(&encode(A, &[from_md1(&bare), from_md1(ONE)].concat())),
+        [""; 0]
+    );
+    assert_eq!(
+        said(&encode(A, &from_md1(&bare))),
+        [
+            "note: the fingerprint 73c5da0a was taken as given: no policy card given here holds one for its key. Compare it with what the wallet shows."
+        ]
+    );
+
+    // A key file: one line for all cards.
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("keys");
+    let line = |fp: &str, key: &str| format!("[{fp}/48'/1'/0'/2']{key}\n");
+    std::fs::write(&file, line("73c5da0a", A) + &line("b8688df1", B)).unwrap();
+    let batch = |extra: &[&str]| {
+        said(&mk(
+            &[&["encode", "--keys", file.to_str().unwrap()], extra].concat()
+        ))
+    };
+    assert_eq!(
+        batch(&["--untied"]),
+        [
+            "note: mk cannot tell whether the paths and the fingerprints belong to these keys, and took them as the key records give them. Compare them with what the wallet shows for each key."
+        ]
+    );
+    assert_eq!(
+        batch(&from_md1(&bare)),
+        [
+            "note: the fingerprints 73c5da0a, b8688df1 were taken as given: no policy card given here holds one for their keys. Compare each with what the wallet shows for its key."
+        ]
+    );
+    assert_eq!(batch(&from_md1(ONE)), [""; 0]);
+}
+
+/// A key at depth 0 or 1 proves its path and its fingerprint: nothing is said.
+#[test]
+fn encode_is_silent_for_a_key_that_proves_its_origin() {
+    // BIP 32, test vector 1: the master key, and the key at m/0h.
+    for (path, key) in [
+        (
+            "m",
+            "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8",
+        ),
+        (
+            "m/0h",
+            "xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw",
+        ),
+    ] {
+        let mut args = vec!["encode", "--xpub", key, "--origin-path", path];
+        args.extend(["--origin-fingerprint", "3442193e", "--untied"]);
+        let o = mk(&args);
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        assert!(!o.stderr.contains("cannot tell"), "{}", o.stderr);
+    }
 }
 
 #[test]
@@ -510,7 +705,7 @@ fn tie_no_first_address() {
     let doc = verify_json(&UNTIED_A, &from_md1(HARDENED));
     assert_eq!(
         doc["membership"],
-        serde_json::json!([{"wallet_tie": null, "result": "key_only"}])
+        serde_json::json!([{"wallet_tie": null, "result": "key_only", "fingerprint_compared": true}])
     );
     let o = verify(&TIED_A, &from_md1(HARDENED));
     assert_eq!((o.code, o.stdout.as_str()), (1, ""));
@@ -540,5 +735,94 @@ fn no_checked_word_for_untied() {
         ] {
             assert!(!text.contains(word), "{word}: {text}");
         }
+    }
+}
+
+/// `policy` with a fingerprint for `@n` alone.
+fn only_fingerprint_of(policy: &str, n: u8) -> String {
+    let strings: Vec<&str> = policy.lines().collect();
+    let mut d = md_codec::reassemble(&strings).unwrap();
+    d.tlv
+        .fingerprints
+        .as_mut()
+        .unwrap()
+        .retain(|(i, _)| *i == n);
+    assert_eq!(d.tlv.fingerprints.as_ref().unwrap().len(), 1);
+    md_codec::split(&d).unwrap().join("\n") + "\n"
+}
+
+/// The fingerprint of another key of the policy is no comparison, and the note on
+/// the wallet comes first.
+#[test]
+fn a_fingerprint_of_another_key_compares_nothing() {
+    let other = only_fingerprint_of(ONE, 1);
+    let other = from_md1(&other);
+    let mut args = vec!["encode", "--xpub", A, "--origin-path", PATH];
+    args.extend(["--origin-fingerprint", "deadbeef"]);
+    let tied = mk(&[&args[..], &other].concat());
+    assert!(tied.says("note: the fingerprint deadbeef was taken as given: no policy card given here holds one for its key. Compare it with what the wallet shows."), "{}", tied.stderr);
+    let o = verify(&tied.strings(), &other);
+    assert_eq!((o.code, o.stdout.as_str()), (0, MATCH_BUT), "{}", o.stderr);
+    let note = "note: the card's fingerprint deadbeef was not compared: no policy card given here holds one for this key. Compare it with what the wallet shows.";
+    assert_eq!(o.stderr, format!("{note}\n"));
+    let untied = mk(&[&args[..], &["--untied"]].concat());
+    let o = verify(&untied.strings(), &other);
+    assert_eq!(o.stderr, format!("{COMPARED_KEY_ONLY}\n{note}\n"));
+    // A typed value is no comparison with this policy.
+    let typed = [&other[..], &["--origin-fingerprint", "deadbeef"]].concat();
+    assert_eq!(verify(&tied.strings(), &typed).stdout, TIED_OK);
+    let doc = verify_json(&tied.strings(), &typed);
+    assert_eq!(doc["membership"][0]["fingerprint_compared"], false);
+}
+
+/// A key at depth 1 proves its fingerprint: `mk verify` says nothing of it. One at
+/// depth 2 does not.
+#[test]
+fn verify_is_silent_for_a_key_that_proves_its_fingerprint() {
+    // BIP 32, test vector 1: the keys at m/0h and at m/0h/1.
+    for (path, key, noted) in [
+        (
+            "m/0h",
+            "xpub68Gmy5EdvgibQVfPdqkBBCHxA5htiqg55crXYuXoQRKfDBFA1WEjWgP6LHhwBZeNK1VTsfTFUHCdrfp1bgwQ9xv5ski8PX9rL2dZXvgGDnw",
+            false,
+        ),
+        (
+            "m/0h/1",
+            "xpub6ASuArnXKPbfEwhqN6e3mwBcDTgzisQN1wXN9BJcM47sSikHjJf3UFHKkNAWbWMiGj7Wf5uMash7SyYq527Hqck2AxYysAA7xmALppuCkwQ",
+            true,
+        ),
+    ] {
+        let strings: Vec<&str> = ONE.lines().collect();
+        let mut d = md_codec::reassemble(&strings).unwrap();
+        d.tlv.fingerprints = None;
+        let xpub: bitcoin::bip32::Xpub = key.parse().unwrap();
+        let mut wire = [0u8; 65];
+        wire[..32].copy_from_slice(xpub.chain_code.as_bytes());
+        wire[32..].copy_from_slice(&xpub.public_key.serialize());
+        d.tlv.pubkeys.as_mut().unwrap()[0].1 = wire;
+        let md_codec::origin_path::PathDeclPaths::Shared(shared) = &mut d.path_decl.paths else {
+            panic!("one path for all keys");
+        };
+        shared.components.truncate(path.matches('/').count());
+        shared.components[0].value = 0;
+        if noted {
+            shared.components[1].hardened = false;
+        }
+        let policy = md_codec::split(&d).unwrap().join("\n");
+        let policy = from_md1(&policy);
+        let mut args = vec!["encode", "--xpub", key, "--origin-path", path];
+        args.extend(["--origin-fingerprint", "3442193e"]);
+        args.extend(&policy);
+        let card = mk(&args);
+        assert_eq!(
+            card.stderr.contains("taken as given"),
+            noted,
+            "{}",
+            card.stderr
+        );
+        let o = verify(&card.strings(), &policy);
+        assert_eq!(o.code, 0, "{}", o.stderr);
+        assert_eq!(o.stderr.contains("was not compared"), noted, "{}", o.stderr);
+        assert_eq!(o.stdout, if noted { MATCH_BUT } else { TIED_OK });
     }
 }

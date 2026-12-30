@@ -492,7 +492,7 @@ fn stdio_r57_replaced_line_before_card_lines() {
     assert_eq!(
         r.stderr,
         format!(
-            "mk: replaced r.txt\ncard 1 of 2: lines 1-2\ncard 2 of 2: lines 3-4\nnote: the 2 key cards name wallet deadbeef\n{NOTE}"
+            "mk: replaced r.txt\ncard 1 of 2: lines 1-2\ncard 2 of 2: lines 3-4\nnote: mk cannot tell whether the paths and the fingerprints belong to these keys, and took them as the key records give them. Compare them with what the wallet shows for each key.\nnote: the 2 key cards name wallet deadbeef\n{NOTE}"
         ),
         "{r:?}"
     );

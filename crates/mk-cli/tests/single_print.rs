@@ -19,6 +19,7 @@ const TPUB: &str = "tpubDC9Go1KDateW3gS8VXZ6DD1Xu7PgoTdPcf1MX9Z6qVLiHbaeDJ78swPy
 const TIE: &str = "deadbeef";
 const X0: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const X1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk";
+const GIVEN: &str = "note: mk cannot tell whether the path m/84h/1h/0h and the fingerprint 73c5da0a belong to this key, and took them as given. Compare both with what the wallet shows.\n";
 const NOTE: &str = "note: the card names wallet deadbeef\nnote: stdout is watch-only \u{2014} public keys only, cannot spend\n";
 
 fn mk() -> Command {
@@ -68,8 +69,9 @@ fn encode_prints_each_string_once() {
         );
     }
     assert_eq!(
-        err, NOTE,
-        "stderr carries only the wallet note and the watch-only note"
+        err,
+        format!("{GIVEN}{NOTE}"),
+        "stderr carries only the three notes"
     );
 }
 
@@ -80,7 +82,7 @@ fn encode_group_size_groups_stdout() {
     assert_eq!(o.status.code(), Some(0));
     let want: String = plain.lines().map(|l| grouped5(l) + "\n").collect();
     assert_eq!(text(&o.stdout), want, "stdout grouped by 5 with a space");
-    assert_eq!(text(&o.stderr), NOTE);
+    assert_eq!(text(&o.stderr), format!("{GIVEN}{NOTE}"));
 }
 
 #[test]
@@ -92,7 +94,7 @@ fn encode_out_writes_the_stdout_bytes() {
     assert_eq!(o.status.code(), Some(0));
     assert_eq!(text(&o.stdout), "", "stdout is empty under --out");
     assert_eq!(std::fs::read_to_string(&f).unwrap(), grouped);
-    assert_eq!(text(&o.stderr), NOTE);
+    assert_eq!(text(&o.stderr), format!("{GIVEN}{NOTE}"));
 }
 
 #[test]
@@ -120,7 +122,7 @@ fn encode_keys_labels_each_card_on_stderr() {
     assert_eq!(
         text(&o.stderr),
         format!(
-            "card 1 of 2: lines 1-2\ncard 2 of 2: lines 3-5\n{}",
+            "card 1 of 2: lines 1-2\ncard 2 of 2: lines 3-5\nnote: mk cannot tell whether the paths and the fingerprints belong to these keys, and took them as the key records give them. Compare them with what the wallet shows for each key.\n{}",
             NOTE.replace("the card names", "the 2 key cards name")
         )
     );
