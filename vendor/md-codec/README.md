@@ -1,12 +1,19 @@
 # md-codec
 
+> **Not version 1 yet.** This software has not reached v1 and has not been
+> formally released. Every version published so far is an early build, including
+> those that GitHub or this page calls a release. Backward compatibility is not
+> guaranteed: a later build may change commands, file formats and card formats,
+> and may not read what an earlier one made. Nor is it guaranteed that the
+> software and its downloads stay available.
+
 Reference implementation of the **Mnemonic Descriptor (MD)** format —
 an engravable backup format for [BIP 388 wallet policies][bip388].
 
 MD is to *wallet structure* what BIP 39 is to *seed entropy*: a canonical
 engravable backup format. A 24-word BIP 39 phrase restores a wallet's keys; an
 MD string restores a wallet's spending policy — the miniscript template, the
-shared derivation path, and (in future versions) cosigner xpubs.
+derivation paths and, on a card made with keys, the cosigner xpubs.
 
 > **Scope note (v0.6+):** MD is *neutral* on hardware-signer compatibility.
 > An MD-encoded backup is structurally well-formed if and only if the policy
@@ -49,7 +56,7 @@ default `derive` feature does not compile against crates.io miniscript
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0" }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.55.0" }
 
 [patch.crates-io]
 miniscript = { git = "https://github.com/rust-bitcoin/rust-miniscript", rev = "ff4732e5f75aa555682343cb180fa72ee3e8e9d5" }
@@ -132,7 +139,7 @@ Without `derive`, md-codec does not depend on `miniscript`, so the
 
 ```toml
 [dependencies]
-md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.54.0", default-features = false }
+md-codec = { git = "https://github.com/bg002h/descriptor-mnemonic", tag = "md-codec-v0.55.0", default-features = false }
 ```
 
 Without `derive`, `policy_shape` never reports `complete = true` and
