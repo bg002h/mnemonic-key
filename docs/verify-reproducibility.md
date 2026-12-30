@@ -251,10 +251,11 @@ effective* — when the two real paths differ.
 `musl-binaries.yml` has a `workflow_dispatch` trigger; a bare "Run workflow"
 click runs the `repro` caller job (the toolkit gate) against the current branch.
 On a `workflow_dispatch` event `github.ref` is the branch, not a `mk-cli-v` tag,
-so every release-upload step is skipped. The `musl-binaries` legs build and
-`musl-publish` compares their tarballs with the gate's; nothing is uploaded to a
-release. That proves `mk`'s offline reproducibility BEFORE any release tag relies
-on it.
+so every release-upload step is skipped. The `musl-binaries` legs build, and
+`musl-publish` compares their tarballs with the gate's. Where the signing secret is
+set, `musl-publish` also signs the checksum files with the release key and checks
+the signatures, as it does for a release; nothing is uploaded to one. The comparison
+proves `mk`'s offline reproducibility BEFORE any release tag relies on it.
 
 To reproduce the two-distinct-path proof yourself, inside the container. The three
 scripts are not in this repository: they are the toolkit's `ci/repro/`, at the commit
