@@ -574,7 +574,7 @@ pub fn decode_md1_card(card: &[&str], missing_key: fn(u8) -> String) -> Result<M
                 .collect(),
             standard_filled,
             fingerprint: e.fingerprint,
-            key,
+            key: key.key,
         });
     }
 

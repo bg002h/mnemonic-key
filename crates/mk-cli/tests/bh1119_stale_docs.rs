@@ -43,12 +43,8 @@ fn between(text: &str, after: &str, start: &str, end: &str) -> String {
     assert!(!out.is_empty(), "block {start:?} not found");
     out
 }
-fn wire65(x: &str) -> [u8; 65] {
-    let x = Xpub::from_str(x).unwrap();
-    let mut b = [0u8; 65];
-    b[..32].copy_from_slice(x.chain_code.as_bytes());
-    b[32..].copy_from_slice(&x.public_key.serialize());
-    b
+fn account_key(x: &str) -> md_codec::AccountKey {
+    md_codec::AccountKey::from_xpub(&Xpub::from_str(x).unwrap())
 }
 fn id(d: &md_codec::Descriptor) -> String {
     hex::encode(md_codec::compute_wallet_policy_id(d).unwrap().as_bytes())
@@ -106,13 +102,13 @@ fn ff_i5_assembled_policy_id_reproduces_keyed_card() {
     let mut template = keyed.clone();
     template.tlv.pubkeys = None;
     let mut assembled = template.clone();
-    assembled.tlv.pubkeys = Some(vec![(0, wire65(X0)), (1, wire65(X1))]);
+    assembled.tlv.pubkeys = Some(vec![(0, account_key(X0)), (1, account_key(X1))]);
     assert_eq!(id(&assembled), "38bd7cec8059cdc4553c2836d7e8e303");
     let mut no_fp = assembled.clone();
     no_fp.tlv.fingerprints = None;
     assert_eq!(id(&no_fp), "949c621144d15257e4cc94921c8dbbc3");
     let mut swapped = template.clone();
-    swapped.tlv.pubkeys = Some(vec![(0, wire65(X1)), (1, wire65(X0))]);
+    swapped.tlv.pubkeys = Some(vec![(0, account_key(X1)), (1, account_key(X0))]);
     assert_eq!(id(&swapped), "780f6305cae4a2412ab398ff78dc426a");
     let mut pre = md_codec::encode_payload(&keyed).unwrap().0;
     for x in [X0, X1] {
@@ -228,7 +224,7 @@ fn ff_i5_step5_names_fingerprint_source() {
         }
     }
     let mut assembled = md_codec::reassemble(&KEYED).unwrap();
-    assembled.tlv.pubkeys = Some(vec![(0, wire65(X0)), (1, wire65(X1))]);
+    assembled.tlv.pubkeys = Some(vec![(0, account_key(X0)), (1, account_key(X1))]);
     let mut no_fp = assembled.clone();
     no_fp.tlv.fingerprints = None;
     assert_ne!(id(&assembled), id(&no_fp));
