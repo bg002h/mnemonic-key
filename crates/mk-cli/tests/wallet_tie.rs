@@ -23,49 +23,50 @@ const MIX_TIE: &str = "4ecb83de";
 
 /// Wallet one: `wsh(sortedmulti(2,A,B,C))`.
 const ONE: &str = "\
-md1pnmjw3gqyzfds3cf2qqvzrs3pstucw0za5znwrg3hcc5xg5qxzhs7qaf7ltmkt8uxhhzs3m3urfqrd9e3p
-md1pnmjw3g9sye05u0eanskh8f6vquq3qthnpmdgswkaepcq6k36slxcz3j9hdrd5scw0p9gvw3l5t9v8tg2c
-md1pnmjw3gfrnsvqajsz7npnjl9q0jjx992d36560s5z2248um7s8n4hh7jdf6u86jz35nag7jhdad8ctl0e5
-md1pnmjw3gvftm44a84khu7xnjjsj5pezm879rj88n344aftlmumu660qstyg3lc4kdrws5g46fyyuxrzz2jl
-md1pnmjw3gsruvktrj0d6jm968tpq0k8k7tw7ss4thk56sa30aefl3a2tnhlug56czu7dzlgchhrm0t7lhej6
-md1pnmjw3gh7qrsf2swfmnldklgrnhpnsy77rf4cstchc24lwp4h27u36wxu79u2lsqwxjcdd7ez2tgh
+md1p5m4y3gqyzfds3cf2qqvzrs3pstucw0za5znwrg3hcc5xg5qxxhn7qqqqqqq820h67ajelp5sjfskzgt540kk
+md1p5m4y3g9ac5czvh6w8u7ecttn5axqwqgs9mesak5g8twusuqdtgag0nvpgezmk3k6gv88sj5g62syzm5ymg54
+md1p5m4y3gfrnsvqajsz7npnjl9q0jjx992d365sqqqqqznu9qjj4flxl5puadal5n2whp75s5vj3vq3es898ltz
+md1p5m4y3gdyl2y4a667n6mt70rfefgf2qu3dnlz3ernec66754la7d7dd8sg9jyglu2mx3hg2yuh2u6m5472998
+md1p5m4y3gsruvktrj0d6jqqqqqqxew36cgra3ahjmh5y92aa4x58vtlw20u02juallz9xkqh8s9w8qw42wdpxwg
+md1p5m4y3ghghmlqpcy4g8yaelkm05pemsecz00p56ug9utu92lhq6m40wga8rw0z790cqpd25h4nvyllyf
 ";
 /// Keys A, C, D.
 const MIX: &str = "\
-md1pjyujpgqyzfds3cf2qqvzrs3pstucw0za5zj2ry2qrglkxknrzhs7qaf7ltmkt8uxhhzsggcd3m3lgpvr0
-md1pjyujpg9sye05u0eanskh8f6vquq3qthnpmdgswkaepcq6k36slxcz3j9hdrd5scw0p9gzmkswe2fxthy9
-md1pjyujpgfrnsvqajsz7npnjl9q0jjx992d365ajar4ss8mrm09h0gg24mm2dgwch7u5lccxnnz6v0kr7m98
-md1pjyujpg02juallz9xkqh8nghmlqpcy4g8yaelkm05pemsecz00p56ug9utu92lhq6m40ghkryv857tfc46
-md1pjyujpgnywn3h830zh7px5ksd70grcpc5h3skws227dm9rcjtj4kxm2efdf9duynjzjgs6ydjyz9d4wkar
-md1pjyujpg52szwhmk07je9dvh335hz08qutp28p2qae8ehwr9h2lx632znl032fsqqyxqcy45yktt95
+md1pk3udpgqyzfds3cf2qqvzrs3pstucw0za5zj2ry2qrglkxknrxhn7qqqqqqq820h67ajelp549qgq9xgwgv8r
+md1pk3udpg9ac5czvh6w8u7ecttn5axqwqgs9mesak5g8twusuqdtgag0nvpgezmk3k6gv88sj5y7v67mz6yfv99
+md1pk3udpgfrnsvqajsz7npnjl9q0jjx992d365sqqqqqrvhgavyp7c7medm6zz4w76n2rk9lhyg5fm2td37z76n
+md1pk3udpgd8784fwwll3zntqtne5talsquz25rjwulmdh6quacvup8hs6dwyz797z40msdd6h5m7tda52ue2m3p
+md1pk3udpgnywn3h830zh7qqqqqqqf495r0n6q7qw99uv9n5zjhnweg7yju4d3k6k2t2ft0pyusvq8ht82jwypr0
+md1pk3udpg55jy9gp8tam8lfvjkktcc6t38nsw9s4rs4qwunumhpjm40ndg4pflhc4ycqq3t82gjxnmau6y
 ";
 /// Wallet two: keys A, B, D.
 const TWO: &str = "\
-md1pehqupgqyzfds3cf2qqvzrs3pstucw0za5znwrg3hcclkxknrzhs7qaf7ltmkt8uxhhzsmqmjh8fm3a9v4
-md1pehqupg9sye05u0eanskh8f6vquq3qthnpmdgswkaepcq6k36slxcz3j9hdrd5scw0p9gvfcexjmuc7kq5
-md1pehqupgfrnsvqajsz7npnjl9q0jjx992d36560s5z2248um7s8n4hh7jdf6u86jz35nag747t05eg523nc
-md1pehqupgvftm44a84khu7xnjjsj5pezm879rj88n344aftlmumu660qstyg3lc4kdrws5g4aqzk9cnah5cn
-md1pehqupgsruvktrj0d6jpx5ksd70grcpc5h3skws227dm9rcjtj4kxm2efdf9duynjzjgs6xts9xxtunh6x
-md1pehqupg52szwhmk07je9dvh335hz08qutp28p2qae8ehwr9h2lx632znl032fsqqk24gknhf6mrs3
+md1psxxupgqyzfds3cf2qqvzrs3pstucw0za5znwrg3hcclkxknrxhn7qqqqqqq820h67ajelp5jgluv4dz0mcme
+md1psxxupg9ac5czvh6w8u7ecttn5axqwqgs9mesak5g8twusuqdtgag0nvpgezmk3k6gv88sj5dsl3ajz54qjxl
+md1psxxupgfrnsvqajsz7npnjl9q0jjx992d365sqqqqqznu9qjj4flxl5puadal5n2whp75s5vhmepgff85u9eg
+md1psxxupgdyl2y4a667n6mt70rfefgf2qu3dnlz3ernec66754la7d7dd8sg9jyglu2mx3hg2yealartd403lhd
+md1psxxupgsruvktrj0d6jqqqqqqqf495r0n6q7qw99uv9n5zjhnweg7yju4d3k6k2t2ft0pyus56yu2wcaaznmh
+md1psxxupg55jy9gp8tam8lfvjkktcc6t38nsw9s4rs4qwunumhpjm40ndg4pflhc4ycqqgv8pwzag7m9ly
 ";
 /// Wallet one's template, without keys.
 const TEMPLATE: &str = "md1pqjtvywz2sqrqsuygvrnqv59gg4qcv0";
 /// Wallet one without `@2`.
 const PARTIAL: &str = "\
-md1pazf3qcqyzfds3cf2qqvzrs3pstcsw0za5znwrg3hc3ts2qw5l04am9n7rtm3fsye05u0ejzjdmhr7y2v9p
-md1pazf3qc8kwz6ua8fsrszypw7v8d4zp6mhy8qr2682rumq2xgka5dkjrpeuy4guurq8v5qhwj78wrx9y3tcx
-md1pazf3qc2npnjl9q0jjx992d36560s5z2248um7s8n4hh7jdf6u86jz35nagjhhtt60td0ennhxdvukgzlpj
-md1pazf3qc035u55y4qwgkel3gu3euudd022l7lxlxkncyzezy079dngm59zp7xt93e8kagq9sxehfkuv0h0m
+md1pah5ypqqyzfds3cf2qqvzrs3pstcsw0za5znwrg3hcnt32qqqqqqqr48ma0wc32snftl2tjzrj
+md1pah5ypqyk0cd0w9xqn97n3l8kwz6ua8fsrszypw7v8d4zp6mhy8qr2682rumq9r2v2lukagxek
+md1pah5ypqg9rytw6xmfpsu7z25wwpsrk2qt6vxwtu5p72gc54fk82jqqqqqq20s2j02gmgjuc8ax
+md1pah5ypqv2p992n7dlgre6mmlfx5awrafpg6f75ftm44a84khu7xnjjsj5pezcj7w9rmjkxnvuh
+md1pah5ypq3nlz3ernec66754la7d7dd8sg9jyglu2mx3hg2yruvktrj0d6sqhv8ndv589s2f7
 ";
 /// Wallet one with a hardened wildcard (`<0;1>/*h`); `md` does not write it, so
 /// it was made with md-codec.
 const HARDENED: &str = "\
-md1pnucs3gqyzfds3cf2qqwzrs3pstucw0za5znwrg3hcc5xg5qxzhs7qaf7ltmkt8uxhhzsyg4mzfmkgytl3
-md1pnucs3g9sye05u0eanskh8f6vquq3qthnpmdgswkaepcq6k36slxcz3j9hdrd5scw0p9g8fka6dqyqdce0
-md1pnucs3gfrnsvqajsz7npnjl9q0jjx992d36560s5z2248um7s8n4hh7jdf6u86jz35nag44s0ntzsvel2r
-md1pnucs3gvftm44a84khu7xnjjsj5pezm879rj88n344aftlmumu660qstyg3lc4kdrws5g7awx26rt9y6pg
-md1pnucs3gsruvktrj0d6jm968tpq0k8k7tw7ss4thk56sa30aefl3a2tnhlug56czu7dzlgnssp4fwkc3fpd
-md1pnucs3gh7qrsf2swfmnldklgrnhpnsy77rf4cstchc24lwp4h27u36wxu79u2lsql9wpwnwm6srxd
+md1pj5n0pgqyzfds3cf2qqwzrs3pstucw0za5znwrg3hcc5xg5qxxhn7qqqqqqq820h67ajelp5t00rjddlke4u5
+md1pj5n0pg9ac5czvh6w8u7ecttn5axqwqgs9mesak5g8twusuqdtgag0nvpgezmk3k6gv88sj5l3pefqqcxr8h7
+md1pj5n0pgfrnsvqajsz7npnjl9q0jjx992d365sqqqqqznu9qjj4flxl5puadal5n2whp75s5v968fumtt8lsgf
+md1pj5n0pgdyl2y4a667n6mt70rfefgf2qu3dnlz3ernec66754la7d7dd8sg9jyglu2mx3hg2ytup4he0euj2xv
+md1pj5n0pgsruvktrj0d6jqqqqqqxew36cgra3ahjmh5y92aa4x58vtlw20u02juallz9xkqh8sj9vfrh3z0efdr
+md1pj5n0pghghmlqpcy4g8yaelkm05pemsecz00p56ug9utu92lhq6m40wga8rw0z790cqrxmtwlknw54up
 ";
 
 const TIED_A: [&str; 2] = [
@@ -796,10 +797,7 @@ fn verify_is_silent_for_a_key_that_proves_its_fingerprint() {
         let mut d = md_codec::reassemble(&strings).unwrap();
         d.tlv.fingerprints = None;
         let xpub: bitcoin::bip32::Xpub = key.parse().unwrap();
-        let mut wire = [0u8; 65];
-        wire[..32].copy_from_slice(xpub.chain_code.as_bytes());
-        wire[32..].copy_from_slice(&xpub.public_key.serialize());
-        d.tlv.pubkeys.as_mut().unwrap()[0].1 = wire;
+        d.tlv.pubkeys.as_mut().unwrap()[0].1 = md_codec::AccountKey::from_xpub(&xpub);
         let md_codec::origin_path::PathDeclPaths::Shared(shared) = &mut d.path_decl.paths else {
             panic!("one path for all keys");
         };

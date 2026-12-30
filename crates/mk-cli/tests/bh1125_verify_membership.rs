@@ -24,25 +24,27 @@ const V2_84_MAIN: &str = "xpub6BmeGmRo4LosAcU21HDaGcvtaQ7GrqQcY48nBkE22qM6KVwQUj
 const TPL: &str = "md1pqqgqpssfl2l33x0yhyr7";
 /// Keyed `wsh(multi(2,@0,@1))`, tie 7d0c6b00: @0 `[73c5da0a/48'/0'/0'/2']X0`,
 /// @1 `[aabbccdd/48'/0'/0'/2']X1`. Complete key list.
-const A: [&str; 4] = [
-    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
-    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
-    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
-    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
+const A: [&str; 5] = [
+    "md1ps5ss3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sg8ujjpvj8vjsdd",
+    "md1ps5ss3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaes9lww0utxdwn8q",
+    "md1ps5ss3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqndn6jp35lg09y",
+    "md1ps5ss3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9q79j4slhxp3rhg",
+    "md1ps5ss3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfytcxvah29jql",
 ];
 /// Sparse keyed policy: @0 `[73c5da0a]X0`, @1 unkeyed.
 const SPARSE: [&str; 3] = [
-    "md1phfdfqsqypfdsssj5qqcyxppgtgfeutks2z4qjhwsv0jskp2rsalste8t7q4ug6lc9",
-    "md1phfdfqsxu5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7cflapwe20dhlce",
-    "md1phfdfqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72gmypvsn5w37vsc",
+    "md1p68djqsqypfdsssj5qqcyxppgtgfeutks2x4zjqqqqqq9m5rru59s2sux6pn27t70435j",
+    "md1p68djqsy80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4lvu0q0yqds9shmz",
+    "md1p68djqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72glx5mwfv9dt3n7",
 ];
 
 /// `wsh(multi(1,@0,@1))` with the same keys, tie 89b85338.
-const B: [&str; 4] = [
-    "md1pjvmdscqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859aw0uzh722zsaq",
-    "md1pjvmdscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f5eslcwfu7pqlw",
-    "md1pjvmdsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7suncjqjwu4trnqyx",
-    "md1pjvmdscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqq3f5tmck3hlna",
+const B: [&str; 5] = [
+    "md1pafzh3qqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sgr3ynyl7pxypld",
+    "md1pafzh3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaesjcxnnn7fxrv5n",
+    "md1pafzh3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqy2m8wwym59skh",
+    "md1pafzh3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9qfz6gvszf2uuym",
+    "md1pafzh3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfvt9vnhf854aw",
 ];
 
 fn mk() -> Command {
@@ -195,10 +197,10 @@ fn tie_mismatch_comes_first() {
 
 /// Existing keyed-policy fixture with omitted origins in bh1119_keyed_policy.rs.
 const ELIDED: [&str; 4] = [
-    "md1p6exgqcqyppqqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapgfl4qfc9rz7fun3ljt",
-    "md1p6exgqcymtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9flsgykya2c8r5dns9",
-    "md1p6exgqc2lmx9ayav9mj0jnn9svfgll7zvw5qnkxgeal5wa4wy86389z3gq870g9n6rjwcwymn7ze269dn3",
-    "md1p6exgqcwq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3sxfhltklhr5l70",
+    "md1pagutqcqyppqqxppsg2z7z883w6pt24menwnt3fqqqqqqpwaqcl9pvz58pmltjs9tjrg0g2qcceg2p05qfnk7",
+    "md1pagutqcx0agd4urfpzanhaq3lcdlz64mrqgdrha0m7umapumfj075dhzfzvynh66n94j5lcygtrceackcw3eu",
+    "md1pagutqc2lmx9ayav9mj0jnqqqqqqyevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sk37vu86f7kq6r",
+    "md1pagutqcvunhq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhacc2xv6gnptd9gvh",
 ];
 
 /// `membership` has a row per policy, in the order given, and none for a bare

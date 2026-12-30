@@ -10,20 +10,21 @@ const KEY: &str = "tpubDC8msFGeGuwnKG9Upg7DM2b4DaRqg3CUZa5g8v2SRQ6K4NSkxUgd7HsL2
 
 /// `wsh(sortedmulti(2,@0/<0;1>/*,@1/<0;1>/*))` with both keys at `m/84'/1'/0'`.
 const TWO_OF_TWO: &[&str] = &[
-    "md1pma7fscqyp802guyqqcy8ppgtcgu79mg9dcdzxlz9wpy8jxzqdlwfstzrksdxjxm2ytrwz689gsreudgxml",
-    "md1pma7fsc95c3dp55r3h0xmpqec50kxqwxyqac3c8mu0myvvm7myaups8nhpplea7jtz09ajta5azeswd54gd",
-    "md1pma7fscgs365ueqzqfagjz6f8lq205rc35qkd495j5c98p93w6vvwdjm78tt0dfnq0c57kjhweearaf8gpk",
-    "md1pma7fscwp0zgqxnvy9m07cqhzzlsftj3upcx5rd787e5at9kmm4jjzh3ucr2dxkqxqnlntfesh0mc0l",
+    "md1pm085pqqyp802guyqqcy8ppgtcgu79mg9dcdzxlzdw9yqqqqqqpu3ssr0mjvq935p49ucrr4fv",
+    "md1pm085pq9vgw6p56gmdg3vdcf5c3dp55r3h0xmpqec50kxqwxyqac3c8mu0mygwpskyvu6wqezx",
+    "md1pm085pq2xdldjw7qcremsslu7lf938j7ezz82nnyqgp84zgtfqqqqqqp8lq2g2jz5w0twuv34d",
+    "md1pm085pq06pug6qtx6j6f2vznsjchdxx8xedlr44hk5es8u20tg9ufqq6dsshgexd4t69fuxzfw",
+    "md1pm085pqjlaspwy9lqjh9rcrsdgxmu0anf6ktdhht9y90resx56dvqvjmuwudca3adu5",
 ];
 /// `wpkh(@0/<0;1>/*)`, the wallet whose addresses `mk address` prints.
 const ALONE: &[&str] = &[
-    "md1pud2ksgqyq802guyqqcq92pq7gcgphaexpvgw6p56gmdg3vdcf5c3dp55r3h0xmpqec5g8jav59yw0j75d",
-    "md1pud2ksg8mrq8rzqwugura78ajxxdldjw7qcremsslu7lf938j7ezz82nnyqgp84zgtgadc45le7u6uxr",
+    "md1pu0y3qgqyq802guyqqcqd29qqqqqqq8jxzqdlwfstzrksdxjxm2ytrwzdxytgd9qudmekcgyqzydaf9k5xzle",
+    "md1pu0y3qgxw9ra3sr33q8wywp7lr7errxlke80qvpuacg07005jcne0v3pr4fejqyqn63y95kv3wxr9ujetdg",
 ];
 /// `wpkh(@0/*)`: the same key, no receive and change chain.
 const FLAT: &[&str] = &[
-    "md1p3ywlsgqyq802guqqz4qs0yvyqm7unqky8dq6dydk5gkxuy6vgks62pcmhndssvu286wpupmz9d4xaa7",
-    "md1p3ywlsgxxqwxyqac3c8mu0myvvm7myaups8nhpplea7jtz09ajyyw48xgqsz02ysksql3lu0an74gk2v",
+    "md1pjsyxsgqyq802guqqx4zsqqqqqqrerpqxlhyc93pmgxnfrd4z93hpxnz95xjswxaumvyr8d80pqznly867a",
+    "md1pjsyxsgy28mrq8rzqwugura78ajxxdldjw7qcremsslu7lf938j7ezz82nnyqgp84zgtgq09mzcsulerzyc",
 ];
 /// The first address of `ALONE`.
 const FIRST: &str = "  0  tb1q6rz28mcfaxtmd6v789l9rrlrusdprr9pqcpvkl\n";
