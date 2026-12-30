@@ -47,48 +47,51 @@ LEAFM=xpub661MyMwAqRbcEYS8w7XLSVeEsBXy79zSzH1J8vCdxAZningWLdN3zgtU6QzvJsNBNF5QPB
 # Policies: wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*)), shared origin m/48'/0'/0'/2'.
 # A (tie 7d0c6b00): @0 = [73c5da0a]X0, @1 = [aabbccdd]X1 (from_md1_set.rs KEYED_POLICY_A).
 cat > a.md1 <<'EOF'
-md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu
-md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k
-md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77
-md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4
+md1ps5ss3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sg8ujjpvj8vjsdd
+md1ps5ss3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaes9lww0utxdwn8q
+md1ps5ss3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqndn6jp35lg09y
+md1ps5ss3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9q79j4slhxp3rhg
+md1ps5ss3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfytcxvah29jql
 EOF
 # SPARSE : only @0 keyed ([73c5da0a]X0); @1 has no key (md 0.20.7 `md encode ... --key @0=X0
 # --fingerprint @0=73c5da0a --path m/48'/0'/0'/2' --force-chunked`).
 cat > sparse.md1 <<'EOF'
-md1phfdfqsqypfdsssj5qqcyxppgtgfeutks2z4qjhwsv0jskp2rsalste8t7q4ug6lc9
-md1phfdfqsxu5p2us6r6zsnl2rd0q6gghvalgy07r0ck4wcczrgalt7cflapwe20dhlce
-md1phfdfqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72gmypvsn5w37vsc
+md1p68djqsqypfdsssj5qqcyxppgtgfeutks2x4zjqqqqqq9m5rru59s2sux6pn27t70435j
+md1p68djqsy80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphut2hvvpp5wl4lvu0q0yqds9shmz
+md1p68djqstmn058ndxfl63kufyfsjwlt2vkk2nlqmlvch5n4shwf72glx5mwfv9dt3n7
 EOF
 # REP : A with @1's key replaced by X0 (md_codec 0.42 reassemble, edit, split;
 # `md encode` refuses this shape, md-codec 0.42 decodes it).
 cat > rep.md1 <<'EOF'
-md1pjf3yscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859ltqm5w2mhpf5l
-md1pjf3yscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f7n87x7eftxdh4
-md1pjf3ysct7ph7e30f8tpwunu5am5rru59s2su80aw2q4wgdpapgfl4pkhsdyytkwl5z8lphr0gtu3d9mhg39
-md1pjf3ysc03d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efq3cyt5er0q2ntw
+md1pmv6h3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sgg7ag4a0x0dncd
+md1pmv6h3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaes2ap5mdk8w3sjq
+md1pmv6h3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqq9m5rq6jhqw3ytxqe68
+md1pmv6h3qd72zc9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs680cmwqvfsh39q3rg
+md1pmv6h3q30m7umapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jjqhzyx8v4jp8gu2
 EOF
 # NOFP: A with no fingerprint TLV (same strings as `md encode` with --key @0=X0 --key @1=X1, no --fingerprint).
 cat > nofp.md1 <<'EOF'
-md1p4t77qcqypfdsssj5qqcyxppg4cyja6p372zc9gwrh7h9q2hyxs7s5yl6smtcxjz9su3jc7dpjyfg7r
-md1p4t77qcxem7sgluxl3d2a3syx3m7halwd7s7d5e8l2xm3y3xzfmadfj6e20ur0anzstahr692d657ch
-md1p4t77qct5n4shwf72wvkp39rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsq7pad9tzzelh8x
-md1p4t77qcv7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqqmsugupwwlp376
+md1pe8rfqcqypfdsssj5qqcyxppf4c5sqqqqqqhwsv0jskp2rsal4egz4ep5859p875x67psyknkujqgmzf0q
+md1pe8rfqcxgghvalgy07r0ck4wcczrgalt7lhxlg0x6vnl4rdcjgnpya7k5edv487ph7e3gs7jv7st75lfdv
+md1pe8rfqct5n4shwf72vqqqqqqn9svfgll7zvw5qnkxgeal5wa4wy86389z3gq870g9n6rs9wen273zstzps
+md1pe8rfqcd8wq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3sqgg75yh0kdx8qh
 EOF
 # ELIDED (tie 7d0c6b00): the same policy as A with the origin elided on the wire (md 0.20.7 `md encode
 # 'wsh(multi(2,@0/<0;1>/*,@1/<0;1>/*))' --key @0=X0 --key @1=X1 --fingerprint @0=73c5da0a --fingerprint
 # @1=aabbccdd`, no --path; --network signet with the tpub spellings prints the same strings).
 cat > elided.md1 <<'EOF'
-md1p6exgqcqyppqqxppsg2z7z883w6pt24menw3tsf9m5rru59s2su80aw2q4wgdpapgfl4qfc9rz7fun3ljt
-md1p6exgqcymtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9flsgykya2c8r5dns9
-md1p6exgqc2lmx9ayav9mj0jnn9svfgll7zvw5qnkxgeal5wa4wy86389z3gq870g9n6rjwcwymn7ze269dn3
-md1p6exgqcwq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3sxfhltklhr5l70
+md1pagutqcqyppqqxppsg2z7z883w6pt24menwnt3fqqqqqqpwaqcl9pvz58pmltjs9tjrg0g2qcceg2p05qfnk7
+md1pagutqcx0agd4urfpzanhaq3lcdlz64mrqgdrha0m7umapumfj075dhzfzvynh66n94j5lcygtrceackcw3eu
+md1pagutqc2lmx9ayav9mj0jnqqqqqqyevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sk37vu86f7kq6r
+md1pagutqcvunhq8kxupyjz229sgx620d93cwcs6he5skltczfzylx0ndtm9fdvtp6hyhacc2xv6gnptd9gvh
 EOF
 # SIGNET (tie 7d0c6b00): the same command plus --path "m/48'/1'/0'/2'" (inline-origin route).
 cat > signet.md1 <<'EOF'
-md1p7jevscqypfds3cf2qqvzrqs59uyw0za5zk4thnxazhqjthgx8egtq4pcwl6u5p2us6r6z60rmh08edqknh
-md1p7jevscxz0agd4urfpzanhaq3lcdlz64mrqgdrha0m7umapumfj075dhzfzvynh66n94j5vwgzhytysyvy6
-md1p7jevsctlqmlvch5n4shwf72wvkp39rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwf9h02c9vwzk8s5
-md1p7jevsc0wq0vdczfyy55tqsd5576trsa3p40nfpd7hsyjyf7vlx6hk2j6ckr4wf0m3swujkjv9r7y8ge
+md1pnj4spqqypfds3cf2qqvzrqs59uyw0za5zk4thnxaxhzjqqqqqqza6p372zcq7v4ge62985c0w
+md1pnj4spqx58pmltjs9tjrg0g2z0agd4urfpzanhaq3lcdlz64mrqgdrha0m7uctpms54h0enwgz
+md1pnj4spqf7s7d5e8l2xm3y3xzfmadfj6e20ur0anz7jwkzae8efsqqqqqzvkpsdrzezreyu7f3n
+md1pnj4spqvj3lluycagp8vv3nmlgam2ug04zw29zsq0u7st858yacpa3hqfysjsg8lv68gkr8ys3
+md1pnj4spq3gkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqa7d2e323nl8qq
 EOF
 # X0D0: X0's chain code and key re-serialized at depth 0 (parent fp 00000000, child 0).
 X0D0=xpub661MyMwAqRbcGQnC8zMGwRc4EXYJCgXrxx9kXtw1RXqu4TcW26PxHqssgp6sU4N5CR5o9QcUZPG31fzPeUHEVPkFit1WpVZTmqZLzpvZG2s
