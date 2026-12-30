@@ -82,7 +82,7 @@ jobs:
   # the empty default falls back to the CALLER's SHA, which does not exist in the
   # toolkit repo (the recipe checkout would 404).
   repro:
-    uses: bg002h/mnemonic-toolkit/.github/workflows/reproducible-musl-build.yml@d456916853535e5beb3a169664538fde27dc7bde
+    uses: bg002h/mnemonic-toolkit/.github/workflows/reproducible-musl-build.yml@3a1cf334148843d20a02ad55e22d26e33623e245
     permissions:
       contents: read
       packages: write
@@ -97,7 +97,7 @@ jobs:
       git_source_rev: "5be95b0443071c3e93a172de0874a53d12d98ec2"
       # Source the centralized recipe from the toolkit at the same commit. MUST
       # match the `uses:` pin above.
-      toolkit_ref: d456916853535e5beb3a169664538fde27dc7bde
+      toolkit_ref: 3a1cf334148843d20a02ad55e22d26e33623e245
 
   # ── REPRODUCIBLE RE-HOME (toolkit-led `reproducible-builds-musl` cycle) ─────
   # The x86_64 leg's BUILD + PACKAGE now run INSIDE the digest-pinned repro
