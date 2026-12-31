@@ -9,7 +9,7 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
-## [0.26.0] — @@F1-DATE@@
+## [0.26.0] — 2027-01-01
 
 ### Added
 
