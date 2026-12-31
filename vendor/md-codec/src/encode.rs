@@ -283,6 +283,23 @@ fn encode_payload_inner(d: &Descriptor, admission: Admission) -> Result<(Vec<u8>
         // Last, so every older refusal keeps its own error.
         crate::policy_shape::policy_type_check(d)
             .map_err(|reason| Error::NotMiniscript { reason })?;
+        // Match md encode. A template may still specify private derivation,
+        // but xpubs on a new card cannot derive hardened children, by the
+        // wildcard or by a multipath alternative (the rule of
+        // `has_hardened_use_site`, which needs the `derive` feature).
+        let hardened = |path: &crate::use_site_path::UseSitePath| {
+            path.wildcard_hardened || path.multipath.iter().flatten().any(|a| a.hardened)
+        };
+        if d.is_wallet_policy()
+            && (hardened(&d.use_site_path)
+                || d.tlv
+                    .use_site_path_overrides
+                    .iter()
+                    .flatten()
+                    .any(|(_, path)| hardened(path)))
+        {
+            return Err(Error::HardenedPublicDerivation);
+        }
     }
     Ok((bytes, total_bits))
 }
@@ -442,7 +459,10 @@ mod is_wallet_policy_tests {
     #[test]
     fn is_wallet_policy_returns_true_for_populated_pubkeys() {
         let mut d = wpkh_template_only();
-        d.tlv.pubkeys = Some(vec![(0u8, [0u8; 65])]);
+        d.tlv.pubkeys = Some(vec![(
+            0u8,
+            crate::AccountKey::with_unknown_parent([0u8; 65]),
+        )]);
         assert!(d.is_wallet_policy());
     }
 }

@@ -10,7 +10,7 @@ use std::fs;
 use std::path::PathBuf;
 
 /// SPEC_versioning v0.1 section 9.
-const VECTORS_SHA256: &str = "0830e6a6f93930ac661bfc46ba0cff49c79c06d3f3ad9f937d83aa4ca3879fed";
+const VECTORS_SHA256: &str = "ab877659162df91fbe45bff4b5eea9fbe99ceb47568d317cd6328190d2ca514c";
 
 fn path(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(rel)
@@ -65,7 +65,7 @@ fn versioning_vector_file_is_the_pinned_one() {
     let want = BTreeMap::from([
         ("md1", 122),
         ("mr1", 114),
-        ("mk1", 109),
+        ("mk1", 120),
         ("mt1", 65),
         ("ms1", 57),
     ]);

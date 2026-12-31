@@ -35,7 +35,10 @@ fn historical_cards_can_be_read_and_reprinted_with_or_without_derive() {
         assert!(!md_codec::policy_shape::policy_shape(&d).complete);
     }
     let mut d = decode_md1_string(KEYLESS).unwrap();
-    d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0])]);
+    d.tlv.pubkeys = Some(vec![(
+        0,
+        md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+    )]);
     let chunks = md_codec::split_unadmitted(&d).unwrap();
     let refs = chunks.iter().map(String::as_str).collect::<Vec<_>>();
     let back = md_codec::reassemble(&refs).unwrap();
@@ -124,15 +127,77 @@ mod checked {
     }
 
     #[test]
+    fn keyed_mint_needs_public_derivation_but_templates_keep_their_wildcard() {
+        let mut d = descriptor_of(
+            wrap(Tag::Wsh, multikeys(Tag::SortedMulti, 2, vec![0, 1])),
+            2,
+        );
+        d.path_decl.paths = PathDeclPaths::Divergent(vec![account(0), account(1)]);
+        d.use_site_path.wildcard_hardened = true;
+        authoring::validate(&d).unwrap();
+        d.tlv.pubkeys = Some(vec![
+            (
+                0,
+                md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+            ),
+            (
+                1,
+                md_codec::AccountKey::with_unknown_parent(test_xpubs()[1]),
+            ),
+        ]);
+        assert!(matches!(
+            md_codec::encode_payload(&d),
+            Err(md_codec::Error::HardenedPublicDerivation)
+        ));
+        for err in refusals(&d) {
+            assert!(matches!(
+                err,
+                AuthoringError::Codec(md_codec::Error::HardenedPublicDerivation)
+            ));
+        }
+        d.use_site_path.wildcard_hardened = false;
+        authoring::validate(&d).unwrap();
+        // The same for a hardened alternative, shared or of one key only.
+        let plain = d.use_site_path.clone();
+        let mut hard = plain.clone();
+        hard.multipath.as_mut().unwrap()[1].hardened = true;
+        for (shared, own) in [(hard.clone(), None), (plain, Some(vec![(1, hard)]))] {
+            d.use_site_path = shared;
+            d.tlv.use_site_path_overrides = own;
+            for err in refusals(&d) {
+                assert!(matches!(
+                    err,
+                    AuthoringError::Codec(md_codec::Error::HardenedPublicDerivation)
+                ));
+            }
+            let keys = d.tlv.pubkeys.take();
+            authoring::validate(&d).unwrap();
+            d.tlv.pubkeys = keys;
+        }
+    }
+
+    #[test]
     fn every_included_key_needs_its_own_effective_path() {
         let mut d = descriptor_of(
             wrap(Tag::Wsh, multikeys(Tag::SortedMulti, 2, vec![0, 1])),
             2,
         );
-        d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0])]);
+        d.tlv.pubkeys = Some(vec![(
+            0,
+            md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+        )]);
         d.tlv.origin_path_overrides = Some(vec![(0, account(0))]);
         authoring::validate(&d).unwrap(); // Slot 1 is still a placeholder.
-        d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0]), (1, test_xpubs()[1])]);
+        d.tlv.pubkeys = Some(vec![
+            (
+                0,
+                md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+            ),
+            (
+                1,
+                md_codec::AccountKey::with_unknown_parent(test_xpubs()[1]),
+            ),
+        ]);
         for err in refusals(&d) {
             assert!(matches!(err, AuthoringError::MissingOrigin(1)), "{err}");
         }
@@ -155,7 +220,10 @@ mod checked {
         let master = Xpriv::new_master(Network::Bitcoin, &seed).unwrap();
         let mut d = descriptor_of(common::tr_node(false, 0, None), 1);
         d.path_decl.paths = PathDeclPaths::Shared(account(0));
-        d.tlv.pubkeys = Some(vec![(0, test_xpubs()[0])]);
+        d.tlv.pubkeys = Some(vec![(
+            0,
+            md_codec::AccountKey::with_unknown_parent(test_xpubs()[0]),
+        )]);
         let chunks = authoring::split(&d).unwrap();
         let refs = chunks.iter().map(String::as_str).collect::<Vec<_>>();
         let back = md_codec::reassemble(&refs).unwrap();
@@ -172,10 +240,10 @@ mod checked {
         let xpub = Xpub::from_priv(&secp, &private);
         let pack = |x: &Xpub, net| authoring::pack_account_key(&back, 0, x, net);
         let key = pack(&xpub, Network::Bitcoin).unwrap();
-        assert_eq!(key, back.tlv.pubkeys.as_ref().unwrap()[0].1);
+        assert_eq!(key.key, back.tlv.pubkeys.as_ref().unwrap()[0].1.key);
         let msg = Message::from_digest([7; 32]);
         let sig = secp.sign_ecdsa(&msg, &private.private_key);
-        secp.verify_ecdsa(&msg, &sig, &PublicKey::from_slice(&key[32..]).unwrap())
+        secp.verify_ecdsa(&msg, &sig, &PublicKey::from_slice(&key.key[32..]).unwrap())
             .unwrap();
         assert!(pack(&xpub, Network::Testnet).is_err());
         let mut wrong = xpub;
