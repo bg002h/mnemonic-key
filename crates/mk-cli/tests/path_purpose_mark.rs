@@ -318,10 +318,6 @@ fn published_vectors_are_made_as_before() {
         if v["expected"].is_null() || input["origin_path"].is_null() {
             continue;
         }
-        // `mk encode` cannot make a card in the short form yet.
-        if input["short_path"].as_bool() == Some(true) {
-            continue;
-        }
         let name = v["name"].as_str().unwrap();
         let csid = input["chunk_set_id"].as_u64().map(|n| format!("0x{n:05x}"));
         let mut args = vec!["encode", "--xpub", input["xpub"].as_str().unwrap()];
@@ -339,6 +335,9 @@ fn published_vectors_are_made_as_before() {
         }
         if let Some(id) = &csid {
             args.extend(["--chunk-set-id", id]);
+        }
+        if input["short_path"].as_bool() == Some(true) {
+            args.push("--short-path");
         }
         let (code, out, err) = run(&args);
         assert_eq!(code, 0, "{name}: {err}");

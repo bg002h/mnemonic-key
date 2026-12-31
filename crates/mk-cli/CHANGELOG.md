@@ -9,6 +9,12 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.26.0] — 2027-01-01
+
+### Added
+
+- `mk encode --short-path` writes the path in its short form.
+
 ## [0.25.0] — 2026-12-31
 
 Next release: 0.25.0
