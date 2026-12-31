@@ -8,11 +8,12 @@ use std::str::FromStr;
 const X0: &str = "xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf";
 const X1: &str = "xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk";
 /// The keyed policy card of tests/from_md1_set.rs (`KEYED_POLICY_A`): @0 = X0, @1 = X1.
-const KEYED: [&str; 4] = [
-    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
-    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
-    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
-    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
+const KEYED: [&str; 5] = [
+    "md1ps5ss3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sg8ujjpvj8vjsdd",
+    "md1ps5ss3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaes9lww0utxdwn8q",
+    "md1ps5ss3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqndn6jp35lg09y",
+    "md1ps5ss3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9q79j4slhxp3rhg",
+    "md1ps5ss3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfytcxvah29jql",
 ];
 
 fn read(rel: &str) -> String {
@@ -43,12 +44,8 @@ fn between(text: &str, after: &str, start: &str, end: &str) -> String {
     assert!(!out.is_empty(), "block {start:?} not found");
     out
 }
-fn wire65(x: &str) -> [u8; 65] {
-    let x = Xpub::from_str(x).unwrap();
-    let mut b = [0u8; 65];
-    b[..32].copy_from_slice(x.chain_code.as_bytes());
-    b[32..].copy_from_slice(&x.public_key.serialize());
-    b
+fn account_key(x: &str) -> md_codec::AccountKey {
+    md_codec::AccountKey::from_xpub(&Xpub::from_str(x).unwrap())
 }
 fn id(d: &md_codec::Descriptor) -> String {
     hex::encode(md_codec::compute_wallet_policy_id(d).unwrap().as_bytes())
@@ -106,13 +103,13 @@ fn ff_i5_assembled_policy_id_reproduces_keyed_card() {
     let mut template = keyed.clone();
     template.tlv.pubkeys = None;
     let mut assembled = template.clone();
-    assembled.tlv.pubkeys = Some(vec![(0, wire65(X0)), (1, wire65(X1))]);
+    assembled.tlv.pubkeys = Some(vec![(0, account_key(X0)), (1, account_key(X1))]);
     assert_eq!(id(&assembled), "38bd7cec8059cdc4553c2836d7e8e303");
     let mut no_fp = assembled.clone();
     no_fp.tlv.fingerprints = None;
     assert_eq!(id(&no_fp), "949c621144d15257e4cc94921c8dbbc3");
     let mut swapped = template.clone();
-    swapped.tlv.pubkeys = Some(vec![(0, wire65(X1)), (1, wire65(X0))]);
+    swapped.tlv.pubkeys = Some(vec![(0, account_key(X1)), (1, account_key(X0))]);
     assert_eq!(id(&swapped), "780f6305cae4a2412ab398ff78dc426a");
     let mut pre = md_codec::encode_payload(&keyed).unwrap().0;
     for x in [X0, X1] {
@@ -120,7 +117,7 @@ fn ff_i5_assembled_policy_id_reproduces_keyed_card() {
     }
     assert_eq!(
         hex::encode(&sha256::Hash::hash(&pre).to_byte_array()[..16]),
-        "df932667ab4f25eb425e31751cbef12b"
+        "eeaefa4d611edc7237180273bee233ee"
     );
 }
 
@@ -228,7 +225,7 @@ fn ff_i5_step5_names_fingerprint_source() {
         }
     }
     let mut assembled = md_codec::reassemble(&KEYED).unwrap();
-    assembled.tlv.pubkeys = Some(vec![(0, wire65(X0)), (1, wire65(X1))]);
+    assembled.tlv.pubkeys = Some(vec![(0, account_key(X0)), (1, account_key(X1))]);
     let mut no_fp = assembled.clone();
     no_fp.tlv.fingerprints = None;
     assert_ne!(id(&assembled), id(&no_fp));

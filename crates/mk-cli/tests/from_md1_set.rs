@@ -19,24 +19,26 @@ use std::process::Command;
 
 use assert_cmd::cargo::CommandCargoExt;
 
-/// A REAL keyed wallet-policy md1, four chunks, minted by the primary
+/// A REAL keyed wallet-policy md1, five chunks, minted by the primary
 /// `md encode --force-chunked` — the same fixture `from_md1_chunk_sets.rs` uses.
-/// A keyed policy is 246 data symbols against a regular-code cap of 80, so it
+/// A keyed policy is 259 data symbols against a regular-code cap of 80, so it
 /// cannot arrive any other way.
-const KEYED_POLICY_A: [&str; 4] = [
-    "md1phfqjscqypfdsssj5qqcyxppgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859tgszz6nfrmxxu",
-    "md1phfqjscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f2sh8s2qmluz9k",
-    "md1phfqjsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7sunxm82xcuvzwz77",
-    "md1phfqjscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqtpecdsed8lzy4",
+const KEYED_POLICY_A: [&str; 5] = [
+    "md1ps5ss3qqypfdsssj5qqcyxppgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sg8ujjpvj8vjsdd",
+    "md1ps5ss3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaes9lww0utxdwn8q",
+    "md1ps5ss3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqndn6jp35lg09y",
+    "md1ps5ss3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9q79j4slhxp3rhg",
+    "md1ps5ss3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfytcxvah29jql",
 ];
 
-/// A second, distinct keyed policy: the same two keys at threshold 1. Eight
-/// strings across the two files are TWO cards, not eight.
-const KEYED_POLICY_B: [&str; 4] = [
-    "md1pjvmdscqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd69wpyhwsv0jskp2rsal4egz4ep5859aw0uzh722zsaq",
-    "md1pjvmdscyyl6smtcxjz9m806prlsm794tkxqs6806lhaeh6reknylagmwyjycf8044xtt9f5eslcwfu7pqlw",
-    "md1pjvmdsct7ph7e30f8tpwunu5uevrz28llsnr4qya3jx00arhdt3p75feg52qpln6pv7suncjqjwu4trnqyx",
-    "md1pjvmdscwuq7cmsyjgffgkpqmffa5k8pmzr2lxjzma0qfygnue7d40v4943v82ujlhrqq3f5tmck3hlna",
+/// A second, distinct keyed policy: the same two keys at threshold 1. Ten
+/// strings across the two files are TWO cards, not ten.
+const KEYED_POLICY_B: [&str; 5] = [
+    "md1pafzh3qqypfdsssj5qqcyxqpgtcgu79mg9d2h0xd6dw9yqqqqqq9m5rru59sgr3ynyl7pxypld",
+    "md1pafzh3q9gwrh7h9q2hyxs7s5yl6smtcxjz9m806prlsm794tkxqs6806lhaesjcxnnn7fxrv5n",
+    "md1pafzh3qtapumfj075dhzfzvynh66n94j5lcxlmx9ayav9mj0jnqqqqqqyevrqy2m8wwym59skh",
+    "md1pafzh3qd9rllcf36szwcer8h73mk4csl2yu529qqleaqk0gwfmsrmrwqjfp9qfz6gvszf2uuym",
+    "md1pafzh3qj3vzpkjnmfvwrkyx47dy9h67qjg38enum27e2ttzcw4e9lwxqfvt9vnhf854aw",
 ];
 
 /// `@0` of both policies. `mk encode` refuses to stamp a card with a KEYED

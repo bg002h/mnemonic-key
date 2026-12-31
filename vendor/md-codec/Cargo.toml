@@ -13,7 +13,7 @@
 edition = "2024"
 rust-version = "1.85"
 name = "md-codec"
-version = "0.54.0"
+version = "0.55.0"
 build = false
 autolib = false
 autobins = false
@@ -213,6 +213,10 @@ name = "partitions"
 path = "tests/partitions.rs"
 
 [[test]]
+name = "payload_limits"
+path = "tests/payload_limits.rs"
+
+[[test]]
 name = "per_key_use_site_override"
 path = "tests/per_key_use_site_override.rs"
 
@@ -223,6 +227,11 @@ path = "tests/policy_shape.rs"
 [[test]]
 name = "policy_shape_cases"
 path = "tests/policy_shape_cases.rs"
+required-features = ["derive"]
+
+[[test]]
+name = "policy_shape_dead_paths"
+path = "tests/policy_shape_dead_paths.rs"
 required-features = ["derive"]
 
 [[test]]
@@ -261,6 +270,10 @@ path = "tests/render_template_snapshot.rs"
 [[test]]
 name = "rendered_xpub_header"
 path = "tests/rendered_xpub_header.rs"
+
+[[test]]
+name = "same_key"
+path = "tests/same_key.rs"
 
 [[test]]
 name = "sh_wpkh_canonical"
