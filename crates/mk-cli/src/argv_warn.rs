@@ -194,11 +194,12 @@ fn phrase_run(argv: &[String], after: usize) -> Option<(usize, usize)> {
 fn purge_block(words: &str, system: &str) -> String {
     let mut lines = vec![
         "YOUR SHELL MAY HAVE KEPT THIS COMMAND, WITH THE SECRET, IN ITS HISTORY. If the secret guards real money, the safe way is a new one: copies can stay behind that nobody finds.".to_string(),
-        "To take the command out, close every other terminal (tmux and screen sessions too), open one new terminal and type:".to_string(),
+        "To take the command out, close every other terminal (tmux and screen sessions too), and in this one type:".to_string(),
         r#"  bash or zsh:  f=$HISTFILE; unset HISTFILE; nano "$f""#.to_string(),
         "                then delete every line of the command, and save.".to_string(),
-        format!(r#"  fish:         history delete --contains "{words}""#),
-        "                then answer with the number of the command, typed twice with two dots, as in 1..1".to_string(),
+        "  fish:         history merge".to_string(),
+        format!(r#"                history delete --contains "{words}""#),
+        "                then answer with the number of every line that shows the command, each typed twice with two dots, as in 1..1 or 1..1 2..2".to_string(),
     ];
     if system == "macos" {
         lines.extend([
@@ -212,6 +213,7 @@ fn purge_block(words: &str, system: &str) -> String {
         "Look for the command, never for the secret: typing the secret would put it there again.".to_string(),
         "This does not prove that the secret is gone: your editor, your shell or a backup can hold a copy.".to_string(),
         "Then delete any file you pasted the secret from.".to_string(),
+        "Last, close this terminal too: until then the up arrow can bring the command back.".to_string(),
     ]);
     lines.join("\n")
 }
