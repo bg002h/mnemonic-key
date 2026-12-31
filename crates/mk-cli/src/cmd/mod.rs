@@ -244,8 +244,8 @@ pub fn codec_message(e: &mk_codec::Error) -> String {
         mk_codec::Error::InvalidHrp(_) => {
             "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
         }
-        // The blanks and hyphens of a grouped string were taken out before.
-        mk_codec::Error::InvalidChar { .. } => format!("{e} without the blanks"),
+        // The blanks, commas and hyphens of a grouped string were taken out before.
+        mk_codec::Error::InvalidChar { .. } => format!("{e} without blanks, hyphens or commas"),
         e => key_rule_message(e),
     }
 }

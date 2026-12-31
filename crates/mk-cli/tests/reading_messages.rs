@@ -101,13 +101,13 @@ fn an_error_names_the_string_and_the_position_from_1() {
         &bad,
         "InvalidChar",
         "string 3 of 3, in the order given: invalid character b at position 9, counted from 1 \
-         after mk1 without the blanks",
+         after mk1 without blanks, hyphens or commas",
     );
     // One string alone needs no number. An escape character is not sent on.
     refused(
         &[put(&good[0], 30, '\u{1b}')],
         "InvalidChar",
-        "invalid character \\u{1b} at position 30, counted from 1 after mk1 without the blanks",
+        "invalid character \\u{1b} at position 30, counted from 1 after mk1 without blanks, hyphens or commas",
     );
     let mut bad = good.clone();
     bad[1] = damaged(&bad[1]);
@@ -538,4 +538,57 @@ fn the_note_on_mended_characters_names_a_command_that_is_kept() {
         card is whole, but at most 4 in one string can be put right; `mnemonic repair` with the \
         same strings shows which they were.";
     assert_eq!(err.lines().next().unwrap(), note);
+}
+
+#[test]
+fn several_other_wallets_are_plural() {
+    let strings = card("m/84h/1h/0h", 2);
+    let mut args = vec!["address", "--network", "signet"];
+    args.extend(strings.iter().map(String::as_str));
+    let (code, out, err) = mk(&args);
+    assert_ne!(code, 0);
+    assert!(out.is_empty());
+    assert!(
+        err.contains("the card names wallets 01010101, 02020202") && err.contains("neither"),
+        "{err}"
+    );
+}
+
+#[test]
+fn repair_path_notes_identify_both_cards() {
+    let a = card("m/84/1/0", 1);
+    let b = card("m/84/1/1", 1);
+    let mut args = vec!["repair"];
+    args.extend(a.iter().chain(&b).map(String::as_str));
+    let (_, _, err) = mk(&args);
+    let notes: Vec<_> = err.lines().filter(|s| s.contains("unusual form")).collect();
+    assert_eq!(notes.len(), 2, "{err}");
+    for line in notes {
+        assert!(line.contains("chunk_set_id"), "{line}");
+    }
+}
+
+#[test]
+fn malformed_options_keep_hidden_flags_out_of_usage() {
+    for args in [
+        ["encode", "--json", "--privacy-preserving=x"],
+        ["encode", "--force-chunked", "--json=x"],
+    ] {
+        let (code, _, err) = mk(&args);
+        assert_ne!(code, 0);
+        assert!(!err.contains("--force-long-code"), "{err}");
+    }
+}
+
+#[test]
+fn output_directory_errors_identify_the_destination() {
+    let tmp = tempfile::tempdir().unwrap();
+    let blocked = tmp.path().join("blocked-output");
+    std::fs::write(&blocked, "keep").unwrap();
+    for verb in ["gen-man", "vectors"] {
+        let (code, _, err) = mk(&[verb, "--out", blocked.to_str().unwrap()]);
+        assert_eq!(code, 32, "{err}");
+        assert!(err.contains("blocked-output"), "{err}");
+        assert_eq!(std::fs::read(&blocked).unwrap(), b"keep");
+    }
 }
