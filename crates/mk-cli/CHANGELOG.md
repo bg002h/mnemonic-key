@@ -11,6 +11,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.25.0
 
+`mk verify --help` distinguishes a membership mismatch from invalid policy input and documents the public-key requirement.
+
 The printed `mk repair` report counts characters from 1 after `mk1`. JSON position offsets still start at 0.
 
 When a card violates a master or depth-one fingerprint rule, mk explains how to check the original wallet before remaking the card.
