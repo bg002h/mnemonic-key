@@ -225,13 +225,7 @@ fn in_on_encode_equals_keys() {
 
     let via_keys = stdout_of(
         &mk()
-            .args([
-                "encode",
-                "--keys",
-                kf.to_str().unwrap(),
-                "--tie",
-                BATCH_TIE,
-            ])
+            .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", BATCH_TIE])
             .output()
             .unwrap(),
     );

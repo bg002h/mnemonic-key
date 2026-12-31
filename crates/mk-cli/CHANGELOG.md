@@ -11,6 +11,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.25.0
 
+- Use the same input numbering for repeated policy files, describe redirected JSON as output and clarify duplicate-key mismatches.
+
 - Clarify multiple wallet ties, ignored separators and directory errors. Omit usage lines that advertise hidden options.
 
 - Explain missing hardening marks in records separately from shell input. Name repaired card groups and avoid claiming a card was written before the write succeeds.

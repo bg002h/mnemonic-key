@@ -187,7 +187,7 @@ fn stdio_r10_encode_in_and_md1_set_dash_refused() {
 fn stdio_r11_two_md1_set_dashes_refused() {
     refused(
         &row("R11"),
-        &j2("the first --from-md1-set", "the second --from-md1-set"),
+        &j2("--from-md1-set file 1", "--from-md1-set file 2"),
     );
 }
 
@@ -225,7 +225,7 @@ fn stdio_r15_j2_before_same_file_guard() {
     assert_eq!(r.stdout, "1\n", "{r:?}");
     assert_eq!(
         r.stderr,
-        j2("the first --from-md1-set", "the second --from-md1-set"),
+        j2("--from-md1-set file 1", "--from-md1-set file 2"),
         "{r:?}"
     );
 }
@@ -237,14 +237,14 @@ fn stdio_r16_in_dash_and_second_positional() {
 
 #[test]
 fn stdio_r17_keys_and_second_md1_set() {
-    refused(&row("R17"), &j2("--keys", "the second --from-md1-set"));
+    refused(&row("R17"), &j2("--keys", "--from-md1-set file 2"));
 }
 
 #[test]
 fn stdio_r18_md1_set_ordinals() {
     refused(
         &row("R18"),
-        &j2("the second --from-md1-set", "the third --from-md1-set"),
+        &j2("--from-md1-set file 2", "--from-md1-set file 3"),
     );
 }
 
@@ -587,7 +587,7 @@ fn stdio_r66_stdout_same_as_stdin_still_refused() {
     assert_eq!(r.stdout, "1\n", "{r:?}");
     assert!(
         r.stderr
-            .starts_with("error: standard output is the same file as standard input (--keys -), so the card would go into the file mk reads its input from."),
+            .starts_with("error: standard output is the same file as standard input (--keys -), so the output would go into the file mk reads its input from."),
         "{r:?}"
     );
 }

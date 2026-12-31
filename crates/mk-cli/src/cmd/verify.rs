@@ -338,7 +338,7 @@ fn check_card_against_policies(
                 return Err(CliError::ContentMismatch {
                     field: "cosigner".into(),
                     expected: "a wallet policy whose keys are pairwise distinct (BIP 388)".into(),
-                    actual: format!("the {name} holds this card's xpub at {list}"),
+                    actual: format!("the {name} with this card's xpub at {list}"),
                 });
             }
         }

@@ -724,7 +724,7 @@ fn refuse_output_that_is_an_input(args: &EncodeArgs) -> Result<Option<u8>> {
     if args.out_file.is_none() || args.json {
         if let Some(i) = same_file(Endpoint::Stdout, &inputs) {
             crate::out::stderr_write(format_args!(
-                "error: standard output is the same file as {}, so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.\n",
+                "error: standard output is the same file as {}, so the output would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.\n",
                 names[i]
             ));
             return Ok(Some(crate::exit::REFUSED));
@@ -766,10 +766,7 @@ pub(crate) fn md1_set_stdin_places(files: &[String]) -> Vec<String> {
             if files.len() == 1 {
                 "--from-md1-set".to_string()
             } else {
-                format!(
-                    "the {} --from-md1-set",
-                    crate::stdio_contract::ordinal(k + 1)
-                )
+                format!("--from-md1-set {}", md1_set_name(k, files.len()))
             }
         })
         .collect()
