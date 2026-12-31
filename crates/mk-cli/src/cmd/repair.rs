@@ -749,7 +749,10 @@ fn emit_text(corrected_chunks: &[String], reports: &[RepairDetail]) -> Result<()
                 if i > 0 {
                     line.push_str(", ");
                 }
-                line.push_str(&format!("position {pos}: '{was}' -> '{now}'"));
+                line.push_str(&format!(
+                    "position {} counted from 1 after mk1: '{was}' -> '{now}'",
+                    pos + 1
+                ));
             }
             println!("{line}");
         }

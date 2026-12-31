@@ -123,8 +123,8 @@ fn repair_one_substitution_exits_16() {
         "expected `# Repair report` header; got {stdout:?}"
     );
     assert!(
-        stdout.contains("mk1 chunk 1: 1 correction at position 5"),
-        "expected per-chunk correction line at position 5; got {stdout:?}"
+        stdout.contains("mk1 chunk 1: 1 correction at position 6 counted from 1 after mk1"),
+        "expected per-chunk correction line at position 6; got {stdout:?}"
     );
     assert!(
         stdout.lines().any(|line| line == valid.as_str()),
@@ -234,8 +234,8 @@ fn repair_long_code_happy_path() {
     );
     let stdout = String::from_utf8(out.stdout).expect("stdout utf-8");
     assert!(
-        stdout.contains("mk1 chunk 0: 1 correction at position 50"),
-        "expected long-code correction at position 50; got {stdout:?}"
+        stdout.contains("mk1 chunk 0: 1 correction at position 51 counted from 1 after mk1"),
+        "expected long-code correction at position 51 counted from 1 after mk1; got {stdout:?}"
     );
     assert!(
         stdout.lines().any(|line| line == valid_long.as_str()),
@@ -838,4 +838,27 @@ fn repair_short_groups_that_do_not_cover_keep_decision_7() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[test]
+fn printed_positions_are_one_based_and_json_keeps_its_offsets() {
+    let key = Xpub::from_str("tpubDFH9dgzveyD8zTbPUFuLrGmCydNvxehyNdUXKJAQN8x4aZ4j6UZqGfnqFrD4NqyaTVGKbvEW54tsvPTK2UoSbCC1PJY8iCNiwTL3RWZEheQ").unwrap();
+    let path = DerivationPath::from_str("m/48h/1h/0h/2h").unwrap();
+    let chunks = mk_codec::encode(&KeyCard::new(vec![[1; 4]], None, path, key)).unwrap();
+    for chunk in chunks {
+        for pos in [0, chunk.len() - 4] {
+            let damaged = flip_at(&chunk, pos);
+            let out = run_repair(&[&damaged]);
+            assert_eq!(out.status.code(), Some(16));
+            let text = String::from_utf8(out.stdout).unwrap();
+            assert!(
+                text.contains(&format!("position {} counted from 1 after mk1", pos + 1)),
+                "{text}"
+            );
+            let json = run_repair(&["--json", &damaged]);
+            assert_eq!(json.status.code(), Some(16));
+            let v: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+            assert_eq!(v["repairs"][0]["corrected_positions"][0]["position"], pos);
+        }
+    }
 }

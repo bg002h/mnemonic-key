@@ -11,6 +11,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.25.0
 
+The printed `mk repair` report counts characters from 1 after `mk1`. JSON position offsets still start at 0.
+
 When a card violates a master or depth-one fingerprint rule, mk explains how to check the original wallet before remaking the card.
 
 **`mk encode --from-md1` and the other places that take a policy card read `md1` cards with keys in their new form, which holds the parent fingerprint of each key.** It does not read such cards made by earlier releases of `md` and `mnemonic`: make them again.
