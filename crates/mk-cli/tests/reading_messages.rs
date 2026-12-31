@@ -542,16 +542,21 @@ fn the_note_on_mended_characters_names_a_command_that_is_kept() {
 
 #[test]
 fn several_other_wallets_are_plural() {
-    let strings = card("m/84h/1h/0h", 2);
-    let mut args = vec!["address", "--network", "signet"];
-    args.extend(strings.iter().map(String::as_str));
-    let (code, out, err) = mk(&args);
-    assert_ne!(code, 0);
-    assert!(out.is_empty());
-    assert!(
-        err.contains("the card names wallets 01010101, 02020202") && err.contains("neither"),
-        "{err}"
-    );
+    for (ties, named, none) in [
+        (2, "wallets 01010101, 02020202", "neither is"),
+        (3, "wallets 01010101, 02020202, 03030303", "none is"),
+    ] {
+        let strings = card("m/84h/1h/0h", ties);
+        let mut args = vec!["address", "--network", "signet"];
+        args.extend(strings.iter().map(String::as_str));
+        let (code, out, err) = mk(&args);
+        assert_ne!(code, 0);
+        assert!(out.is_empty());
+        assert!(
+            err.contains(&format!("the card names {named}, and {none} the")),
+            "{err}"
+        );
+    }
 }
 
 #[test]
