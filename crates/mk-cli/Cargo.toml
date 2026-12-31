@@ -41,7 +41,8 @@ serde_json = "1"
 bitcoin = "0.32"
 hex = "0.4"
 # The argv warning (`src/argv_warn.rs`): which words are a phrase.
-bip39 = { version = "2", features = ["all-languages"] }
+bip39 = { version = "2", features = ["all-languages", "zeroize"] }
+zeroize = "1.8"
 unicode-normalization = "0.1"
 
 # P3's boundary table: `mk` ADOPTs items from the shared constellation IO crate --
