@@ -94,7 +94,7 @@ pub struct EncodeArgs {
     #[arg(long)]
     pub accept_coin_type_mismatch: bool,
 
-    /// Take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86 or 87 and the purpose, coin type, account or (for 48) script type has no hardening mark (`h` or `'`); under 45 only the purpose counts. Without this flag such a path is refused (exit 2): a shell takes a `'` away when the path is not in quotes
+    /// Take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028 the seat), (for 48) script type or (for 352) the step after the account has no hardening mark (`h` or `'`); under 45 only the purpose counts. Without this flag such a path is refused (exit 2): a shell takes a `'` away when the path is not in quotes
     #[arg(long)]
     pub path_exact: bool,
 
@@ -109,6 +109,12 @@ pub struct EncodeArgs {
     /// only so the refusal can name the flag (dead-code sweep mk-1).
     #[arg(long, hide = true, num_args = 0..=1, require_equals = true, default_missing_value = "")]
     pub force_long_code: Option<String>,
+
+    /// Hidden and refused (exit 64): the flag of `mk` before 0.24.0. Kept in the
+    /// parser only so the refusal can say what took its place; its value is not
+    /// a wallet tie.
+    #[arg(long, hide = true, num_args = 0..=1, default_missing_value = "")]
+    pub policy_id_stub: Vec<String>,
 
     /// Pin the 20-bit `chunk_set_id` (hex, `0x` prefix optional) instead of
     /// deriving it from the payload. Chunked output only — single-string
@@ -160,6 +166,13 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
              from each string's length; drop the flag"
                 .into(),
         ));
+    }
+    if !args.policy_id_stub.is_empty() {
+        return Err(CliError::UsageError(format!(
+            "{}, or use --untied for a card that names no wallet. A program that prints \
+             --policy-id-stub is older than this mk and may refuse the new card: update it first",
+            crate::cmd::POLICY_ID_STUB_GONE
+        )));
     }
     if args.privacy_preserving && args.origin_fingerprint.is_some() {
         return Err(CliError::UsageError(
@@ -626,6 +639,9 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             first = last + 1;
         }
     }
+    if let Some(note) = given_note(&policies, &minted) {
+        eprintln!("{note}");
+    }
     eprintln!("{}", wallet_note(&ties, minted.len()));
     crate::output_advisory::emit_output_class_advisory(
         crate::output_advisory::OutputClass::WatchOnly,
@@ -851,6 +867,55 @@ fn check_card_against_slots(
                  refused and no card was minted."
             )))
         }
+    }
+}
+
+/// What `mk` took as given: without a policy card the path and the fingerprint,
+/// with one the fingerprint that no policy card holds. A key at depth 0 or 1
+/// proves both, so it is left out.
+fn given_note(policies: &[crate::cmd::Md1Card], cards: &[MintedCard]) -> Option<String> {
+    let deep: Vec<&MintedCard> = cards.iter().filter(|c| c.path.len() > 1).collect();
+    if policies.is_empty() {
+        return match (deep.first()?, cards.len()) {
+            (card, 1) => {
+                let path = crate::cmd::path_mark::h_path(&card.path);
+                Some(match &card.fingerprint {
+                    Some(fp) => format!(
+                        "note: mk cannot tell whether the path {path} and the fingerprint {} \
+                         belong to this key, and took them as given. Compare both with what the \
+                         wallet shows.",
+                        fmt_fingerprint(fp)
+                    ),
+                    None => format!(
+                        "note: mk cannot tell whether the path {path} belongs to this key, and \
+                         took it as given. Compare it with what the wallet shows."
+                    ),
+                })
+            }
+            _ => Some(
+                "note: mk cannot tell whether the paths and the fingerprints belong to these \
+                 keys, and took them as the key records give them. Compare them with what the \
+                 wallet shows for each key."
+                    .to_string(),
+            ),
+        };
+    }
+    let given: Vec<String> = deep
+        .iter()
+        .filter(|c| !policies.iter().any(|p| p.fingerprint_of(&c.xpub).is_some()))
+        .filter_map(|c| c.fingerprint.as_ref().map(fmt_fingerprint))
+        .collect();
+    match given.as_slice() {
+        [] => None,
+        [fp] => Some(format!(
+            "note: the fingerprint {fp} was taken as given: no policy card given here holds one \
+             for its key. Compare it with what the wallet shows."
+        )),
+        fps => Some(format!(
+            "note: the fingerprints {} were taken as given: no policy card given here holds one \
+             for their keys. Compare each with what the wallet shows for its key.",
+            fps.join(", ")
+        )),
     }
 }
 

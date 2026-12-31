@@ -232,7 +232,8 @@ fn a_version_0_card_is_not_called_good_or_bad() {
     // The sentence is the one of every tool, so the rest has a line of its own.
     let sentence = "mk1 version 0 is not one this release reads (it reads 1)";
     let note = "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 \
-        reads them, and says whether this card is whole.\n";
+        reads them, and says whether this card is whole. Download it from \
+        https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n";
     for verb in VERBS {
         for strings in [&old[..], &old[..1]] {
             let strings: Vec<&str> = strings.iter().map(String::as_str).collect();
@@ -263,7 +264,8 @@ fn a_mended_version_0_card_says_what_reads_it() {
     assert!(
         err.contains(
             "(it reads 1)\nnote: cards made before mk 0.24.0 have version 0. That is no fault: \
-             mk 0.23.0 reads them, and says whether this card is whole.\n"
+             mk 0.23.0 reads them, and says whether this card is whole. Download it from \
+             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n"
         ),
         "{err}"
     );

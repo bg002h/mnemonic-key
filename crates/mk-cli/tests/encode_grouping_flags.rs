@@ -13,9 +13,8 @@ use assert_cmd::cargo::CommandCargoExt;
 
 const V1_XPUB: &str = "xpub6Den8YwXbKQvkwukmx7Uukicw4qDgMEPuuUkhMp3Rn557YSN2uVQnCMQNSfgDtennU9nES3Wbbmz1LAPBydhNpED8NU4mf1SFF41hM7vFrc";
 
-/// The one advisory line `mk encode` has always ended its stderr with. The card
-/// is built in FRONT of it, never in place of it.
-const ADVISORY: &str = "note: the card names wallet 11223344\nnote: stdout is watch-only \u{2014} public keys only, cannot spend";
+/// The notes that end the stderr of `mk encode` when no policy card is given.
+const ADVISORY: &str = "note: mk cannot tell whether the path m/48h/0h/0h/2h and the fingerprint aabbccdd belong to this key, and took them as given. Compare both with what the wallet shows.\nnote: the card names wallet 11223344\nnote: stdout is watch-only \u{2014} public keys only, cannot spend";
 
 fn encode(extra: &[&str]) -> std::process::Output {
     let mut cmd = Command::cargo_bin("mk").unwrap();
