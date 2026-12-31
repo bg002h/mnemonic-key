@@ -9,6 +9,8 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-31
+
 Next release: 0.25.0
 
 **`mk encode --from-md1` and the other places that take a policy card read `md1` cards with keys in their new form, which holds the parent fingerprint of each key.** It does not read such cards made by earlier releases of `md` and `mnemonic`: make them again.
@@ -19,6 +21,8 @@ Next release: 0.25.0
 
 ### Changed
 
+- `mk` reads key cards (`mk1`) whose path is in the short form. Earlier releases refuse such a card.
+- Refused now: an `mk1` card with a path of the 14 standard ones written out, a number written in more bytes than it needs, a string without content, or a key that breaks a BIP 32 rule. `mk` and `mnemonic` never made one of version 1.
 - `mk decode` and `mk inspect` say when a card has its path in the short form; their `--json` has `short_path`.
 - **`mk address` gives addresses for a tied card only when the card names the wallet of its key alone**, of the address type that is printed. A card that names another wallet is refused (exit 2) and no flag changes that; the refusal says how `md address` gives the wallet's addresses. For a card that names no wallet, a note says that these are the addresses of the key alone, with their type and network. For a card that names other wallets as well, a note says which one the addresses are of. A card at 45h is refused like one at 48h or 87h.
 - A card of version 0 is refused as before, and a note says that this is no fault and that `mk` 0.23.0 reads it. A card with the reserved bit gets a note that it may come from a newer `mk`.

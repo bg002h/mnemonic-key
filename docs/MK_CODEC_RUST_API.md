@@ -9,7 +9,7 @@ This chapter covers the public API surface for direct Rust use.
 
 ```toml
 [dependencies]
-mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.9.0" }
+mk-codec = { git = "https://github.com/bg002h/mnemonic-key", tag = "mk-codec-v0.10.0" }
 bitcoin = "0.32"
 ```
 
