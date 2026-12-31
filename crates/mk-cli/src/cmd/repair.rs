@@ -561,7 +561,10 @@ fn classify_mk1_set(
         }
         let decoded = mk_codec::decode(&refs);
         if let Ok(card) = &decoded {
-            crate::cmd::path_mark::note_card(&card.origin_path);
+            crate::cmd::path_mark::note_card_in_group(
+                &card.origin_path,
+                (order.len() > 1).then_some(group.as_str()),
+            );
             crate::cmd::coin_type::warn_card(card);
         }
         match decoded {

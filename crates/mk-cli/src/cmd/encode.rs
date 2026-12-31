@@ -344,7 +344,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             })?)?;
             // Before the key is read: the lost mark is named, not what the
             // key says about the path.
-            crate::cmd::path_mark::check(&path, args.path_exact)?;
+            crate::cmd::path_mark::check(&path, args.path_exact, false)?;
             let xpub_str = args
                 .xpub
                 .as_deref()

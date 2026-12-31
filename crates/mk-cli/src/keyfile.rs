@@ -119,7 +119,7 @@ pub fn parse_key_record(line: &str, path_exact: bool) -> Result<KeyRecord> {
                  shown){reason}"
             ))
         })?;
-    crate::cmd::path_mark::check(&path, path_exact)?;
+    crate::cmd::path_mark::check(&path, path_exact, true)?;
     let xpub = parse_xpub_normalized(xpub_str, Some(&path))?;
     Ok(KeyRecord {
         fingerprint,
