@@ -10,6 +10,7 @@ use bitcoin::bip32::{
 };
 use clap::Args;
 use mk_codec::KeyCard;
+use mk_codec::bytecode::{encode_short_path, lookup_path};
 use mk_codec::string_layer::header::MAX_CHUNK_SET_ID;
 use serde_json::json;
 
@@ -97,6 +98,14 @@ pub struct EncodeArgs {
     /// Take an origin path as it stands, also when it begins with 44, 45, 48, 49, 84, 86, 87, 352 or 270028 and the purpose, coin type, account (for 270028 the seat), (for 48) script type or (for 352) the step after the account has no hardening mark (`h` or `'`); under 45 only the purpose counts. Without this flag such a path is refused (exit 2): a shell takes a `'` away when the path is not in quotes
     #[arg(long)]
     pub path_exact: bool,
+
+    /// Write the origin path in its short form where it has one (BIP, "Origin
+    /// path encoding", Cases C and D). `help` keeps the final period.
+    #[arg(
+        long,
+        help = "Write the origin path in its short form where it has one: 1 to 6 bytes in place of 17 to 22, so fewer characters to engrave. The paths are those of BIP 44, 48, 49, 84, 86, 87 and Refugium at any account number. A program that does not know the form refuses the card. Where a path has no short form, or is one byte already, the card is made as without this flag and a note says so."
+    )]
+    pub short_path: bool,
 
     /// Hidden and refused (exit 64): mk-codec picks single-string or chunked
     /// output from the card's size and cannot be forced. Kept in the parser
@@ -471,7 +480,10 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
     // in where their (fingerprint, path, xpub) came from, so they cannot drift.
     let mut minted: Vec<MintedCard> = Vec::with_capacity(cards.len());
     for (i, (fp, path, xpub)) in cards.into_iter().enumerate() {
-        let card = KeyCard::new(ties.iter().copied().collect(), fp, path.clone(), xpub);
+        let mut card = KeyCard::new(ties.iter().copied().collect(), fp, path.clone(), xpub);
+        // A path without a short form, or one byte already, is written as
+        // without the flag; a note says so below.
+        card.short_path = args.short_path && encode_short_path(&path).is_some();
         let encoded = match &args.chunk_set_id {
             Some(s) => mk_codec::encode_with_chunk_set_id(&card, parse_chunk_set_id(s)?),
             None => mk_codec::encode(&card),
@@ -515,6 +527,7 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
             path,
             xpub,
             wallet_ties: wallet_ties_json(&card),
+            short_path: args.short_path.then_some(card.short_path),
             strings,
         });
     }
@@ -643,6 +656,9 @@ pub fn run(mut args: EncodeArgs) -> Result<u8> {
         eprintln!("{note}");
     }
     eprintln!("{}", wallet_note(&ties, minted.len()));
+    for note in short_path_notes(&minted) {
+        eprintln!("{note}");
+    }
     crate::output_advisory::emit_output_class_advisory(
         crate::output_advisory::OutputClass::WatchOnly,
         &mut std::io::stderr(),
@@ -940,6 +956,56 @@ fn wallet_note(ties: &BTreeSet<[u8; 4]>, cards: usize) -> String {
     }
 }
 
+/// What `--short-path` did, nothing without the flag: a line for each key whose
+/// card it did not change, in input order, then one on the cards in the short
+/// form.
+fn short_path_notes(cards: &[MintedCard]) -> Vec<String> {
+    let of = cards.len();
+    let mut notes = Vec::new();
+    for (i, card) in cards.iter().enumerate() {
+        if card.short_path != Some(false) {
+            continue;
+        }
+        let path = crate::cmd::path_mark::h_path(&card.path);
+        let why = if lookup_path(&card.path).is_some() {
+            "is one byte on the card already"
+        } else {
+            "has no short form"
+        };
+        notes.push(match of {
+            1 => format!("note: --short-path changed nothing: the path {path} {why}."),
+            _ => format!(
+                "note: --short-path changed nothing for key {} of {of}: its path {path} {why}.",
+                i + 1
+            ),
+        });
+    }
+    let short = cards.iter().filter(|c| c.short_path == Some(true)).count();
+    let which = match short {
+        0 => return notes,
+        1 if of == 1 => "the card has its path".to_string(),
+        1 => format!("1 of the {of} key cards has its path"),
+        k if k == of => format!("the {of} key cards have their paths"),
+        k => format!("{k} of the {of} key cards have their paths"),
+    };
+    let (them, read) = if short == 1 {
+        (
+            "the card",
+            "Read the card with each program you will use before you rely on it.",
+        )
+    } else {
+        (
+            "them",
+            "Read the cards with each program you will use before you rely on them.",
+        )
+    };
+    notes.push(format!(
+        "note: {which} in the short form. A program that does not know this form refuses {them} \
+         (\"invalid path indicator byte\"). {read}"
+    ));
+    notes
+}
+
 /// The md1 strings of every `--from-md1-set` file, in the order given.
 pub(crate) fn read_md1_sets(files: &[String]) -> Result<Vec<String>> {
     let mut out = Vec::new();
@@ -1090,14 +1156,19 @@ fn json_batch(minted: &[MintedCard]) -> Result<String> {
 /// counting (R2/I + R3/I, 2026-08-21).
 fn card_json(card: &MintedCard) -> serde_json::Value {
     let variant = set_code_variant(&card.strings);
-    json!({
+    let mut object = json!({
         "mk1_strings": card.strings,
         "chunk_count": card.strings.len(),
         "code_variant": variant,
         "origin_fingerprint": card.fingerprint.as_ref().map(fmt_fingerprint),
         "origin_path": card.path.to_string(),
         "wallet_ties": card.wallet_ties,
-    })
+    });
+    // Only with `--short-path`: without it the object is as before the flag.
+    if let Some(short_path) = card.short_path {
+        object["short_path"] = json!(short_path);
+    }
+    object
 }
 
 /// One minted card: the strings, plus the origin they were minted for.
@@ -1107,6 +1178,8 @@ pub struct MintedCard {
     pub xpub: Xpub2,
     /// As `mk decode --json` gives them: empty when the card names no wallet.
     pub wallet_ties: Vec<String>,
+    /// Whether the card is in the short form; `None` without `--short-path`.
+    pub short_path: Option<bool>,
     pub strings: Vec<String>,
 }
 
