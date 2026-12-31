@@ -17,10 +17,8 @@ const SENTINEL_ZERO: [&str; 2] = [
     "mk1pp6cdmpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vdvxac7yrvsvm4xklw0jj",
 ];
 const I8_ENCODE_ERR: &str = "error: xpub tpubD6PRKLEwwo1MaZJYCnVjQHmEig2xBZVzkFQrrQFz5VA3GLdKmtYiB6tM7y1uTRthqM4dxRRK528DnR3qXiSopvZj238hq6e7Ek7WjNDscen is at depth 0 but carries parent fingerprint 01010101; BIP 32 requires 00000000 for a master key, so the xpub is not a valid BIP 32 key and no card was minted.\n";
-const I8_DISPLAY: &str =
-    "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key";
-const I9_DISPLAY: &str =
-    "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8";
+const I8_DISPLAY: &str = "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again";
+const I9_DISPLAY: &str = "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again";
 
 fn mk(args: &[&str]) -> Output {
     Command::cargo_bin("mk")

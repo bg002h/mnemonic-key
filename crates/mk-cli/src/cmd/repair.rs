@@ -596,33 +596,36 @@ fn classify_mk1_set(
                 }
             }
             Err(e) if corrected && matches!(key, GroupKey::SingleString(_)) => {
+                let message = super::key_rule_message(&e);
                 bits |= REPAIRED | UNVERIFIED | INVALID;
                 if not_a_card.is_none() {
                     not_a_card = Some((
                         e.name(),
-                        format!("{group}: the string does not decode as an mk1 card: {e}"),
+                        format!("{group}: the string does not decode as an mk1 card: {message}"),
                     ));
                 }
                 advisories.push(format!(
                     "error: the corrected string ({group}) passed its checksum but is not a \
-                     card mk can decode: {e}. The string is not chunked, so nothing checks \
+                     card mk can decode: {message}. The string is not chunked, so nothing checks \
                      the correction a second time. Do not trust it."
                 ));
             }
             Err(e) if corrected => {
                 return Err(CliError::SetReassemblyMismatch {
                     group,
-                    detail: e.to_string(),
+                    detail: super::key_rule_message(&e),
                 });
             }
             Err(e) if matches!(key, GroupKey::SingleString(_)) => {
                 return Err(CliError::Invalid(format!(
-                    "{group}: the string does not decode as an mk1 card: {e}"
+                    "{group}: the string does not decode as an mk1 card: {}",
+                    super::key_rule_message(&e)
                 )));
             }
             Err(e) => {
                 return Err(CliError::Invalid(format!(
-                    "{group}: the card is complete but does not decode as an mk1 card: {e}"
+                    "{group}: the card is complete but does not decode as an mk1 card: {}",
+                    super::key_rule_message(&e)
                 )));
             }
         }

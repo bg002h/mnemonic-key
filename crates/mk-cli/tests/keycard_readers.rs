@@ -21,9 +21,8 @@ const SENTINEL_ZERO: [&str; 2] = [
     "mk1pp6cdmpqpcqaatd7auqqqqqqlcqqgdv8euqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqyykc9dvyxsdh234v",
     "mk1pp6cdmpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vdvxac7yrvsvm4xklw0jj",
 ];
-const D1_DISPLAY: &str = "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master";
-const I8_DISPLAY: &str =
-    "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key";
+const D1_DISPLAY: &str = "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again";
+const I8_DISPLAY: &str = "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again";
 
 fn mk(args: &[&str]) -> Output {
     Command::cargo_bin("mk")

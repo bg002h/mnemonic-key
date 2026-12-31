@@ -282,7 +282,7 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
             ],
             "MasterParentFingerprintNonzero",
-            "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key",
+            "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
         (
             [
@@ -290,7 +290,7 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1ppalykpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vwljtw2gncxku9m6h3gge",
             ],
             "MasterFingerprintMismatch",
-            "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8",
+            "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
         (
             [
@@ -298,11 +298,12 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1ppx85tppqgx00lerqaq42pmr6f79l0erqcejj2g8umwpudmkpn4h093lwzzekv0gh68qj5srwxcn63f4y",
             ],
             "OriginParentFingerprintMismatch",
-            "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master",
+            "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
     ] {
         refused(&strings.map(String::from), kind, text);
-        let (code, out, _) = mk(&["repair", strings[0], strings[1]]);
+        let (code, out, err) = mk(&["repair", strings[0], strings[1]]);
+        assert!(err.contains("before making the card again"), "{err}");
         assert_eq!((code, out.as_str()), (2, ""));
     }
 }
