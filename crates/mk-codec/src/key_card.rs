@@ -36,10 +36,9 @@ pub struct KeyCard {
     /// bit 2 = 0) for the privacy-preserving mode.
     pub origin_fingerprint: Option<Fingerprint>,
 
-    /// Derivation path from master to `xpub`. Encoded on the wire
-    /// either via a 1-byte standard-path indicator (BIP 44/49/84/86/
-    /// 48-segwit/48-nested/87 + testnet variants) or via the explicit
-    /// `0xFE` escape hatch with LEB128 components.
+    /// Derivation path from master to `xpub`. Encoded on the wire as a
+    /// 1-byte indicator of the standard table, a 1-byte short path, an
+    /// indicator with an account number, or `0xFE` and the written-out path.
     pub origin_path: DerivationPath,
 
     /// The BIP 32 extended public key. The wire format carries a
@@ -52,10 +51,16 @@ pub struct KeyCard {
     ///                 or Normal{0} when origin_path is empty (depth-0 / no-path key)
     /// ```
     pub xpub: Xpub,
+
+    /// The origin path is in its short form on the card (SPEC §3.5, Cases C
+    /// and D). decode sets it; encode writes the short form when it is true,
+    /// and refuses with Error::NoShortPath a path that has none.
+    pub short_path: bool,
 }
 
 impl KeyCard {
-    /// Construct a `KeyCard` from its four owned fields.
+    /// Construct a `KeyCard` from its four owned fields. `short_path` is
+    /// `false`; set the field to write the path in its short form.
     ///
     /// `KeyCard` is `#[non_exhaustive]` so that future versions can
     /// add fields without breaking external callers; the constructor
@@ -97,6 +102,7 @@ impl KeyCard {
             origin_fingerprint,
             origin_path,
             xpub,
+            short_path: false,
         }
     }
 

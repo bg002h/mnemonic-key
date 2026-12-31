@@ -69,6 +69,11 @@ string holds, so it is always chunked into at least two strings, usually
 a long-code chunk followed by a regular-code one (`MK_LONG_CONST` /
 `MK_REGULAR_CONST`); see the BIP draft's chunking section.
 
+To write the path in its short form, set `card.short_path = true` after
+`KeyCard::new`. `encode` refuses it (`Error::NoShortPath`) when
+`mk_codec::bytecode::encode_short_path` gives `None`. A card from `decode`
+keeps the form it had.
+
 Low-level callers of `mk_codec::bytecode::encode_path` now receive a
 `Result<Vec<u8>, mk_codec::Error>`. Use
 `let bytes = mk_codec::bytecode::encode_path(&card.origin_path)?;` to

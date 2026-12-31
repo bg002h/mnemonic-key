@@ -105,6 +105,8 @@ a plate that is fine (the exact defect this seat path already names at
 carry a row pinning the current 14-entry table so a future addition
 trips a TEST, not a field warning.
 
+The short form (`SPEC_mk_v0_1.md` §3.5, Cases C and D) does not touch this: `STANDARD_PATHS` has the same 14 rows, and a decoded card is written again in the form it was read in.
+
 ## Behavior contracts, per surface
 
 The normative warning content lives in the vector corpus's
