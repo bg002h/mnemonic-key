@@ -236,8 +236,8 @@ fn membership_json_preserves_policy_order_ignoring_bare_ties() {
     assert_eq!(
         v["membership"],
         serde_json::json!([
-            {"wallet_tie": "89b85338", "result": "checked"},
-            {"wallet_tie": "7d0c6b00", "result": "checked"}
+            {"wallet_tie": "89b85338", "result": "checked", "fingerprint_compared": false},
+            {"wallet_tie": "7d0c6b00", "result": "checked", "fingerprint_compared": false}
         ])
     );
 }

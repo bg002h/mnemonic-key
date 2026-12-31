@@ -40,6 +40,12 @@ A key card may name the wallets its key serves, by a 4-byte wallet tie each.
 
 A policy card that lacks a key names no wallet yet and is refused.
 
+Without a policy card `mk` cannot tell whether the path and the fingerprint belong
+to the key. It takes them as given and says so. With a wrong path or fingerprint a
+signer may not find its key, and `mk address` may give addresses that the wallet
+does not watch. So compare both with what the wallet shows; an address that agrees
+does not prove them.
+
 ## What `mk verify --from-md1` checks
 
 Provide each chunk of every policy, or its file with `--from-md1-set`. Every
@@ -49,11 +55,18 @@ card; a difference is a mismatch (exit 1). A card that names no wallet passes
 when its key and path are the policy's, and `mk` says that only they were
 compared.
 
+The master fingerprint is compared when both cards hold one. When it was compared
+with nothing, a note on stderr says so and the OK line does not call it a match.
+A signer finds its key by the fingerprint, so compare it with the wallet then. A key
+at depth 0 or 1 proves its fingerprint, and nothing is said.
+
 Successful `--json` output includes `membership` in policy input order, one
-object per policy, e.g. `{"wallet_tie":"7cb27ebf","result":"checked"}`.
+object per policy, e.g.
+`{"wallet_tie":"7cb27ebf","result":"checked","fingerprint_compared":true}`.
 `checked` means the key is the policy's and the card names that wallet;
 `key_only` means the key is the policy's and the card names no wallet. Neither
-proves that the holder can sign. A bare `--tie` creates no entry. The field is
+proves that the holder can sign. `fingerprint_compared` is `true` when both the
+card and this policy hold a master fingerprint for the key, and they are equal. A bare `--tie` creates no entry. The field is
 absent without a policy. Treat a missing result as unknown.
 
 ## Wrong characters, and older plates
@@ -63,7 +76,9 @@ is added). With 5 or more, a string can rarely be read as another valid one; a h
 over the whole card stands behind that. Compare what `mk` reads with the wallet.
 
 A plate made by an `mk` before 0.24.0 (its strings begin `mk1q`) has version 0.
-That is no fault: `mk` 0.23.0 reads it. Newer releases refuse it and say so.
+That is no fault: `mk` 0.23.0 reads it. Download it from its release page,
+[`mk-cli-v0.23.0`](https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0);
+crates.io does not have it. Newer releases refuse the plate and say so.
 
 ## License
 

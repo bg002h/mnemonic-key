@@ -49,7 +49,7 @@ pub struct VerifyArgs {
     pub untied: bool,
 
     /// An md1 string of a policy card that holds every key (repeatable). The card's key, its path and any shared
-    /// fingerprint are compared with the policy, and a card that names a wallet must name this one. A card that
+    /// fingerprint are compared with the policy (a note says so when no fingerprint could be compared), and a card that names a wallet must name this one. A card that
     /// names none is compared by its key and path. See the membership array in `--json` output.
     #[arg(long)]
     pub from_md1: Vec<String>,
@@ -59,6 +59,11 @@ pub struct VerifyArgs {
     #[arg(long, value_name = "FILE")]
     pub from_md1_set: Vec<String>,
 
+    /// Hidden and refused (exit 64): the flag of `mk` before 0.24.0. Kept in the
+    /// parser only so the refusal can say what took its place.
+    #[arg(long, hide = true, num_args = 0..=1, default_missing_value = "")]
+    pub policy_id_stub: Vec<String>,
+
     /// Emit a JSON envelope on stdout instead of plain "OK"/error text.
     #[arg(long)]
     pub json: bool,
@@ -66,6 +71,9 @@ pub struct VerifyArgs {
 
 /// Run `mk verify`.
 pub fn run(args: VerifyArgs) -> Result<u8> {
+    if !args.policy_id_stub.is_empty() {
+        return Err(CliError::UsageError(crate::cmd::POLICY_ID_STUB_GONE.into()));
+    }
     if args.untied && !args.tie.is_empty() {
         return Err(CliError::UsageError(
             "--untied asks that the card names no wallet, and --tie that it names one; give one \
@@ -162,7 +170,20 @@ pub fn run(args: VerifyArgs) -> Result<u8> {
         eprintln!("note: the card names no wallet; only its key and path were compared");
     }
 
-    emit_ok(&card, &strings, &args, csid, &corrections, membership)?;
+    let fingerprint_note = fingerprint_note(&card, &policies, args.origin_fingerprint.is_some());
+    if let Some(note) = &fingerprint_note {
+        eprintln!("{note}");
+    }
+
+    emit_ok(
+        &card,
+        &strings,
+        &args,
+        csid,
+        &corrections,
+        membership,
+        fingerprint_note.is_some(),
+    )?;
     Ok(0)
 }
 
@@ -323,9 +344,42 @@ fn check_card_against_policies(
         membership.push(json!({
             "wallet_tie": policy.tie.as_ref().map(fmt_tie),
             "result": if card.wallet_ties.is_empty() { "key_only" } else { "checked" },
+            "fingerprint_compared":
+                slots[0].fingerprint.is_some() && card.origin_fingerprint.is_some(),
         }));
     }
     Ok(membership)
+}
+
+/// Said when a policy card was given and the card's fingerprint was compared with
+/// nothing. A card at depth 0 or 1 proves its own, so it is left out.
+fn fingerprint_note(
+    card: &KeyCard,
+    policies: &[crate::cmd::Md1Card],
+    fingerprint_given: bool,
+) -> Option<String> {
+    if policies.is_empty() || fingerprint_given || card.origin_path.len() < 2 {
+        return None;
+    }
+    let of_policy = policies.iter().find_map(|p| p.fingerprint_of(&card.xpub));
+    match (&card.origin_fingerprint, of_policy) {
+        (Some(_), Some(_)) => None,
+        (Some(fp), None) => Some(format!(
+            "note: the card's fingerprint {} was not compared: no policy card given here holds \
+             one for this key. Compare it with what the wallet shows.",
+            fmt_fingerprint(fp)
+        )),
+        (None, Some(fp)) => Some(format!(
+            "note: no fingerprint was compared: the card holds none. The policy card has {} for \
+             this key.",
+            hex::encode(fp)
+        )),
+        (None, None) => Some(
+            "note: no fingerprint was compared: neither the card nor a policy card given here \
+             holds one for this key."
+                .to_string(),
+        ),
+    }
 }
 
 fn emit_ok(
@@ -335,6 +389,7 @@ fn emit_ok(
     csid: Option<(u32, u32)>,
     corrections: &[(usize, usize)],
     membership: Vec<serde_json::Value>,
+    fingerprint_noted: bool,
 ) -> Result<()> {
     let corrected = !corrections.is_empty();
     if args.json {
@@ -377,7 +432,7 @@ fn emit_ok(
             } else {
                 "cleanly"
             },
-            expected_match_suffix(card, args)
+            expected_match_suffix(card, args, fingerprint_noted)
         );
         // Contract 4: text mode's OK verdict must carry the mismatch on
         // STDOUT too (not just the stderr R2 warning above) -- same frozen
@@ -396,7 +451,11 @@ fn emit_ok(
 
 /// What was compared. A card that names no wallet never reads "match", nor does
 /// a run that was given nothing to compare.
-fn expected_match_suffix(card: &KeyCard, args: &VerifyArgs) -> &'static str {
+fn expected_match_suffix(
+    card: &KeyCard,
+    args: &VerifyArgs,
+    fingerprint_noted: bool,
+) -> &'static str {
     let given = args.xpub.is_some()
         || args.origin_fingerprint.is_some()
         || args.origin_path.is_some()
@@ -406,6 +465,9 @@ fn expected_match_suffix(card: &KeyCard, args: &VerifyArgs) -> &'static str {
         ". Nothing was given to compare the card with"
     } else if card.wallet_ties.is_empty() {
         ". The card names no wallet; only the values you gave were compared with it"
+    } else if fingerprint_noted {
+        " (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match, but no \
+         fingerprint was compared)"
     } else {
         " (and any --xpub / --origin-* / --tie / --untied / --from-md1 inputs match)"
     }
