@@ -127,7 +127,7 @@ fn non_ascii_md1_is_refused_on_verify() {
 }
 
 #[test]
-fn wire_version_8_names_the_limit() {
+fn wire_version_8_names_the_supported_version() {
     let o = encode_from_md1(LIANA_V8);
     assert_eq!(o.status.code(), Some(2), "{}", desc(&o));
     assert_eq!(

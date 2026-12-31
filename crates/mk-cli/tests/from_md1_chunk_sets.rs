@@ -53,7 +53,7 @@ fn ties_from_md1(md1s: &[&str]) -> Vec<[u8; 4]> {
 }
 
 #[test]
-fn four_chunks_are_one_card() {
+fn five_chunks_are_one_card() {
     assert_eq!(ties_from_md1(&KEYED_POLICY_A_CHUNKS), [TIE_A]);
     assert_eq!(ties_from_md1(&KEYED_POLICY_B_CHUNKS), [TIE_B]);
 }
