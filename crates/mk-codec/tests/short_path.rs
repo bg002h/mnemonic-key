@@ -475,3 +475,70 @@ fn existing_long_cards_are_read() {
     let set_id = u32::try_from(v26["input"]["chunk_set_id"].as_u64().unwrap()).unwrap();
     assert_eq!(encode_with_chunk_set_id(&card, set_id).unwrap(), strings);
 }
+
+/// Same stream and answer bytes as SeedHammer mk/short_path_mk_codec_test.go.
+/// A mismatch calls for comparing the implementations before changing either sum.
+#[test]
+fn short_path_answers_match_seedhammer() {
+    use sha2::{Digest, Sha256};
+    fn steps_text(steps: &[u32]) -> String {
+        format!(
+            "[{}]",
+            steps
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(" ")
+        )
+    }
+    let mut state = 0xa5_u64;
+    let mut next = || {
+        state = state.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    };
+    let mut sum = Sha256::new();
+    for _ in 0..(1 << 18) {
+        let r = next();
+        let number = next();
+        let mut field = vec![r as u8];
+        let n = (r >> 8) % 7;
+        for i in 0..n {
+            let byte = (number >> (8 * i)) as u8;
+            field.push(if i + 1 == n { byte & 0x7f } else { byte | 0x80 });
+        }
+        let mut rest = field.as_slice();
+        let answer = match decode_path(&mut rest) {
+            Ok(path) => {
+                let steps: Vec<_> = path.into_iter().copied().map(u32::from).collect();
+                format!("{} {}", steps_text(&steps), rest.len())
+            }
+            Err(_) => "-".into(),
+        };
+        sum.update(format!("{} {answer}\n", hex::encode(&field)));
+        let r = next();
+        let mut raw = [
+            [44, 45, 48, 49, 84, 86, 87, 270028][(r % 8) as usize],
+            ((r >> 8) % 3) as u32,
+            (next() as u32) >> (1 + (r >> 16) % 31),
+            ((r >> 24) % 5) as u32,
+        ];
+        let steps = &mut raw[..3 + ((r >> 32) % 2) as usize];
+        for (i, step) in steps.iter_mut().enumerate() {
+            if (r >> 40) % 16 != 0 || (r >> 48) % 3 != i as u64 {
+                *step |= 1 << 31;
+            }
+        }
+        let path = DerivationPath::from_iter(steps.iter().copied().map(ChildNumber::from));
+        let answer = encode_short_path(&path)
+            .map(hex::encode)
+            .unwrap_or_else(|| "-".into());
+        sum.update(format!("{} {answer}\n", steps_text(steps)));
+    }
+    assert_eq!(
+        hex::encode(sum.finalize()),
+        "767e2e9511686ab70c24c5348b865625380af6107c15da0d03aa49636cdfae89"
+    );
+}
