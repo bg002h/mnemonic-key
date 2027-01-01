@@ -581,10 +581,16 @@ fn output_directory_errors_identify_the_destination() {
     let tmp = tempfile::tempdir().unwrap();
     let blocked = tmp.path().join("blocked-output");
     std::fs::write(&blocked, "keep").unwrap();
+    // A path with a backslash is not printed, so Windows names the option instead.
+    let name = if cfg!(windows) {
+        "the --out directory"
+    } else {
+        "blocked-output"
+    };
     for verb in ["gen-man", "vectors"] {
         let (code, _, err) = mk(&[verb, "--out", blocked.to_str().unwrap()]);
         assert_eq!(code, 32, "{err}");
-        assert!(err.contains("blocked-output"), "{err}");
+        assert!(err.contains(name), "{err}");
         assert_eq!(std::fs::read(&blocked).unwrap(), b"keep");
     }
 }
