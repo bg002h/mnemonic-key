@@ -32,7 +32,7 @@ mk-codec = { path = "../mk-codec", version = "0.10.0" }
 #
 # Since the wallet tie (SPEC_mk1_optional_wallet_tie W9) with `derive`: `mk` computes
 # the tie of a policy card, and that needs miniscript.
-md-codec = { version = "0.55.0", git = "https://github.com/bg002h/descriptor-mnemonic", rev = "bf2a27a24feb7029cf01bf31a7acc233f498b292", default-features = false, features = ["derive"] }
+md-codec = { version = "0.56.0", git = "https://github.com/bg002h/descriptor-mnemonic", rev = "060203b7588cb1ead72ea0e08a4cfefff4f2484f", default-features = false, features = ["derive"] }
 clap = { version = "4", features = ["derive"] }
 clap_mangen = "0.3"
 libc = "0.2"
@@ -48,14 +48,14 @@ unicode-normalization = "0.1"
 # P3's boundary table: `mk` ADOPTs items from the shared constellation IO crate --
 # `write::write_private`, which `mk encode --out FILE` uses to create its artifact owner-only, and (since 0.1.3,
 # FIX_bh1119_mk_out_writes) `write::same_file` with `write::Endpoint`, which `mk encode` uses to refuse an
-# output that is one of its inputs; `src/argv_warn.rs` keeps a local copy of the history purge text. The other items are declined (see the plan).
+# output that is one of its inputs; `src/argv_warn.rs` holds its own copy of the text of
+# `remedy::history_purge_block`, word for word, and does not call it. The other items are declined (see the plan).
 #
 # TAKEN FROM THE REGISTRY, not by `path =`: a path does not resolve in a fresh
 # CI checkout and this constellation exists at more than one filesystem
 # location. And deliberately NOT by `git`+`rev` any more, now that
 # `mnemonic-io-lib` is on crates.io (0.1.3 since FIX_bh1119_mk_out_writes).
-# Since consumers-old-io-lib-fifo-guard we use 0.1.7, whose `write_private`
-# refuses a shared or foreign FIFO and a foreign device.
+# Its `write_private` refuses a shared or foreign FIFO and a foreign device.
 #
 # WHY THE REGISTRY AND NOT A REV. A git source has no published tarball, so both
 # `Cargo.lock`'s `checksum` and the vendored `.cargo-checksum.json`'s `package`
@@ -73,7 +73,7 @@ unicode-normalization = "0.1"
 #
 # `write` has NO root re-export in the crate's `lib.rs`, so the call is written
 # `mnemonic_io_lib::write::write_private`; the unqualified path is an E0425.
-mnemonic-io-lib = "0.1.7"
+mnemonic-io-lib = "0.2.0"
 
 [dev-dependencies]
 assert_cmd = "2"

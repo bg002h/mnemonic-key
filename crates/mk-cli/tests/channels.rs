@@ -194,6 +194,16 @@ fn out_overwrites_and_truncates() {
     }
 }
 
+/// What the IO library says before it writes a file on a system that is not Unix, where it cannot
+/// make the file owner-only; empty on Unix.
+fn lib_warning() -> &'static str {
+    if cfg!(unix) {
+        ""
+    } else {
+        "Warning: owner-only file permissions cannot be enforced here. Use a private destination.\n"
+    }
+}
+
 /// Writing to a file suppresses stdout and leaves stderr unchanged.
 #[test]
 fn out_does_not_suppress_the_card() {
@@ -207,7 +217,7 @@ fn out_does_not_suppress_the_card() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&piped.stderr),
-        String::from_utf8_lossy(&filed.stderr),
+        String::from_utf8_lossy(&filed.stderr).replacen(lib_warning(), "", 1),
         "--out must not change stderr"
     );
 }

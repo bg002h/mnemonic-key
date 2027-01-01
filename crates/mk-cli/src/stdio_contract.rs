@@ -87,9 +87,9 @@ pub fn shell_word(path: &Path) -> Option<String> {
 
 // `stdio_alias_of`, `spelled_alias` and `alias_fd` are a copy, kept line for
 // line, of the private functions of the same names in the vendored
-// mnemonic-io-lib (`vendor/mnemonic-io-lib/src/write.rs`, lines 157-237), which
-// `write_private` uses to decide whether `--out` is a stream alias. Drop the
-// copy when io-lib exports them. On a target that is not unix there is no alias.
+// mnemonic-io-lib (`vendor/mnemonic-io-lib/src/write.rs`), which `write_private`
+// uses to decide whether `--out` is a stream alias. On a target that is not unix
+// there is no alias.
 
 /// The descriptor `p` names: as given, or as its canonical parent joined with
 /// its name (`/dev/./stdout`, or `d/1` with `d` -> `/dev/fd`).

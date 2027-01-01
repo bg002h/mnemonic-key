@@ -74,9 +74,11 @@ consumer() {
 }
 consumer C1 "$WORK/manifest.txt"
 if [ "$MODE" = red ]; then
+  # old on purpose: the red mode expects the tag the base commit's guide printed
   if [ "$RC" != 0 ] && grep -qF 'mk-codec-v0.2.2' "$ERR"; then ok "C1_guide_as_printed rc=$RC (tag mk-codec-v0.2.2 not found)"
   else bad C1_guide_as_printed "rc=$RC; err: $(tail -3 "$ERR")"; fi
   # C2: the tag alone corrected: the example still does not compile (no bitcoin dependency).
+  # old on purpose: the release the finished plan corrected the base commit's tag to
   sed 's/mk-codec-v0\.2\.2/mk-codec-v0.5.1/' "$WORK/manifest.txt" > "$WORK/m2.txt"
   consumer C2 "$WORK/m2.txt"
   if [ "$RC" = 101 ] && grep -qF 'E0433' "$ERR" && grep -qF '`bitcoin`' "$ERR"; then ok "C2_tag_fixed_only rc=$RC (E0433 bitcoin)"

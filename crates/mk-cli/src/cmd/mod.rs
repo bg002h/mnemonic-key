@@ -206,16 +206,9 @@ pub(crate) const POLICY_ID_STUB_GONE: &str = "--policy-id-stub is gone since mk 
      names a wallet by its tie, which is another value: do not give the old one to --tie. Give the \
      policy card that holds every key with --from-md1 or --from-md1-set";
 
-/// The line that goes with a refusal by the version rule ([`CliError::note`]).
-/// It is said on the version alone, before the strings are put together, so it
-/// must not call the card good: one string of two gets it as well.
+/// The line that goes with the refusal of reserved bits ([`CliError::note`]).
 pub fn codec_note(e: &mk_codec::Error) -> Option<&'static str> {
     match e {
-        mk_codec::Error::UnsupportedVersion(0) => Some(
-            "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads \
-             them, and says whether this card is whole. Download it from \
-             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0",
-        ),
         mk_codec::Error::ReservedBitsSet => {
             Some("note: the card may come from a newer mk than this one.")
         }
