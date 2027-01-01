@@ -627,3 +627,22 @@ fn i1_failed_write_onto_a_directory_names_no_state() {
         "mk: cannot write the output: the --out file: Is a directory (os error 21)"
     );
 }
+
+/// A name that ends in `/` or `/.` names a directory: the open fails, and no file is made under the
+/// name without that end.
+#[test]
+fn an_out_name_ending_in_a_slash_writes_no_file() {
+    for name in ["new/", "new/."] {
+        let e = Env::fresh();
+        let o = e.enc(&["--out", name], Out::Pipe, false);
+        assert_eq!(code(&o), Some(32), "{name}: {}", err(&o));
+        assert!(
+            err(&o).starts_with("mk: cannot write the output: the --out file: "),
+            "{name}: {}",
+            err(&o)
+        );
+        assert!(o.stdout.is_empty(), "{name}");
+        assert!(!e.p("new").exists(), "{name}");
+        assert!(e.no_tmp(), "{name}");
+    }
+}
