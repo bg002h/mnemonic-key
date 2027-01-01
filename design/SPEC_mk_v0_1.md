@@ -175,7 +175,7 @@ bit 0:    reserved         (1 bit)   — MUST be 0
 | `0x08`, `0x0c` | untied, without / with fingerprint |
 | `0x0a`, `0x0e` | tied, without / with fingerprint |
 
-Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied. The version is no fault of the plate: it was made by an `mk` before 0.24.0, and `mk` 0.23.0 reads it and says whether the card is whole. `mk` says so beside the refusal, never that the card is good (it has not put the strings together), on a line of its own, because the refusal's sentence is the same in every tool.
+Other values MUST be rejected. A card of version 0 is refused by its number; it is never read as tied or as untied.
 
 ### 3.2 Payload field order
 

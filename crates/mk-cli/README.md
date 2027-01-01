@@ -69,16 +69,11 @@ proves that the holder can sign. `fingerprint_compared` is `true` when both the
 card and this policy hold a master fingerprint for the key, and they are equal. A bare `--tie` creates no entry. The field is
 absent without a policy. Treat a missing result as unknown.
 
-## Wrong characters, and older plates
+## Wrong characters
 
 `mk` puts right up to 4 wrong characters in each string and says so (exit status 16
 is added). With 5 or more, a string can rarely be read as another valid one; a hash
 over the whole card stands behind that. Compare what `mk` reads with the wallet.
-
-A plate made by an `mk` before 0.24.0 (its strings begin `mk1q`) has version 0.
-That is no fault: `mk` 0.23.0 reads it. Download it from its release page,
-[`mk-cli-v0.23.0`](https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0);
-crates.io does not have it. Newer releases refuse the plate and say so.
 
 ## License
 
