@@ -26,6 +26,7 @@ export PATH="$HOME/.cargo/bin:$PATH"
 DOC=${1:-design/FIX_mk_output_sink.md}
 REPO=$(git rev-parse --show-toplevel)
 DOC=$(realpath "$DOC")
+# old on purpose: the base commit of a finished FIX document; its RED rows fail only there
 BASE=${BASE:-2fc367c560013667180ee19572bbfad544d8cd88}
 W=${W:-/scratch/cache/mk-output-sink-gate-wt}
 OUT=${OUT:-/scratch/cache/mk-output-sink-gate-out}

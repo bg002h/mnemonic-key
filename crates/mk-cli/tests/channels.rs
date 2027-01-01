@@ -34,7 +34,7 @@ const KEYFILE_BODY: &str = concat!(
     "[73c5da0a/48'/0'/0'/2']xpub6DkFAXWQ2dHxq2vatrt9qyA3bXYU4ToWQwCHbf5XB2mSTexcHZCeKS1VZYcPoBd5X8yVcbXFHJR9R8UCVpt82VX1VhR28mCyxUFL4r6KFrf\n",
     "[73c5da0a/48'/0'/1'/2']xpub6DzhyrnFFYQ1HimDiM388xHnDiRPNdZJFBmmxge3Y1WWcHLtMJLfRuhRHqnQCPbTj3fGKTuKFLHzzwpJkp5Dtc3UtLKZKaVZe1yqMBXd6Vk\n",
 );
-const BATCH_STUB: &str = "5b48af35";
+const BATCH_TIE: &str = "5b48af35";
 
 fn mk() -> Command {
     Command::cargo_bin("mk").expect("mk binary")
@@ -194,6 +194,16 @@ fn out_overwrites_and_truncates() {
     }
 }
 
+/// What the IO library says before it writes a file on a system that is not Unix, where it cannot
+/// make the file owner-only; empty on Unix.
+fn lib_warning() -> &'static str {
+    if cfg!(unix) {
+        ""
+    } else {
+        "Warning: owner-only file permissions cannot be enforced here. Use a private destination.\n"
+    }
+}
+
 /// Writing to a file suppresses stdout and leaves stderr unchanged.
 #[test]
 fn out_does_not_suppress_the_card() {
@@ -207,7 +217,7 @@ fn out_does_not_suppress_the_card() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&piped.stderr),
-        String::from_utf8_lossy(&filed.stderr),
+        String::from_utf8_lossy(&filed.stderr).replacen(lib_warning(), "", 1),
         "--out must not change stderr"
     );
 }
@@ -225,19 +235,13 @@ fn in_on_encode_equals_keys() {
 
     let via_keys = stdout_of(
         &mk()
-            .args([
-                "encode",
-                "--keys",
-                kf.to_str().unwrap(),
-                "--tie",
-                BATCH_STUB,
-            ])
+            .args(["encode", "--keys", kf.to_str().unwrap(), "--tie", BATCH_TIE])
             .output()
             .unwrap(),
     );
     let via_in = stdout_of(
         &mk()
-            .args(["encode", "--in", kf.to_str().unwrap(), "--tie", BATCH_STUB])
+            .args(["encode", "--in", kf.to_str().unwrap(), "--tie", BATCH_TIE])
             .output()
             .unwrap(),
     );
@@ -261,7 +265,7 @@ fn in_and_keys_together_are_refused_naming_both() {
             "--keys",
             kf.to_str().unwrap(),
             "--tie",
-            BATCH_STUB,
+            BATCH_TIE,
         ])
         .output()
         .unwrap();
@@ -286,7 +290,7 @@ fn in_errors_name_in_not_keys() {
             "--in",
             "/nonexistent/keys/file",
             "--tie",
-            BATCH_STUB,
+            BATCH_TIE,
         ])
         .output()
         .unwrap();

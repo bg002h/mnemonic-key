@@ -304,10 +304,7 @@ fn card_of_version_0_is_refused() {
         }
         mk(&args).refused(
             2,
-            "mk1 version 0 is not one this release reads (it reads 1)\nnote: cards made \
-             before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads them, and says \
-             whether this card is whole. Download it from \
-             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0",
+            "mk1 version 0 is not one this release reads (it reads 1)",
         );
     }
     let o = mk(&["repair", VERSION_0_A[0], VERSION_0_A[1]]);

@@ -100,9 +100,8 @@ fn refused(typed: &str, read: &str, what: &str, guess: &str) {
     let (code, out, err) = encode(typed, true);
     assert_eq!(code, 0, "{typed}: {err}");
     assert!(out.starts_with("mk1"), "{typed}: {out}");
-    let want = format!(
-        "warning: --path-exact: the path {read} {what}; the card is made at it as it stands.\n"
-    );
+    let want =
+        format!("warning: --path-exact: the path {read} {what}; mk will use it as it stands.\n");
     assert_eq!(err.matches(&want).count(), 1, "{typed}: {err}");
 }
 
@@ -249,6 +248,7 @@ fn encode_refuses_a_key_record_without_its_marks() {
         let mut args = vec!["encode", flag, source, "--tie", TIE];
         let (code, out, err) = run_with(&args, stdin);
         assert_eq!((code, out.as_str()), (2, ""), "{flag} {source}: {err}");
+        assert!(!err.contains("A shell"), "{err}");
         let shown = if source == "-" { "<stdin>" } else { "file" };
         let want = format!(
             "error: {flag} {shown}:3: the path m/48/1/0/2 begins with 48 without its \
@@ -260,7 +260,7 @@ fn encode_refuses_a_key_record_without_its_marks() {
         assert_eq!(code, 0, "{flag} {source}: {err}");
         assert!(out.starts_with("mk1"), "{out}");
         let want = "warning: --path-exact: key 2 of 2: the path m/48/1/0/2 begins with 48 without \
-                    its hardening mark; the card is made at it as it stands.\n";
+                    its hardening mark; mk will use it as it stands.\n";
         assert_eq!(err.matches(want).count(), 1, "{flag} {source}: {err}");
         assert!(!err.contains("key 1 of 2:"), "{err}");
     }
@@ -418,7 +418,7 @@ fn the_rule_holds_with_every_way_to_name_the_wallet() {
         } else {
             assert_eq!(code, 0, "{source:?}: {err}");
             assert!(out.starts_with("mk1"), "{out}");
-            assert!(err.contains("the card is made at it as it stands"), "{err}");
+            assert!(err.contains("mk will use it as it stands"), "{err}");
         }
     }
 }

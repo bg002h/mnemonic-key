@@ -116,9 +116,9 @@ docker run --rm --network=none \
     cargo build --locked --offline --release \
       --target x86_64-unknown-linux-musl -p mk-cli --bin mk \
       --config '"'"'source.crates-io.replace-with="vendored-sources"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".rev="bf2a27a24feb7029cf01bf31a7acc233f498b292"'"'"' \
-      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".replace-with="vendored-sources"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".git="https://github.com/bg002h/descriptor-mnemonic"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".rev="060203b7588cb1ead72ea0e08a4cfefff4f2484f"'"'"' \
+      --config '"'"'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".replace-with="vendored-sources"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"'"'"' \
       --config '"'"'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"'"'"' \
@@ -334,9 +334,9 @@ Run from the repo root (where `Cross.toml` + `vendor/` are committed):
   cross build --locked --offline --release \
     --target aarch64-unknown-linux-musl -p mk-cli --bin mk \
     --config 'source.crates-io.replace-with="vendored-sources"' \
-    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".git="https://github.com/bg002h/descriptor-mnemonic"' \
-    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".rev="bf2a27a24feb7029cf01bf31a7acc233f498b292"' \
-    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=bf2a27a24feb7029cf01bf31a7acc233f498b292".replace-with="vendored-sources"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".git="https://github.com/bg002h/descriptor-mnemonic"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".rev="060203b7588cb1ead72ea0e08a4cfefff4f2484f"' \
+    --config 'source."git+https://github.com/bg002h/descriptor-mnemonic?rev=060203b7588cb1ead72ea0e08a4cfefff4f2484f".replace-with="vendored-sources"' \
     --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".git="https://github.com/rust-bitcoin/rust-miniscript"' \
     --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".rev="ff4732e5f75aa555682343cb180fa72ee3e8e9d5"' \
     --config 'source."git+https://github.com/rust-bitcoin/rust-miniscript?rev=ff4732e5f75aa555682343cb180fa72ee3e8e9d5".replace-with="vendored-sources"' \

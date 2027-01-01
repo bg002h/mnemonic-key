@@ -19,6 +19,20 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 Next release: 0.25.0
 
+- Use the same input numbering for repeated policy files, describe redirected JSON as output and clarify duplicate-key mismatches.
+
+- Clarify multiple wallet ties, ignored separators and directory errors. Omit usage lines that advertise hidden options.
+
+- Explain missing hardening marks in records separately from shell input. Name repaired card groups and avoid claiming a card was written before the write succeeds.
+
+- Clear the argument warning’s private word and argument buffers after checking them. Shell history and the process command line are still exposed.
+
+`mk verify --help` distinguishes a membership mismatch from invalid policy input and documents the public-key requirement.
+
+The printed `mk repair` report counts characters from 1 after `mk1`. JSON position offsets still start at 0.
+
+When a card violates a master or depth-one fingerprint rule, mk explains how to check the original wallet before remaking the card.
+
 **`mk encode --from-md1` and the other places that take a policy card read `md1` cards with keys in their new form, which holds the parent fingerprint of each key.** It does not read such cards made by earlier releases of `md` and `mnemonic`: make them again.
 
 **Fix (secret): an argument that holds an `ms1` string or a BIP-39 phrase is warned about on stderr, with the history purge block, on every verb.** An `ms1` string with up to four wrong characters is warned about too. `mk` takes neither; exit codes and stdout are unchanged. The warning says that every user of the machine can read a running command's arguments. An earlier entry here said that `PR_SET_DUMPABLE` kept other users from reading `/proc/$PID/cmdline`: that was wrong.
@@ -77,7 +91,7 @@ Next release: 0.23.0
 - `mk address --count 0` is refused (exit 64).
 - Correction notes and `mk repair` reports number a chunk by its header, not by its place in the input.
 - In `mk repair --json`, each repair now has a zero-based `input_index` for the supplied string. `chunk_index` is the zero-based index from the corrected header (0 for a single string), or `null` if that header cannot be read. The schema version remains 1. Text reports identify unreadable headers by one-based input position.
-- A `--keys` record that is not in `[fingerprint/path]xpub` form is refused without giving its length, and a record path that does not parse now says why (the record is not shown).
+- A `--keys` record that is not in `[fingerprint/path]xpub` form is refused without giving its length, and a record path that does not parse gives a reason where possible (an out-of-range child number and the record itself are not shown).
 - `--force-chunked` and `--force-long-code` given with `=value` get the same refusal as the bare flag, and no "similar argument" tip names a hidden flag.
 
 ## [0.22.0] — 2026-12-24

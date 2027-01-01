@@ -128,9 +128,11 @@ musl_line=$(grep -v "^ *#" "$musl" | grep -m1 'gh release create' | sed 's/^ *ru
 rel_line=$(grep -v "^ *#" "$rel" | grep -m1 'gh release create' | sed 's/^ *//')
 i12_case() { # <code> <view1> <create> <view2>: prints rc and create count
   local code=$1 cnt=$WORK/gh-count created=$WORK/gh-created
+  # old on purpose: a made-up tag, handed only to the mocked gh
+  local tag=mk-cli-v0.0.0-rows
   echo 0 >"$cnt"; : >"$created"
   CNT=$cnt CREATED=$created VIEW1=$2 CREATE=$3 VIEW2=$4 \
-  GH_REF=refs/tags/mk-cli-v0.0.0-rows TAG=mk-cli-v0.0.0-rows REF_NAME=mk-cli-v0.0.0-rows \
+  GH_REF=refs/tags/$tag TAG=$tag REF_NAME=$tag \
   bash -e -c '
     gh() { case "$1 $2" in
       "release view") n=$(cat "$CNT"); echo $((n+1)) >"$CNT"

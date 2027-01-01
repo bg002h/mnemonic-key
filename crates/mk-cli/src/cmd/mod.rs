@@ -206,20 +206,26 @@ pub(crate) const POLICY_ID_STUB_GONE: &str = "--policy-id-stub is gone since mk 
      names a wallet by its tie, which is another value: do not give the old one to --tie. Give the \
      policy card that holds every key with --from-md1 or --from-md1-set";
 
-/// The line that goes with a refusal by the version rule ([`CliError::note`]).
-/// It is said on the version alone, before the strings are put together, so it
-/// must not call the card good: one string of two gets it as well.
+/// The line that goes with the refusal of reserved bits ([`CliError::note`]).
 pub fn codec_note(e: &mk_codec::Error) -> Option<&'static str> {
     match e {
-        mk_codec::Error::UnsupportedVersion(0) => Some(
-            "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 reads \
-             them, and says whether this card is whole. Download it from \
-             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0",
-        ),
         mk_codec::Error::ReservedBitsSet => {
             Some("note: the card may come from a newer mk than this one.")
         }
         _ => None,
+    }
+}
+
+/// Leave other codec diagnostics alone, including repair's own wording.
+fn key_rule_message(e: &mk_codec::Error) -> String {
+    match e {
+        mk_codec::Error::MasterParentFingerprintNonzero { .. }
+        | mk_codec::Error::MasterFingerprintMismatch { .. }
+        | mk_codec::Error::OriginParentFingerprintMismatch { .. } => format!(
+            "{e}. mk cannot write a version 1 card with this conflict. Check the public \
+             key, path and master fingerprint in the original wallet before making the card again"
+        ),
+        _ => e.to_string(),
     }
 }
 
@@ -231,9 +237,9 @@ pub fn codec_message(e: &mk_codec::Error) -> String {
         mk_codec::Error::InvalidHrp(_) => {
             "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
         }
-        // The blanks and hyphens of a grouped string were taken out before.
-        mk_codec::Error::InvalidChar { .. } => format!("{e} without the blanks"),
-        e => e.to_string(),
+        // The blanks, commas and hyphens of a grouped string were taken out before.
+        mk_codec::Error::InvalidChar { .. } => format!("{e} without blanks, hyphens or commas"),
+        e => key_rule_message(e),
     }
 }
 

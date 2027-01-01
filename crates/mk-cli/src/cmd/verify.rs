@@ -27,7 +27,7 @@ pub struct VerifyArgs {
     #[arg(long = "in", value_name = "FILE")]
     pub in_file: Option<String>,
 
-    /// Expected xpub. If supplied, must match the decoded card.
+    /// Expected xpub. If supplied, must match the decoded card. An extended private key is refused.
     #[arg(long)]
     pub xpub: Option<String>,
 
@@ -50,7 +50,10 @@ pub struct VerifyArgs {
 
     /// An md1 string of a policy card that holds every key (repeatable). The card's key, its path and any shared
     /// fingerprint are compared with the policy (a note says so when no fingerprint could be compared), and a card that names a wallet must name this one. A card that
-    /// names none is compared by its key and path. See the membership array in `--json` output.
+    /// names none is compared by its key and path. A missing or repeated cosigner, a conflicting
+    /// origin or a wallet tie mismatch fails verification (exit 1). Supply ASCII md1 strings of
+    /// version 1 with all keys. An unreadable or incomplete policy is invalid input (exit 2).
+    /// See the membership array in `--json` output.
     #[arg(long)]
     pub from_md1: Vec<String>,
 
@@ -335,7 +338,7 @@ fn check_card_against_policies(
                 return Err(CliError::ContentMismatch {
                     field: "cosigner".into(),
                     expected: "a wallet policy whose keys are pairwise distinct (BIP 388)".into(),
-                    actual: format!("the {name} holds this card's xpub at {list}"),
+                    actual: format!("the {name} with this card's xpub at {list}"),
                 });
             }
         }

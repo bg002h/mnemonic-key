@@ -119,9 +119,19 @@ pub fn run(args: AddressArgs) -> Result<u8> {
     let own_wallet = single_key_wallet_tie(&card.xpub, addr_type)?;
     if !card.wallet_ties.is_empty() && !card.wallet_ties.contains(&own_wallet) {
         return Err(CliError::Invalid(format!(
-            "the card names wallet {}, and that is not the {} wallet of this key alone; its \
+            "the card names {} {}, and {} the {} wallet of this key alone; its \
              addresses would not match the wallet. {WALLET_ADDRESSES}",
+            if card.wallet_ties.len() == 1 {
+                "wallet"
+            } else {
+                "wallets"
+            },
             fmt_ties(&card.wallet_ties),
+            match card.wallet_ties.len() {
+                1 => "that is not",
+                2 => "neither is",
+                _ => "none is",
+            },
             addr_type.label(),
         )));
     }

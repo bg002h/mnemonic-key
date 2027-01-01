@@ -93,10 +93,6 @@ If `man mk` can't find them (older `man-db`, or macOS/BSD `man` that doesn't aut
 
 - **What correction does and does not do**: up to 4 wrong characters in a string are put right, and `mk` says so. With 5 or more, a string can rarely be read as another valid string; the hash over the whole card stands behind that. Compare what is read with the wallet.
 
-## An older plate
-
-A plate made by an `mk` before 0.24.0 has version 0 (its strings begin `mk1q`). That is no fault: `mk` 0.23.0 reads it. Download it from its release page, [`mk-cli-v0.23.0`](https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0), and check it as "Verifying your download" below says; crates.io does not have it. Newer releases refuse the plate by its number and say so. To have a card of version 1, read the old one with `mk` 0.23.0 and make a new one with `mk encode` from its key, path and fingerprint; `mk encode` asks which wallet the new card names.
-
 ## What's NOT in scope
 
 - **Extended private keys (xprv)**: backing up secret material is BIP 93's job.

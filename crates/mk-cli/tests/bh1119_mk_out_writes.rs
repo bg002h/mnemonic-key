@@ -24,7 +24,7 @@ const NOTE: &str = "note: mk cannot tell whether the path m/84h/1h/0h and the fi
 /// `R` of the FIX document: the X1 tail.
 const R: &str = "so writing the card would replace the input mk is reading. Write to a new name.";
 /// `S` of the FIX document: the X2 tail.
-const S: &str = "so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
+const S: &str = "so the output would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
 const X3: &str = "the --out file and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
 
 /// Where mk's standard output goes.
@@ -626,4 +626,23 @@ fn i1_failed_write_onto_a_directory_names_no_state() {
         err(&o),
         "mk: cannot write the output: the --out file: Is a directory (os error 21)"
     );
+}
+
+/// A name that ends in `/` or `/.` names a directory: the open fails, and no file is made under the
+/// name without that end.
+#[test]
+fn an_out_name_ending_in_a_slash_writes_no_file() {
+    for name in ["new/", "new/."] {
+        let e = Env::fresh();
+        let o = e.enc(&["--out", name], Out::Pipe, false);
+        assert_eq!(code(&o), Some(32), "{name}: {}", err(&o));
+        assert!(
+            err(&o).starts_with("mk: cannot write the output: the --out file: "),
+            "{name}: {}",
+            err(&o)
+        );
+        assert!(o.stdout.is_empty(), "{name}");
+        assert!(!e.p("new").exists(), "{name}");
+        assert!(e.no_tmp(), "{name}");
+    }
 }

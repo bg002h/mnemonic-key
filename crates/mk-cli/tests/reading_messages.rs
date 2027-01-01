@@ -101,13 +101,13 @@ fn an_error_names_the_string_and_the_position_from_1() {
         &bad,
         "InvalidChar",
         "string 3 of 3, in the order given: invalid character b at position 9, counted from 1 \
-         after mk1 without the blanks",
+         after mk1 without blanks, hyphens or commas",
     );
     // One string alone needs no number. An escape character is not sent on.
     refused(
         &[put(&good[0], 30, '\u{1b}')],
         "InvalidChar",
-        "invalid character \\u{1b} at position 30, counted from 1 after mk1 without the blanks",
+        "invalid character \\u{1b} at position 30, counted from 1 after mk1 without blanks, hyphens or commas",
     );
     let mut bad = good.clone();
     bad[1] = damaged(&bad[1]);
@@ -223,35 +223,31 @@ fn old_card() -> Vec<String> {
         .collect()
 }
 
-/// The strings of a card with version 0 in each: refused by every verb, and the
-/// person hears what reads it. One string of two, and a string that had to be
-/// mended, get the same line, so it never calls the card good.
+/// The strings of a card with version 0 in each: refused by every verb with the
+/// one line of every tool, and no note follows it.
 #[test]
-fn a_version_0_card_is_not_called_good_or_bad() {
+fn a_version_0_card_is_refused_with_no_note() {
     let old = old_card();
-    // The sentence is the one of every tool, so the rest has a line of its own.
     let sentence = "mk1 version 0 is not one this release reads (it reads 1)";
-    let note = "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 \
-        reads them, and says whether this card is whole. Download it from \
-        https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n";
     for verb in VERBS {
         for strings in [&old[..], &old[..1]] {
             let strings: Vec<&str> = strings.iter().map(String::as_str).collect();
             let args = [verb, &strings].concat();
             let (code, out, err) = mk(&args);
             assert_eq!((code, out.as_str()), (2, ""), "{verb:?}");
-            assert_eq!(err, format!("error: {sentence}\n{note}"), "{verb:?}");
+            assert_eq!(err, format!("error: {sentence}\n"), "{verb:?}");
             let (code, out, err) = mk(&[&args[..], &["--json"]].concat());
-            assert_eq!((code, err.as_str()), (2, note), "{verb:?}");
+            assert_eq!((code, err.as_str()), (2, ""), "{verb:?}");
             let v: serde_json::Value = serde_json::from_str(&out).unwrap();
             assert_eq!(v["error"]["message"], sentence, "{verb:?}");
         }
     }
 }
 
-/// `mk repair` mends a character of a version 0 card, and says what reads it.
+/// `mk repair` mends a character of a version 0 card, and then refuses it with
+/// no note.
 #[test]
-fn a_mended_version_0_card_says_what_reads_it() {
+fn a_mended_version_0_card_is_refused_with_no_note() {
     let good = &old_card()[0];
     let c = if good.as_bytes()[42] == b'q' {
         'p'
@@ -261,14 +257,9 @@ fn a_mended_version_0_card_says_what_reads_it() {
     let (code, out, err) = mk(&["repair", &put(good, 40, c)]);
     assert_eq!(code, 22, "{err}");
     assert!(out.contains(good.as_str()), "{out}");
-    assert!(
-        err.contains(
-            "(it reads 1)\nnote: cards made before mk 0.24.0 have version 0. That is no fault: \
-             mk 0.23.0 reads them, and says whether this card is whole. Download it from \
-             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n"
-        ),
-        "{err}"
-    );
+    assert!(err.contains("(it reads 1)\n"), "{err}");
+    assert!(!err.contains("note: cards made"), "{err}");
+    assert!(!err.contains("0.23.0"), "{err}");
 }
 
 /// Three plates written by hand: a depth-0 key with a parent, and depth-0 and
@@ -282,7 +273,7 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1pp5g74ppl8wthtz45p3ftn58pvrs9xlumvkuu2xet8egzkcklqte3g3atwxqjkhhmks8n4h2y",
             ],
             "MasterParentFingerprintNonzero",
-            "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key",
+            "depth-0 key has parent fingerprint 01010101; BIP 32 requires 00000000 for a master key. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
         (
             [
@@ -290,7 +281,7 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1ppalykpp0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vwljtw2gncxku9m6h3gge",
             ],
             "MasterFingerprintMismatch",
-            "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8",
+            "origin fingerprint deadbeef is not the depth-0 key's own fingerprint 751e76e8. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
         (
             [
@@ -298,11 +289,12 @@ fn no_verb_reads_a_card_that_breaks_the_key_rules() {
                 "mk1ppx85tppqgx00lerqaq42pmr6f79l0erqcejj2g8umwpudmkpn4h093lwzzekv0gh68qj5srwxcn63f4y",
             ],
             "OriginParentFingerprintMismatch",
-            "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master",
+            "origin fingerprint deadbeef is not the depth-1 key's parent fingerprint 751e76e8; at depth 1 the parent is the master. mk cannot write a version 1 card with this conflict. Check the public key, path and master fingerprint in the original wallet before making the card again",
         ),
     ] {
         refused(&strings.map(String::from), kind, text);
-        let (code, out, _) = mk(&["repair", strings[0], strings[1]]);
+        let (code, out, err) = mk(&["repair", strings[0], strings[1]]);
+        assert!(err.contains("before making the card again"), "{err}");
         assert_eq!((code, out.as_str()), (2, ""));
     }
 }
@@ -537,4 +529,62 @@ fn the_note_on_mended_characters_names_a_command_that_is_kept() {
         card is whole, but at most 4 in one string can be put right; `mnemonic repair` with the \
         same strings shows which they were.";
     assert_eq!(err.lines().next().unwrap(), note);
+}
+
+#[test]
+fn several_other_wallets_are_plural() {
+    for (ties, named, none) in [
+        (2, "wallets 01010101, 02020202", "neither is"),
+        (3, "wallets 01010101, 02020202, 03030303", "none is"),
+    ] {
+        let strings = card("m/84h/1h/0h", ties);
+        let mut args = vec!["address", "--network", "signet"];
+        args.extend(strings.iter().map(String::as_str));
+        let (code, out, err) = mk(&args);
+        assert_ne!(code, 0);
+        assert!(out.is_empty());
+        assert!(
+            err.contains(&format!("the card names {named}, and {none} the")),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn repair_path_notes_identify_both_cards() {
+    let a = card("m/84/1/0", 1);
+    let b = card("m/84/1/1", 1);
+    let mut args = vec!["repair"];
+    args.extend(a.iter().chain(&b).map(String::as_str));
+    let (_, _, err) = mk(&args);
+    let notes: Vec<_> = err.lines().filter(|s| s.contains("unusual form")).collect();
+    assert_eq!(notes.len(), 2, "{err}");
+    for line in notes {
+        assert!(line.contains("chunk_set_id"), "{line}");
+    }
+}
+
+#[test]
+fn malformed_options_keep_hidden_flags_out_of_usage() {
+    for args in [
+        ["encode", "--json", "--privacy-preserving=x"],
+        ["encode", "--force-chunked", "--json=x"],
+    ] {
+        let (code, _, err) = mk(&args);
+        assert_ne!(code, 0);
+        assert!(!err.contains("--force-long-code"), "{err}");
+    }
+}
+
+#[test]
+fn output_directory_errors_identify_the_destination() {
+    let tmp = tempfile::tempdir().unwrap();
+    let blocked = tmp.path().join("blocked-output");
+    std::fs::write(&blocked, "keep").unwrap();
+    for verb in ["gen-man", "vectors"] {
+        let (code, _, err) = mk(&[verb, "--out", blocked.to_str().unwrap()]);
+        assert_eq!(code, 32, "{err}");
+        assert!(err.contains("blocked-output"), "{err}");
+        assert_eq!(std::fs::read(&blocked).unwrap(), b"keep");
+    }
 }

@@ -90,7 +90,7 @@ fn verify_origin_path_right_wrong() {
 }
 
 #[test]
-fn inspect_prints_xpub_fingerprint_and_stub() {
+fn inspect_prints_xpub_fingerprint_and_wallet_tie() {
     let out = mk(&["inspect", S1, S2]);
     assert_eq!(out.status.code(), Some(0), "{:?}", out);
     let t = text(&out);
@@ -111,7 +111,7 @@ fn inspect_prints_xpub_fingerprint_and_stub() {
 }
 
 #[test]
-fn decode_prints_policy_stub() {
+fn decode_prints_wallet_tie() {
     let out = mk(&["decode", S1, S2]);
     assert_eq!(out.status.code(), Some(0), "{:?}", out);
     assert!(
@@ -125,7 +125,7 @@ fn decode_prints_policy_stub() {
 }
 
 #[test]
-fn verify_json_prints_policy_stub() {
+fn verify_json_prints_wallet_tie() {
     let out = mk(&["verify", "--json", S1, S2]);
     assert_eq!(out.status.code(), Some(0), "{:?}", out);
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
