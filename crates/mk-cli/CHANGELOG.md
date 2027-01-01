@@ -9,7 +9,7 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
-## [0.27.0] — UNRELEASED
+## [0.27.0] — 2027-01-01
 
 This minor release changes the path and output checks a script can encounter.
 The mk1 format and mk-codec 0.10.0 are unchanged.
