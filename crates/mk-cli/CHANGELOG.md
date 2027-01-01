@@ -9,6 +9,21 @@ and this crate adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.h
 
 ## [Unreleased]
 
+## [0.27.0] — 2027-01-01
+
+This minor release changes the path and output checks a script can encounter.
+The mk1 format and mk-codec 0.10.0 are unchanged.
+
+- `mk encode` warns about an unusual path before writing the card. The advice
+  distinguishes a path in a key record from one typed in a shell.
+- `mk repair` counts corrected characters from 1 after the `mk1` prefix.
+- A refusal to write a conflicting key now names the public key, path and master
+  fingerprint to check in the original wallet.
+- An output conflict with a member of an md1 set identifies the input by its
+  position in the set. On Windows, `--out` warns that owner-only permissions
+  cannot be enforced.
+- The command uses md-codec 0.56.0 and mnemonic-io-lib 0.2.0.
+
 ## [0.26.0] — 2027-01-01
 
 ### Added
