@@ -86,12 +86,17 @@ pub(crate) fn h_path(path: &DerivationPath) -> String {
 /// Refuse a path with a mark lost, unless `--path-exact`. The text proposes no
 /// path: marks put in by rule make another path when the wallet's own has a step
 /// without one, and a card at it has the key's depth and last step.
-pub(crate) fn check(path: &DerivationPath, exact: bool) -> Result<()> {
+pub(crate) fn check(path: &DerivationPath, exact: bool, from_record: bool) -> Result<()> {
     let Some(lost) = lost(path).filter(|_| !exact) else {
         return Ok(());
     };
+    let cause = if from_record {
+        "Check the path in the key record."
+    } else {
+        "A shell takes a ' away when the path is not in quotes."
+    };
     Err(CliError::Invalid(format!(
-        "{what}, so nothing was made. A shell takes a ' away when the path is not in quotes. Look \
+        "{what}, so nothing was made. {cause} Look \
          up the path of this key in the wallet's own software and type it with h, which means the \
          same as ' and needs no quotes. If the wallet shows {read} as it stands, add --path-exact.",
         what = lost.what(),
@@ -104,7 +109,7 @@ pub(crate) fn check(path: &DerivationPath, exact: bool) -> Result<()> {
 pub(crate) fn warn_taken(path: &DerivationPath, of: &str) {
     if let Some(lost) = lost(path) {
         eprintln!(
-            "warning: --path-exact: {of}{}; the card is made at it as it stands.",
+            "warning: --path-exact: {of}{}; mk will use it as it stands.",
             lost.what()
         );
     }
@@ -112,9 +117,14 @@ pub(crate) fn warn_taken(path: &DerivationPath, of: &str) {
 
 /// The one line of a verb that reads a card. The exit status does not change.
 pub(crate) fn note_card(path: &DerivationPath) {
+    note_card_in_group(path, None);
+}
+
+pub(crate) fn note_card_in_group(path: &DerivationPath, group: Option<&str>) {
     if let Some(lost) = lost(path) {
+        let prefix = group.map(|g| format!("{g}: ")).unwrap_or_default();
         eprintln!(
-            "note: the mk1 card's path {} has an unusual form: {} at step {} has no hardening \
+            "note: {prefix}the mk1 card's path {} has an unusual form: {} at step {} has no hardening \
              mark. Check it against the path the wallet shows.",
             lost.read,
             lost.index,

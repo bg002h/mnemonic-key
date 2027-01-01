@@ -24,7 +24,7 @@ const NOTE: &str = "note: mk cannot tell whether the path m/84h/1h/0h and the fi
 /// `R` of the FIX document: the X1 tail.
 const R: &str = "so writing the card would replace the input mk is reading. Write to a new name.";
 /// `S` of the FIX document: the X2 tail.
-const S: &str = "so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
+const S: &str = "so the output would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
 const X3: &str = "the --out file and standard output are the same file (the same path, a symlink or a hard link), so what mk prints on stdout would go into the file it writes. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.";
 
 /// Where mk's standard output goes.

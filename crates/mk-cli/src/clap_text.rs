@@ -312,7 +312,14 @@ pub(crate) fn clap_error_text(cmd: &clap::Command, e: &clap::Error, argv: &[Stri
     }
     let mut out = format!("error: {m}\n");
     if let Some(V::StyledStr(u)) = e.get(K::Usage) {
-        let _ = write!(out, "\n{u}\n");
+        // clap can put hidden, retired options in a required group's usage.
+        let usage = u.to_string();
+        if !usage
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-')
+            .any(|word| word.starts_with("--") && hidden_long(cmd, word))
+        {
+            let _ = write!(out, "\n{u}\n");
+        }
     }
     out.push_str("\nFor more information, try '--help'.\n");
     out

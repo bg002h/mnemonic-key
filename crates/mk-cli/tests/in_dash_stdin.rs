@@ -230,7 +230,7 @@ fn in_dash_r12_md1_set_dash_is_stdin_endpoint() {
     assert_eq!(o.status.code(), Some(8));
     assert_eq!(
         String::from_utf8_lossy(&o.stderr),
-        "error: standard output is the same file as standard input (--from-md1-set -), so the card would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.\n"
+        "error: standard output is the same file as standard input (--from-md1-set -), so the output would go into the file mk reads its input from. A > redirect empties that file before mk starts, so check that it still holds what you expect. Write to a new name.\n"
     );
     assert_eq!(fs::read_to_string(&m).unwrap(), format!("{MD1}\n"));
 }

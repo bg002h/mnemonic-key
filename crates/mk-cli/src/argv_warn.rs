@@ -5,6 +5,7 @@
 use std::io::Write;
 
 use unicode_normalization::UnicodeNormalization;
+use zeroize::Zeroizing;
 
 const TOOL: &str = "mk";
 const PHRASE_RUN: usize = 12;
@@ -79,19 +80,25 @@ fn groups(raw: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The words of one argument, as the lists spell them.
-fn words(raw: &str) -> impl Iterator<Item = String> + '_ {
+fn words(raw: &str) -> impl Iterator<Item = Zeroizing<String>> + '_ {
     raw.split(|c: char| {
         c.is_whitespace() || matches!(c, ',' | ';' | ':' | '=' | '-' | '_' | '.' | '/')
     })
     .map(|w| w.trim_matches(|c: char| c.is_ascii_punctuation()))
     // A numbered list is still a phrase: a plain number does not end the run.
     .filter(|w| !w.is_empty() && !w.bytes().all(|b| b.is_ascii_digit()))
-    .map(|w| w.nfkd().collect::<String>().to_lowercase())
+    .map(|w| {
+        // Reserve the complete normalized word before copying any of it.
+        let len = w.nfkd().map(char::len_utf8).sum();
+        let mut normalized = Zeroizing::new(String::with_capacity(len));
+        normalized.extend(w.nfkd());
+        Zeroizing::new(normalized.to_lowercase())
+    })
 }
 
 /// [`PHRASE_RUN`] or more words of one BIP-39 list in a row, anywhere in the argument.
 fn holds_phrase(raw: &str) -> bool {
-    let words: Vec<String> = words(raw).collect();
+    let words: Vec<_> = words(raw).collect();
     words.len() >= PHRASE_RUN
         && bip39::Language::ALL.iter().any(|lang| {
             let mut run = 0;
@@ -298,9 +305,12 @@ fn block(argv: &[String], verbs: &[String]) -> Option<String> {
 
 /// Print the warning, if this call needs one. A stderr that cannot be written adds nothing.
 pub fn announce(command: &clap::Command) {
-    let argv: Vec<String> = std::env::args_os()
-        .map(|a| a.to_string_lossy().into_owned())
-        .collect();
+    // Only the warning's own copy is ours. The process argv and clap still have theirs.
+    let argv: Zeroizing<Vec<String>> = Zeroizing::new(
+        std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect(),
+    );
     let verbs: Vec<String> = command
         .get_subcommands()
         .map(|s| s.get_name().to_string())

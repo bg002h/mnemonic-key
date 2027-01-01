@@ -561,7 +561,10 @@ fn classify_mk1_set(
         }
         let decoded = mk_codec::decode(&refs);
         if let Ok(card) = &decoded {
-            crate::cmd::path_mark::note_card(&card.origin_path);
+            crate::cmd::path_mark::note_card_in_group(
+                &card.origin_path,
+                (order.len() > 1).then_some(group.as_str()),
+            );
             crate::cmd::coin_type::warn_card(card);
         }
         match decoded {
@@ -596,33 +599,36 @@ fn classify_mk1_set(
                 }
             }
             Err(e) if corrected && matches!(key, GroupKey::SingleString(_)) => {
+                let message = super::key_rule_message(&e);
                 bits |= REPAIRED | UNVERIFIED | INVALID;
                 if not_a_card.is_none() {
                     not_a_card = Some((
                         e.name(),
-                        format!("{group}: the string does not decode as an mk1 card: {e}"),
+                        format!("{group}: the string does not decode as an mk1 card: {message}"),
                     ));
                 }
                 advisories.push(format!(
                     "error: the corrected string ({group}) passed its checksum but is not a \
-                     card mk can decode: {e}. The string is not chunked, so nothing checks \
+                     card mk can decode: {message}. The string is not chunked, so nothing checks \
                      the correction a second time. Do not trust it."
                 ));
             }
             Err(e) if corrected => {
                 return Err(CliError::SetReassemblyMismatch {
                     group,
-                    detail: e.to_string(),
+                    detail: super::key_rule_message(&e),
                 });
             }
             Err(e) if matches!(key, GroupKey::SingleString(_)) => {
                 return Err(CliError::Invalid(format!(
-                    "{group}: the string does not decode as an mk1 card: {e}"
+                    "{group}: the string does not decode as an mk1 card: {}",
+                    super::key_rule_message(&e)
                 )));
             }
             Err(e) => {
                 return Err(CliError::Invalid(format!(
-                    "{group}: the card is complete but does not decode as an mk1 card: {e}"
+                    "{group}: the card is complete but does not decode as an mk1 card: {}",
+                    super::key_rule_message(&e)
                 )));
             }
         }
@@ -746,7 +752,10 @@ fn emit_text(corrected_chunks: &[String], reports: &[RepairDetail]) -> Result<()
                 if i > 0 {
                     line.push_str(", ");
                 }
-                line.push_str(&format!("position {pos}: '{was}' -> '{now}'"));
+                line.push_str(&format!(
+                    "position {} counted from 1 after mk1: '{was}' -> '{now}'",
+                    pos + 1
+                ));
             }
             println!("{line}");
         }

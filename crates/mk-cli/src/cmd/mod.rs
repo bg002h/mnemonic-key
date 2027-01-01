@@ -223,6 +223,19 @@ pub fn codec_note(e: &mk_codec::Error) -> Option<&'static str> {
     }
 }
 
+/// Leave other codec diagnostics alone, including repair's own wording.
+fn key_rule_message(e: &mk_codec::Error) -> String {
+    match e {
+        mk_codec::Error::MasterParentFingerprintNonzero { .. }
+        | mk_codec::Error::MasterFingerprintMismatch { .. }
+        | mk_codec::Error::OriginParentFingerprintMismatch { .. } => format!(
+            "{e}. mk cannot write a version 1 card with this conflict. Check the public \
+             key, path and master fingerprint in the original wallet before making the card again"
+        ),
+        _ => e.to_string(),
+    }
+}
+
 /// The codec's sentence as `mk` prints it.
 pub fn codec_message(e: &mk_codec::Error) -> String {
     match e {
@@ -231,9 +244,9 @@ pub fn codec_message(e: &mk_codec::Error) -> String {
         mk_codec::Error::InvalidHrp(_) => {
             "invalid HRP (not echoed); an mk1 string starts with mk1".to_string()
         }
-        // The blanks and hyphens of a grouped string were taken out before.
-        mk_codec::Error::InvalidChar { .. } => format!("{e} without the blanks"),
-        e => e.to_string(),
+        // The blanks, commas and hyphens of a grouped string were taken out before.
+        mk_codec::Error::InvalidChar { .. } => format!("{e} without blanks, hyphens or commas"),
+        e => key_rule_message(e),
     }
 }
 

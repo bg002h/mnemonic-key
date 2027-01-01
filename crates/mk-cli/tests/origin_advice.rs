@@ -258,7 +258,7 @@ fn a_key_of_a_file_is_named_by_its_number_and_fingerprint() {
     assert_eq!(
         err.lines().next().unwrap(),
         "warning: --path-exact: key 2 of 3: the path m/48h/1h/3/2h has 3 at step 3 without its \
-         hardening mark; the card is made at it as it stands."
+         hardening mark; mk will use it as it stands."
     );
 }
 

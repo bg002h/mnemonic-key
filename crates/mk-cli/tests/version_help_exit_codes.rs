@@ -100,3 +100,28 @@ fn non_utf8_argv_is_64() {
         .assert()
         .code(64);
 }
+
+#[test]
+fn verify_help_distinguishes_membership_mismatch_from_unreadable_input() {
+    let out = Command::cargo_bin("mk")
+        .unwrap()
+        .args(["verify", "--help"])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout)
+        .unwrap()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for term in [
+        "cosigner",
+        "exit 1",
+        "ASCII",
+        "version 1",
+        "exit 2",
+        "extended private key",
+    ] {
+        assert!(text.contains(term), "missing {term}");
+    }
+}

@@ -107,7 +107,7 @@ fn set_args(paths: &[&std::path::Path]) -> Vec<String> {
 
 /// THE test: the flag is byte-equal to the repeated flag it replaces.
 #[test]
-fn from_md1_set_equals_four_repeated_from_md1() {
+fn from_md1_set_equals_five_repeated_from_md1() {
     let d = tempfile::tempdir().unwrap();
     let f = write(
         d.path(),
