@@ -223,35 +223,31 @@ fn old_card() -> Vec<String> {
         .collect()
 }
 
-/// The strings of a card with version 0 in each: refused by every verb, and the
-/// person hears what reads it. One string of two, and a string that had to be
-/// mended, get the same line, so it never calls the card good.
+/// The strings of a card with version 0 in each: refused by every verb with the
+/// one line of every tool, and no note follows it.
 #[test]
-fn a_version_0_card_is_not_called_good_or_bad() {
+fn a_version_0_card_is_refused_with_no_note() {
     let old = old_card();
-    // The sentence is the one of every tool, so the rest has a line of its own.
     let sentence = "mk1 version 0 is not one this release reads (it reads 1)";
-    let note = "note: cards made before mk 0.24.0 have version 0. That is no fault: mk 0.23.0 \
-        reads them, and says whether this card is whole. Download it from \
-        https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n";
     for verb in VERBS {
         for strings in [&old[..], &old[..1]] {
             let strings: Vec<&str> = strings.iter().map(String::as_str).collect();
             let args = [verb, &strings].concat();
             let (code, out, err) = mk(&args);
             assert_eq!((code, out.as_str()), (2, ""), "{verb:?}");
-            assert_eq!(err, format!("error: {sentence}\n{note}"), "{verb:?}");
+            assert_eq!(err, format!("error: {sentence}\n"), "{verb:?}");
             let (code, out, err) = mk(&[&args[..], &["--json"]].concat());
-            assert_eq!((code, err.as_str()), (2, note), "{verb:?}");
+            assert_eq!((code, err.as_str()), (2, ""), "{verb:?}");
             let v: serde_json::Value = serde_json::from_str(&out).unwrap();
             assert_eq!(v["error"]["message"], sentence, "{verb:?}");
         }
     }
 }
 
-/// `mk repair` mends a character of a version 0 card, and says what reads it.
+/// `mk repair` mends a character of a version 0 card, and then refuses it with
+/// no note.
 #[test]
-fn a_mended_version_0_card_says_what_reads_it() {
+fn a_mended_version_0_card_is_refused_with_no_note() {
     let good = &old_card()[0];
     let c = if good.as_bytes()[42] == b'q' {
         'p'
@@ -261,14 +257,9 @@ fn a_mended_version_0_card_says_what_reads_it() {
     let (code, out, err) = mk(&["repair", &put(good, 40, c)]);
     assert_eq!(code, 22, "{err}");
     assert!(out.contains(good.as_str()), "{out}");
-    assert!(
-        err.contains(
-            "(it reads 1)\nnote: cards made before mk 0.24.0 have version 0. That is no fault: \
-             mk 0.23.0 reads them, and says whether this card is whole. Download it from \
-             https://github.com/bg002h/mnemonic-key/releases/tag/mk-cli-v0.23.0\n"
-        ),
-        "{err}"
-    );
+    assert!(err.contains("(it reads 1)\n"), "{err}");
+    assert!(!err.contains("note: cards made"), "{err}");
+    assert!(!err.contains("0.23.0"), "{err}");
 }
 
 /// Three plates written by hand: a depth-0 key with a parent, and depth-0 and
